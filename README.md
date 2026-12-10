@@ -63,3 +63,17 @@ npm run cf:check   # 배포 설정 검증(실제 배포 안 함)
 | `scripts/check-streams.js` | 위의 채널 점검 스크립트입니다. |
 | `scripts/check-api.js` | 실행 중인 서버의 주소 API를 전체 채널에 대해 점검합니다. |
 | `scripts/build-assets.js` | hls.js를 `public/vendor/`로 복사합니다(Cloudflare 정적 파일용). |
+
+## 만든 과정과 출처
+
+- [radio.bsod.kr](https://radio.bsod.kr)을 참고해 AI 코딩 도구(Anthropic Claude Code)로 작성했습니다.
+  사람은 요구사항을 정하고 결과를 확인·검토했습니다.
+- 채널 구성과 방송사 정보는 원본 저장소
+  [BSofDeath/radio.bsod.kr](https://github.com/BSofDeath/radio.bsod.kr)을 참고했습니다.
+  - 고정 스트림 주소(112개 중 111개)
+  - KBS 지역국 채널 코드 규칙(지역 코드 + 채널 코드)
+  - 주소 발급 방식(KBS·MBC·SBS·EBS·AFN API, 부산MBC 날짜코드)
+- 원본 저장소에는 라이선스가 없어 코드는 가져오지 않았습니다. 위 정보만 참고했고, 코드와 화면은 새로 작성했습니다.
+- 원본에 없는 MBC 보이는 라디오 API, 프로그램·곡 정보 API(KBS·MBC·SBS·CBS), AFN 마운트 이름 등은
+  직접 조사했습니다([doc/03-research.md](doc/03-research.md)).
+- 이 저장소와 배포 페이지는 radio.bsod.kr 및 각 방송사와 관계가 없습니다.

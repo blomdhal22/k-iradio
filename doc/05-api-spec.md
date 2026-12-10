@@ -83,7 +83,7 @@ GET /api/stream/{id}[?bora=1][&fresh=1]
 | 200 | `{ "url": "https://..." }` | 성공 |
 | 400 | `{ "error": "보이는 라디오를 지원하지 않는 채널입니다." }` | `bora=1`인데 채널이 지원하지 않음 |
 | 404 | `{ "error": "없는 채널입니다." }` | 없는 id |
-| 502 | `{ "error": "스트림 주소를 가져오지 못했습니다." }` | 방송사 API 오류, 타임아웃, 응답이 URL 형식이 아님 |
+| 502 | `{ "error": "스트림 주소를 가져오지 못했습니다." }`. KBS 채널이면 `"direct": { "kbs": "10_24", "index": 0 }`가 더 붙는다 | 방송사 API 오류, 타임아웃, 응답이 URL 형식이 아님 |
 | 503 | `{ "error": "지금은 보이는 라디오 방송 시간이 아닙니다", "offAir": true }` | 영상(`bora=1` 또는 영상 채널)이 지금 나오지 않음. 고장이 아니므로 로그를 남기지 않는다 |
 
 ### 동작 규칙
@@ -97,6 +97,7 @@ GET /api/stream/{id}[?bora=1][&fresh=1]
   - 제한에 걸려도 응답 형식은 같다(200 `{ url }`).
 - 해석기 채널의 주소는 Node 서버는 메모리에, Worker는 isolate 메모리와 KV에 둔다(06 §7).
 - 502일 때 서버 콘솔에 `[stream] {id} (bora): {원인}`을 남긴다.
+- KBS 해석기 채널이 502이면 `direct`에 KBS 채널 코드(`kbs`)와 `channel_item` 번호(`index`)를 넣는다. 화면은 `https://cfpwwwapi.kbs.co.kr/api/v1/landing/live/channel_code/{kbs}`를 직접 불러 `channel_item[index].service_url`을 쓴다. 배포된 Worker가 해외 데이터센터에서 돌면 KBS 지역국 주소를 받지 못하기 때문이다(2026-12-10, 04 ADR-14, 11 ISS-14).
 
 ### 예시
 

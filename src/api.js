@@ -82,6 +82,12 @@ async function streamUrl(station, { bora, fresh }, { store, allowFresh }) {
   return url;
 }
 
+// KBS 지역국 주소는 Cloudflare 미국 데이터센터(LAX)에서 부르면 받지 못했다(2026-12-10, 본사 6개 채널은 받음).
+// KBS API는 브라우저가 직접 불러도 되므로(CORS 허용), 실패하면 채널 코드를 알려 주어 브라우저가 대신 묻게 한다.
+function directHint(source) {
+  return source?.resolver === 'kbs' ? { direct: { kbs: source.code, index: source.index ?? 0 } } : {};
+}
+
 async function handleStream(id, params, env) {
   const station = findStation(id);
   if (!station) return json(404, { error: '없는 채널입니다.' });
@@ -95,7 +101,7 @@ async function handleStream(id, params, env) {
   } catch (err) {
     if (err instanceof OffAirError) return json(503, { error: err.message, offAir: true });
     console.error(`[stream] ${id}${bora ? ' (bora)' : ''}: ${err.message}`);
-    return json(502, { error: '스트림 주소를 가져오지 못했습니다.' });
+    return json(502, { error: '스트림 주소를 가져오지 못했습니다.', ...directHint(bora ? station.bora : station.source) });
   }
 }
 

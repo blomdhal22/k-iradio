@@ -12,6 +12,12 @@
     "directory": "./public"
   },
 
+  // 주소: https://k-iradio.<서브도메인>.workers.dev 와 미리보기 주소(<이름>-k-iradio.<서브도메인>.workers.dev).
+  // 배포할 때마다 이 값으로 맞춘다. 대시보드 Domains에서 토글을 꺼도 다음 배포 때 이 값으로 돌아가므로,
+  // 끄려면 여기를 false로 바꾼다.
+  "workers_dev": true,
+  "preview_urls": true,
+
   // wrangler dev·deploy 전에 실행: hls.js를 public/vendor/로 복사한다.
   "build": {
     "command": "npm run build"

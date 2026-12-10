@@ -294,13 +294,33 @@ function playUrl(url, seq, useVideo, onFatal) {
   }
 }
 
+// 서버가 KBS 주소를 받지 못하면(배포 서버가 해외 데이터센터에서 돌 때) 실패 응답에 KBS 채널 코드가 온다.
+// KBS API는 브라우저가 직접 불러도 되므로(CORS 허용) 그 코드로 직접 묻는다.
+// 한 번 이렇게 된 채널은 이 페이지를 닫을 때까지 처음부터 직접 묻는다(서버 왕복을 아낀다).
+const directSources = new Map(); // `${id}:${bora}` → { kbs, index }
+
+async function fetchKbsDirect({ kbs, index = 0 }) {
+  const res = await fetch(`https://cfpwwwapi.kbs.co.kr/api/v1/landing/live/channel_code/${encodeURIComponent(kbs)}`);
+  if (!res.ok) throw new Error(`KBS 응답 ${res.status}`);
+  const url = (await res.json()).channel_item?.[index]?.service_url;
+  if (!/^https?:\/\//.test(url ?? '')) throw new Error('KBS가 스트림 주소를 주지 않았습니다');
+  return url;
+}
+
 // 서버에 스트림 주소를 묻는다. 영상이 나오지 않는 시간이면 offAir가 붙은 오류를 던진다.
 async function fetchStreamUrl(station, bora, fresh = false) {
+  const key = `${station.id}:${bora}`;
+  if (directSources.has(key)) return fetchKbsDirect(directSources.get(key));
+
   const params = new URLSearchParams();
   if (bora) params.set('bora', '1');
   if (fresh) params.set('fresh', '1');
   const res = await fetch(`/api/stream/${encodeURIComponent(station.id)}?${params}`);
   const body = await res.json().catch(() => ({}));
+  if (!res.ok && typeof body.direct?.kbs === 'string') {
+    directSources.set(key, body.direct);
+    return fetchKbsDirect(body.direct);
+  }
   if (!res.ok || !body.url) {
     const err = new Error(body.error ?? `HTTP ${res.status}`);
     err.offAir = Boolean(body.offAir);

@@ -167,17 +167,35 @@ npm run cf:check                   # 배포 설정 검증(실제 배포 안 함,
 대시보드 메뉴 이름은 바뀔 수 있다. 아래는 2026-12 기준 흐름이다.
 
 1. https://dash.cloudflare.com/sign-up 에서 가입하고 이메일을 인증한다. 무료 요금제(Workers Free)면 된다.
-2. **Workers & Pages**에 처음 들어가면 `workers.dev` 서브도메인을 정하라고 한다. 이것이 주소의 `{서브도메인}`이 된다.
+2. **Workers & Pages** 오른쪽 **Account details → Subdomain**이 주소의 `{서브도메인}`이다. 기본값에 계정 이름이 들어가므로, 주소에 드러나는 것이 싫으면 옆의 연필 아이콘으로 바꾼다. 계정의 모든 Worker 주소에 붙고, 나중에 바꾸면 주소가 모두 바뀌므로 Worker를 만들기 전에 정한다. 서브도메인 없이 쓰려면 도메인을 사서 연결해야 한다.
 3. **Workers & Pages → Create → Import a repository**에서 GitHub를 연결한다. GitHub 앱 설치 화면에서는 개인 계정(blomdhal22)을 고르고 **Only select repositories → k-iradio**만 허용한다.
 4. 프로젝트 설정:
 
    | 항목 | 값 |
    |---|---|
-   | Project(Worker) name | `k-iradio` (`wrangler.jsonc`의 `name`과 같아야 한다) |
+   | Project name | `k-iradio` (`wrangler.jsonc`의 `name`과 같아야 한다) |
    | Build command | 비움(빌드는 `npm install`의 `postinstall`과 `wrangler deploy`가 알아서 한다) |
    | Deploy command | `npx wrangler deploy`(기본값) |
-   | Production branch | `main` |
-   | Builds for non-production branches | 켬(브랜치를 push하면 미리보기 주소가 생긴다, §8.6) |
+   | Preview command | `npx wrangler preview`(기본값) |
+   | Enable Preview builds | 켬(`main`이 아닌 브랜치를 push하면 미리보기 주소가 생긴다, §8.6) |
+   | Protect with Cloudflare Access | 끔(켜면 접속할 때 로그인을 요구한다. Zero Trust 설정이 먼저 필요, I-12) |
+
+   **Advanced settings**(펼치면 나옴)는 기본값 그대로 둔다.
+
+   | 항목 | 값 |
+   |---|---|
+   | Path | `/` (`wrangler.jsonc`가 있는 위치. 저장소 맨 위) |
+   | API token | Create new token(빌드 서버가 배포에 쓸 토큰을 자동으로 만든다), 이름은 비움 |
+   | Variable name / value | 비움(빌드 변수 필요 없음) |
+
+   배포 브랜치(production branch)는 만드는 화면에 없고 저장소의 기본 브랜치(`main`)가 자동으로 들어간다. 만든 뒤 Worker의 **Settings → Builds → Production branch**에서 확인·변경한다. 같은 화면에 Build configuration(명령·Root directory), Build watch paths(기본: 전체 포함, `node_modules/**`·`.git/` 제외), API token이 있다(2026-12-10 화면 기준).
+
+   KV 네임스페이스는 첫 배포 때 `k-iradio-stream-cache`라는 이름으로 자동 생성되어 `STREAM_CACHE`에 연결되고, Rate Limiting 바인딩 `FRESH_LIMITER`도 무료 요금제에서 그대로 붙었다(Overview의 Bindings, 2026-12-10 확인).
+
+   첫 배포 직후 화면에서 본 것(2026-12-10):
+   - **Deployments**에 "Manually deployed"(Dashboard) 2개와 "Build"(main) 1개가 생긴다. 앞의 둘은 대시보드가 Worker를 만들 때 올린 자리 표시용이고, 실제 앱은 Build 쪽이다.
+   - Overview·Domains에 workers.dev가 꺼진 것("No URLs enabled", Disabled)으로 보였지만 주소는 열렸다. 화면을 새로 고치면 맞게 나온다. 켜고 끄는 것은 `wrangler.jsonc`의 `workers_dev`·`preview_urls`가 정하고, 배포할 때마다 그 값으로 맞춰진다.
+   - Settings → Builds의 API token이 "Configured API token unavailable"로 보였다. 다음 push의 빌드가 인증 오류로 실패하면 그 아래 **Create new token**으로 새로 만든다(§8.5).
 
 5. 배포를 시작하고 빌드 로그를 본다. 끝나면 나오는 주소를 연다.
 
@@ -185,18 +203,20 @@ npm run cf:check                   # 배포 설정 검증(실제 배포 안 함,
 
 ```bash
 APP=https://k-iradio.{서브도메인}.workers.dev
-npm run check:api -- $APP          # ① 전체 채널. 첫 줄에 Cloudflare 데이터센터 코드(ICN=서울, NRT=도쿄 등)
+npm run check:api -- $APP          # ① 전체 채널. 첫 줄에 Cloudflare 데이터센터 코드(ICN=서울, NRT=도쿄, LAX=로스앤젤레스 등)
+curl -s $APP/cdn-cgi/trace | grep -E '^(colo|loc)='   # 지금 접속이 간 데이터센터(colo)와 접속 위치(loc)
 for i in $(seq 13); do curl -s -o /dev/null "$APP/api/stream/kbs-2fm?bora=1&fresh=1"; done   # ④ IP 제한
 ```
 
 | 번호 | 확인 | 보는 곳 | 기대 |
 |---|---|---|---|
-| ① | 방송사 API가 Cloudflare 접속을 막지 않음 | `check:api` 결과 | 실패 0(방송사 쪽 장애는 `npm run check`와 같은 채널만) |
+| ① | 방송사 API가 Cloudflare 접속을 막지 않음 | `check:api` 결과 | 실패 0(방송사 쪽 장애는 `npm run check`와 같은 채널만). 해외 데이터센터면 KBS 지역국 40개가 `DIRECT`(502 + `direct`)로 나온다. 화면에서 재생되면 정상이다(⑦, ISS-14) |
 | ② | CPU 한도 | 대시보드 → Worker → **Observability(Logs)**. CBS 채널의 `/api/nowplaying`을 연 뒤 요청의 CPU 시간, 1102 오류 여부 | 10ms 이하, 1102 없음(R-15) |
 | ③ | KV 자동 생성 | **Storage & Databases → KV**. 두 번째 배포 뒤에도 네임스페이스가 하나 | 하나(R-18) |
 | ④ | `fresh=1` IP 제한 | Observability에서 `[fresh] IP별 한도 초과` | 3번 안팎(제한은 데이터센터별 근사치) |
 | ⑤ | 미리보기 | 브랜치 push 뒤 GitHub 커밋 상태나 대시보드의 미리보기 주소 | 동작 |
 | ⑥ | 화면 | 배포 주소를 브라우저로 열기 | "HTTP" 배지 28개, https 채널 재생(TC-UI-31~33) |
+| ⑦ | KBS 지역 채널 | 배포 주소에서 부산 KBS 1FM 등 KBS 지역 채널 재생 | 재생. 개발자 도구 Network에 `cfpwwwapi.kbs.co.kr` 요청이 보이면 브라우저 직접 조회로 받은 것(TC-CF-09) |
 
 결과는 10 §6 TC-CF-08에 적는다.
 
@@ -208,13 +228,16 @@ for i in $(seq 13); do curl -s -o /dev/null "$APP/api/stream/kbs-2fm?bora=1&fres
 | 빌드 로그에 `ratelimits` 관련 오류 | `wrangler.jsonc`에서 `ratelimits` 블록을 빼고 push. 코드는 바인딩이 없으면 IP 제한만 빼고 동작한다 |
 | 대시보드 Worker 이름이 `k-iradio`가 아님 | `wrangler.jsonc`의 `name`과 대시보드 이름을 맞춘다(다르면 빌드가 실패한다) |
 | 특정 방송사만 502 | Observability에서 `[stream] {id}: 원인`. 403·연결 거부면 그 방송사가 Cloudflare를 막는 것(R-12) |
+| KBS 지역 채널만 502(`check:api`에 `DIRECT`) | Worker가 해외 데이터센터에서 돌 때 생긴다(ISS-14). 화면은 브라우저가 KBS에 직접 물어 재생하므로 조치할 필요 없다. 화면에서도 재생되지 않으면 KBS가 브라우저 직접 호출을 막은 것이다(04 ADR-14) |
+| push했는데 빌드가 인증 오류로 실패 | Settings → Builds → API token에서 **Create new token** 후 다시 빌드(Deployments에서 재시도하거나 다시 push) |
+| 대시보드에 workers.dev가 꺼져 있다고 나옴 | 화면을 새로 고친다. 실제 상태는 `curl -sI $APP`로 확인. 켜고 끄기는 `wrangler.jsonc`의 `workers_dev`로 한다 |
 | 1102(CPU 초과) | 어떤 API인지 확인. CBS 정보면 I-11 |
 | 하루 중간부터 API가 1027 | 하루 요청 10만 건 초과(R-16). 09:00(KST)에 풀린다. 계속되면 I-12(접근 제한) |
 | KV 쓰기 오류(`[kv] 쓰기 실패`) | 하루 1,000번 초과 등. 메모리 캐시로 계속 동작하므로 급하지 않다. 반복되면 `fresh=1` 남용 여부 확인 |
 
 ### 8.6 미리보기와 되돌리기
 
-- **미리보기**: `main`이 아닌 브랜치를 push하면 `{미리보기 이름}-k-iradio.{서브도메인}.workers.dev` 주소가 생긴다. 미리보기 주소도 **누구나 열 수 있다**(검색엔진 색인은 안 됨). 확인 후 `main`에 합치면 배포된다.
+- **미리보기**: `main`이 아닌 브랜치를 push하면 `{미리보기 이름}-k-iradio.{서브도메인}.workers.dev` 주소가 생긴다(`wrangler.jsonc`의 `preview_urls: true`. 첫 배포 때는 이 값이 없어 꺼져 있었다). 미리보기 주소도 **누구나 열 수 있다**(검색엔진 색인은 안 됨). 확인 후 `main`에 합치면 배포된다.
 - **되돌리기**: 대시보드 Worker → **Deployments**에서 이전 버전을 골라 롤백한다. 코드도 되돌리려면 `git revert {커밋}` 후 push한다.
 
 ### 8.7 무료 요금제 한도 (2026-12 기준)

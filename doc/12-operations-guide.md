@@ -1,0 +1,228 @@
+# 12. 운영·유지보수 가이드
+
+> 문서 번호 DOC-12 · 버전 1.0 · 작성일 2026-12-09
+
+## 1. 실행과 중지
+
+```bash
+cd internet-radio
+npm install      # 처음 한 번, 또는 package.json이 바뀌었을 때
+npm start        # 실행 → http://localhost:3000
+```
+
+- 중지: 서버를 실행한 터미널에서 `Ctrl+C`
+- 개발 중: `npm run dev`는 파일이 바뀌면 서버를 자동으로 다시 시작한다.
+- 서버를 다시 시작하면 주소 캐시가 비워진다.
+
+| 환경 변수 | 예 | 설명 |
+|---|---|---|
+| `PORT` | `PORT=8080 npm start` | 다른 포트로 실행 |
+| `HOST` | `HOST=0.0.0.0 npm start` | 같은 네트워크의 다른 기기(휴대폰 등)에서 `http://{PC의 IP}:3000`으로 접속. 쓰지 않을 때는 기본값(127.0.0.1)으로 되돌린다 |
+
+### 같은 네트워크의 다른 기기에서 접속
+
+1. `HOST=0.0.0.0 npm start`로 실행한다. 시작 메시지에 `같은 네트워크에서: http://192.168.x.x:3000`이 나온다(도커·가상 브리지 주소는 뺀다).
+2. 방화벽(ufw)이 켜져 있으면 같은 대역에만 포트를 연다: `sudo ufw allow from 192.168.0.0/24 to any port 3000 proto tcp`. 다 쓰고 나면 `sudo ufw delete allow from 192.168.0.0/24 to any port 3000 proto tcp`로 닫는다.
+3. 휴대폰 등은 PC와 같은 Wi-Fi에 연결한 뒤 그 주소를 연다. 공유기의 "AP 격리(게스트 네트워크)"가 켜져 있으면 기기끼리 통신할 수 없다.
+4. 스트림은 각 기기가 방송사에서 직접 받으므로, 페이지 주소가 바뀌어도 CORS가 막히는지 `ORIGIN=http://192.168.x.x:3000 npm run check`로 확인할 수 있다.
+
+주의할 점:
+- `http://192.168.x.x`는 보안 컨텍스트(HTTPS·localhost)가 아니라서 Clipboard API를 쓸 수 없다. URL 복사는 `execCommand('copy')` 대체 경로로 동작한다.
+- 인증이 없으므로 공용 Wi-Fi(카페 등)에서는 `HOST=0.0.0.0`으로 띄우지 않는다. 밖에서도 쓰려면 §8의 Cloudflare 배포를 쓴다.
+
+## 2. 서버 로그
+
+서버 콘솔에는 시작 메시지와 주소 발급 실패만 남는다.
+
+```
+라디오 서버 실행 중: http://localhost:3000  (채널 171개)
+  같은 네트워크에서: http://192.168.0.154:3000      ← HOST=0.0.0.0일 때만
+[stream] kbs-1fm: cfpwwwapi.kbs.co.kr 응답 500
+[stream] sbs-powerfm (bora): The operation was aborted due to timeout
+```
+
+같은 방송사의 해석기 채널이 한꺼번에 실패하면 주소 발급 API가 바뀌었을 가능성이 크다(R-02).
+Cloudflare에 배포한 Worker의 로그는 대시보드에서 본다(§8.4).
+
+## 3. 정기 점검
+
+**주 1회** 전체 점검을 권장한다.
+
+```bash
+npm run check                # 전체
+npm run check -- mbc         # id에 mbc가 들어간 채널만
+npm run check -- kbs-1fm     # 특정 채널
+```
+
+| 결과 | 뜻 | 할 일 |
+|---|---|---|
+| `OK` | 플레이리스트와 첫 조각까지 정상 | 없음 |
+| `WARN` | 서버가 중간 인증서를 보내지 않음. Node는 거부하지만 브라우저는 보통 재생 | 브라우저에서 한 번 재생해 확인 |
+| `OFF` | 보이는 라디오·영상 채널이 지금 영상을 내보내지 않음(프로그램 시간 아님). 고장이 아님 | 없음. 영상 프로그램 시간에 다시 점검하면 `OK`가 되어야 한다. 계속 `OFF`면 주소가 바뀌었는지 조사 |
+| `FAIL ... 404` | 주소가 없어짐 | §4 주소 수정 |
+| `FAIL ... 403` | 접근 거부. 일시적이거나 주소 정책 변경 | 다시 점검 → 계속되면 §4 |
+| `FAIL ... 5xx` | 방송사 서버 오류 | 시간을 두고 다시 점검 |
+| `FAIL ... 시간 초과` | 서버 무응답 | 다시 점검. curl로는 되는지 비교(§6) |
+| `FAIL ... CORS 불허` | 브라우저 재생 불가 | 다른 주소를 찾거나 이슈로 기록 |
+| `FAIL ... 올바른 스트림 URL을 받지 못했습니다` | 주소 발급 API 응답 형식이 바뀜 | §5 해석기 수정 |
+
+점검 결과는 [주간 점검 보고 양식](templates/weekly-status.md)의 "채널 점검 결과"에 적고, 새 실패는 [11 이슈 목록](11-risks-and-issues.md)에 추가한다.
+
+## 4. 채널 주소가 바뀌었을 때
+
+1. **새 주소 찾기**
+   - 방송사 홈페이지의 온에어(라이브) 페이지를 Chrome으로 연다.
+   - `F12` → Network 탭 → 필터에 `m3u8` 입력 → 재생 버튼을 누른다.
+   - 나타난 `.m3u8` 요청의 주소를 복사한다. 주소에 `token`, `Policy`, `Signature` 같은 값이 붙어 있으면 시간이 지나면 만료되는 주소이므로 고정 주소로 쓸 수 없다(§5 해석기 필요).
+2. **브라우저 재생 가능 여부 확인**
+   ```bash
+   curl -s -D - -o /dev/null -H "Origin: http://localhost:3000" "{새 주소}" | grep -iE "^HTTP|access-control"
+   ```
+   상태가 200이고 `access-control-allow-origin`이 `*` 또는 `http://localhost:3000`이어야 한다.
+3. **데이터 수정**: `src/stations.js`에서 해당 채널의 `source`를 새 주소로 바꾼다. id는 바꾸지 않는다.
+4. **점검**: `npm run check -- {채널 id}`
+5. **확인**: 서버를 다시 시작하고 브라우저에서 재생한다.
+6. 관련 이슈를 "해결"로 옮긴다.
+
+## 5. 채널 추가
+
+### 5.1 고정 주소 채널
+
+해당 그룹 배열에 항목을 넣는다. 예: CBS 그룹에 채널 추가
+
+```js
+// src/stations.js 의 CBS_STATIONS 배열 안
+{ id: 'cbs-sfm-example', name: '예시CBS 표준FM', regions: ['gangwon'], source: cbsUrl('example') },
+```
+
+- id 규칙은 [06 §4](06-data-design.md)를 따른다. 중복이면 서버가 시작하지 않는다.
+- `regions`에는 06 §1의 권역 id를 쓴다. 모든 권역에 보이려면 `ALL`(= `['*']`).
+- 보이는 라디오가 있으면 `bora`에 주소를 넣는다. 화면에 전환 버튼이 자동으로 생긴다.
+
+### 5.2 토큰 방식 채널(새 해석기)
+
+1. `src/resolvers.js`의 `RESOLVERS`에 함수를 추가한다. 옵션 객체를 받아 URL 문자열을 돌려준다. 네트워크 호출은 `fetchText`를 쓴다(타임아웃·User-Agent 포함).
+   ```js
+   async example({ channel }) {
+     return fetchText(`https://api.example.co.kr/live?ch=${channel}`);
+   },
+   ```
+2. 채널 데이터에 `source: { resolver: 'example', channel: 'fm' }`처럼 넣는다.
+3. 결과는 서버가 자동으로 캐시하고(주소에 적힌 만료 시각의 절반, 최대 12시간. 읽을 수 없는 토큰은 30분), URL 형식 검사도 자동으로 한다. 날짜 등으로 바로 계산하는 해석기라 캐시가 필요 없으면 `src/resolvers.js`의 `cacheTtlMs`에서 0을 돌려주게 한다(부산MBC 참고).
+4. `npm run check -- {id}`로 확인하고, [06 §5](06-data-design.md) 해석기 표에 추가한다.
+
+### 5.3 권역 추가
+
+`src/regions.js`에 `{ id, name }`을 추가한다. 배열 순서가 탭 순서다.
+
+## 6. 문제 해결
+
+| 증상 | 확인할 것 |
+|---|---|
+| 페이지가 열리지 않음 | 서버가 실행 중인지 터미널을 확인. 포트 충돌(`EADDRINUSE`)이면 `PORT=3001 npm start` |
+| "채널 목록을 불러오지 못했습니다" | 서버가 꺼졌거나 다른 포트로 열었음. 주소창의 포트 확인 |
+| 모든 채널이 재생되지 않음 | `npm install`을 했는지(`/vendor/hls.min.js`가 404면 hls.js 없음). 인터넷 연결 확인 |
+| 특정 채널만 "재생할 수 없습니다" | `npm run check -- {id}`로 원인 확인 → §3 표 |
+| "스트림 주소를 가져오지 못했습니다" | 서버 콘솔의 `[stream]` 로그 확인. 방송사 API 장애나 규격 변경 |
+| "재생 버튼을 눌러 주세요" | 브라우저 자동재생 차단. 재생 버튼을 누르면 된다 |
+| 오래 듣다가 끊김 | 토큰 만료. 자동으로 1회 재시도한다. 계속 끊기면 재생 버튼으로 다시 연결 |
+| curl로는 되는데 점검·브라우저에서 시간 초과 | 서버가 특정 헤더를 거부할 수 있음. `-H "sec-fetch-mode: cors"`를 붙여 curl로 비교(ISS-02 사례) |
+| HTTPS 주소(배포)에서 "HTTP" 배지 채널이 재생되지 않음 | 정상 동작. 방송사가 http 주소만 주는 채널(28개)은 HTTPS 페이지에서 브라우저가 막는다(혼합 콘텐츠, ADR-11). 로컬(`npm start`)에서 듣거나 [URL 복사] 후 VLC 등으로 연다 |
+| 로컬 Node에서는 되는데 Worker에서만 안 되는 채널 | `npm run check:api -- {Worker 주소}`로 비교. TLS 오류면 방송사 서버의 TLS 설정 문제일 수 있다(ISS-13 사례). Worker 로그의 `[stream]` 줄 확인 |
+| 원인을 직접 보고 싶음 | 브라우저 `F12` → Network 탭에서 `/api/stream/{id}` → `.m3u8` → 조각 파일 요청의 상태를 본다 |
+
+## 7. 의존성 업데이트
+
+```bash
+npm outdated          # hls.js 새 버전 확인
+npm update hls.js     # 같은 주 버전(1.x) 안에서 업데이트
+```
+
+업데이트 후에는 [10 테스트 계획서](10-test-plan.md)의 브라우저 시나리오(TC-UI)를 다시 실행한다.
+
+wrangler(배포 도구)는 `npm update wrangler`로 올린다. 올린 뒤 `npm run cf:check`와 `npm run cf:dev`로 확인한다. `wrangler.jsonc`의 `compatibility_date`는 Workers 런타임 동작 기준일이다. 올리면 런타임 동작이 바뀔 수 있으니 올린 뒤 TC-CF를 다시 실행한다.
+
+## 8. Cloudflare 배포 (2026-12-10 추가)
+
+### 8.1 구성
+
+- GitHub 저장소 `blomdhal22/k-iradio`(비공개)의 `main`에 push하면 Cloudflare Workers Builds가 받아서 배포한다. 배포 주소는 `https://k-iradio.{서브도메인}.workers.dev`다.
+- `public/`의 파일은 Cloudflare가 바로 준다. `/api/*`만 Worker(`src/worker.js`)가 처리한다. 설정은 `wrangler.jsonc`(04 §8).
+- 이 PC의 git은 원격 주소가 `git@github-blomdhal22:`이면 개인 계정 키와 개인 커밋 신원을 쓴다(`~/.ssh/config`의 `Host github-blomdhal22`, `~/.gitconfig`의 `includeIf`). 회사 저장소에는 영향이 없다.
+
+### 8.2 push 전에 로컬에서 확인
+
+```bash
+npm run cf:dev                     # 로컬 Worker: http://127.0.0.1:8787 (Ctrl+C로 중지)
+npm run check:api -- http://127.0.0.1:8787   # 전체 채널 주소가 나오는지
+npm run cf:check                   # 배포 설정 검증(실제 배포 안 함, 계정 불필요)
+```
+
+- 로컬 Worker는 Cloudflare 계정 없이 돈다. KV와 Rate Limiting은 `.wrangler/` 폴더에 흉내 낸다.
+- HTTPS 동작(HTTP 배지 채널 안내)까지 보려면 `npx wrangler dev --local-protocol https --port 8788`로 띄우고 https://127.0.0.1:8788 을 연다. 자체 서명 인증서라 브라우저 경고가 한 번 나온다.
+- 로컬 Worker의 외부 연결은 이 PC에서 바로 나가므로, 방송사가 Cloudflare를 막는지는 배포 후에만 알 수 있다(§8.4).
+
+### 8.3 처음 한 번: Cloudflare 연결
+
+대시보드 메뉴 이름은 바뀔 수 있다. 아래는 2026-12 기준 흐름이다.
+
+1. https://dash.cloudflare.com/sign-up 에서 가입하고 이메일을 인증한다. 무료 요금제(Workers Free)면 된다.
+2. **Workers & Pages**에 처음 들어가면 `workers.dev` 서브도메인을 정하라고 한다. 이것이 주소의 `{서브도메인}`이 된다.
+3. **Workers & Pages → Create → Import a repository**에서 GitHub를 연결한다. GitHub 앱 설치 화면에서는 개인 계정(blomdhal22)을 고르고 **Only select repositories → k-iradio**만 허용한다.
+4. 프로젝트 설정:
+
+   | 항목 | 값 |
+   |---|---|
+   | Project(Worker) name | `k-iradio` (`wrangler.jsonc`의 `name`과 같아야 한다) |
+   | Build command | 비움(빌드는 `npm install`의 `postinstall`과 `wrangler deploy`가 알아서 한다) |
+   | Deploy command | `npx wrangler deploy`(기본값) |
+   | Production branch | `main` |
+   | Builds for non-production branches | 켬(브랜치를 push하면 미리보기 주소가 생긴다, §8.6) |
+
+5. 배포를 시작하고 빌드 로그를 본다. 끝나면 나오는 주소를 연다.
+
+### 8.4 배포 후 확인 (TC-CF-08)
+
+```bash
+APP=https://k-iradio.{서브도메인}.workers.dev
+npm run check:api -- $APP          # ① 전체 채널. 첫 줄에 Cloudflare 데이터센터 코드(ICN=서울, NRT=도쿄 등)
+for i in $(seq 13); do curl -s -o /dev/null "$APP/api/stream/kbs-2fm?bora=1&fresh=1"; done   # ④ IP 제한
+```
+
+| 번호 | 확인 | 보는 곳 | 기대 |
+|---|---|---|---|
+| ① | 방송사 API가 Cloudflare 접속을 막지 않음 | `check:api` 결과 | 실패 0(방송사 쪽 장애는 `npm run check`와 같은 채널만) |
+| ② | CPU 한도 | 대시보드 → Worker → **Observability(Logs)**. CBS 채널의 `/api/nowplaying`을 연 뒤 요청의 CPU 시간, 1102 오류 여부 | 10ms 이하, 1102 없음(R-15) |
+| ③ | KV 자동 생성 | **Storage & Databases → KV**. 두 번째 배포 뒤에도 네임스페이스가 하나 | 하나(R-18) |
+| ④ | `fresh=1` IP 제한 | Observability에서 `[fresh] IP별 한도 초과` | 3번 안팎(제한은 데이터센터별 근사치) |
+| ⑤ | 미리보기 | 브랜치 push 뒤 GitHub 커밋 상태나 대시보드의 미리보기 주소 | 동작 |
+| ⑥ | 화면 | 배포 주소를 브라우저로 열기 | "HTTP" 배지 28개, https 채널 재생(TC-UI-31~33) |
+
+결과는 10 §6 TC-CF-08에 적는다.
+
+### 8.5 배포가 실패하거나 동작이 이상할 때
+
+| 증상 | 조치 |
+|---|---|
+| 빌드 로그에 KV 네임스페이스 관련 오류 | 대시보드 **KV → Create**로 네임스페이스를 만들고, 그 ID를 `wrangler.jsonc`의 `kv_namespaces`에 `"id": "…"`로 넣어 push |
+| 빌드 로그에 `ratelimits` 관련 오류 | `wrangler.jsonc`에서 `ratelimits` 블록을 빼고 push. 코드는 바인딩이 없으면 IP 제한만 빼고 동작한다 |
+| 대시보드 Worker 이름이 `k-iradio`가 아님 | `wrangler.jsonc`의 `name`과 대시보드 이름을 맞춘다(다르면 빌드가 실패한다) |
+| 특정 방송사만 502 | Observability에서 `[stream] {id}: 원인`. 403·연결 거부면 그 방송사가 Cloudflare를 막는 것(R-12) |
+| 1102(CPU 초과) | 어떤 API인지 확인. CBS 정보면 I-11 |
+| 하루 중간부터 API가 1027 | 하루 요청 10만 건 초과(R-16). 09:00(KST)에 풀린다. 계속되면 I-12(접근 제한) |
+| KV 쓰기 오류(`[kv] 쓰기 실패`) | 하루 1,000번 초과 등. 메모리 캐시로 계속 동작하므로 급하지 않다. 반복되면 `fresh=1` 남용 여부 확인 |
+
+### 8.6 미리보기와 되돌리기
+
+- **미리보기**: `main`이 아닌 브랜치를 push하면 `{미리보기 이름}-k-iradio.{서브도메인}.workers.dev` 주소가 생긴다. 미리보기 주소도 **누구나 열 수 있다**(검색엔진 색인은 안 됨). 확인 후 `main`에 합치면 배포된다.
+- **되돌리기**: 대시보드 Worker → **Deployments**에서 이전 버전을 골라 롤백한다. 코드도 되돌리려면 `git revert {커밋}` 후 push한다.
+
+### 8.7 무료 요금제 한도 (2026-12 기준)
+
+| 항목 | 한도 | 이 앱 |
+|---|---|---|
+| Worker 요청 | 하루 10만 건(UTC 0시 = KST 09:00에 초기화) | `/api/*`만. 정적 파일은 무료·무제한 |
+| CPU 시간 | 요청당 10ms(방송사 응답을 기다리는 시간은 포함 안 됨) | 대부분 1ms 안팎. CBS 편성표 첫 해석만 수 ms(R-15) |
+| 외부 요청 | 요청당 50개 | 최대 5개 안팎(MBC 보이는 라디오: 편성·주소 API, HTTP 재시도, 영상 확인) |
+| KV | 읽기 하루 10만, 쓰기 하루 1,000 | 쓰기 설계상 최대 약 260번(06 §7) |
+| Workers Logs | 하루 0.5GB, 7일 보관 | 오류·경고만 남김 |

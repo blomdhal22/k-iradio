@@ -1,0 +1,119 @@
+# 03. 사전 조사 보고서
+
+> 문서 번호 DOC-03 · 버전 1.0 · 작성일 2026-12-09 · 조사·검증일 2026-12-08
+
+설계 전에 반드시 확인해야 할 내용을 정리한다. 특히 **§4 CORS 검증 결과에 따라 아키텍처가 정해진다.**
+조사 결과는 시간이 지나면 달라질 수 있으니, 다시 시작할 때는 §7의 검증 명령으로 다시 확인한다.
+
+## 1. 원본 사이트 분석
+
+조사 대상: https://radio.bsod.kr, 소스 https://github.com/BSofDeath/radio.bsod.kr
+
+| 항목 | 내용 |
+|---|---|
+| 호스팅 | Cloudflare Pages(정적 파일) + Pages Functions(서버리스 함수) |
+| 주소 API | `GET /api/url?stn=&ch=&city=&bora=` → `{ "url": "..." }` |
+| 토큰 주소 캐시 | Workers KV에 최대 12시간 저장 |
+| 재생 | hls.js(CDN), HLS가 아니면 `<audio>`/`<video>`에 직접 지정 |
+| 채널 지정 방식 | 방송사(`stn`) + 채널(`ch`) + 지역(`city`) 조합. 같은 키에 다른 브랜드가 묶임(예: KNN 러브FM이 `stn=sbs`) |
+| 화면 기능 | 권역 선택(드롭다운), 현재 채널, 초기화, URL 복사, 보이는 라디오 전환, 새 탭 재생, VLC 배치파일 저장 |
+| 채널 수 | 9개 권역, 220여 개(공동체FM 27개 포함) |
+
+## 2. 방송사별 스트림 주소 취득 방식
+
+| 방송사 | 방식 | 세부 |
+|---|---|---|
+| KBS(본사·지역국) | 주소 발급 API(JSON) | `https://cfpwwwapi.kbs.co.kr/api/v1/landing/live/channel_code/{코드}` → `channel_item[0].service_url`. `channel_item[1]`은 보이는 라디오. 지역국 코드는 `{지역}_{채널}`(예: KBS부산 음악FM `10_24`). 원본은 별도 프록시를 거치지만, 이 PC에서는 직접 호출이 가능했다. |
+| MBC 본사 | 주소 발급 API(텍스트) | `https://sminiplay.imbc.com/aacplay.ashx?agent=webapp&channel={sfm\|mfm\|chm}` 응답 본문 전체가 URL |
+| MBC 보이는 라디오 | 영상 편성 API + 채널별 주소 API(JSONP) | ① `https://miniapi.imbc.com/bora/currentschedule` → 지금 영상이 나가는 채널(`표준FM`·`FM4U`)과 `BroadCastID`, `StartTime` ② `https://nminiplay.imbc.com/channelboraplay.ashx?agent=webapp&channel={sfm\|mfm}&bid={BroadCastID}&startTime={HHMM}` 응답의 `"BoraURL"`. 영상이 없으면 빈 문자열. **원본이 쓰는 `sminiplay.imbc.com/boraplay.ashx`는 채널 구분 없는 옛 주소를 주고, 그 주소는 500을 낸다**(2026-12-09 MBC mini 웹앱 `miniwebapp.imbc.com` 코드에서 확인) |
+| 부산MBC | 날짜코드로 직접 생성 | `https://brook.bsmbc.com/live/BusanMBC_{AM\|FM}_onairstream.{날짜코드}/playlist.m3u8`. 날짜코드는 KST 오늘 날짜 `yymmdd`의 각 숫자를 바꾼 것(0→q 1→h 2→s 3→a 4→g 5→b 6→j 7→c 8→p 9→d). 예: 261208 → `sjhsqp` |
+| SBS | 주소 발급 API(텍스트) | `https://apis.sbs.co.kr/play-api/1.0/livestream/{경로}?protocol=hls&ssl=Y`. 러브FM `lovepc/lovefm`, 파워FM `powerpc/powerfm`, 고릴라디오M `sbsdmbpc/sbsdmb`, 보이는 라디오 `visuallove/visuallove4`·`visualpower/visualpower4`. **원본 README 표에는 러브FM·파워FM 경로가 서로 바뀌어 적혀 있다(원본 코드는 맞음).** |
+| EBS FM | 웹 페이지에서 추출 | `https://www.ebs.co.kr/onair?channelCodeString=radio` HTML 안의 `https://liveotu.ebs.co.kr/...` 서명 URL. 실패하면 고정 주소 사용 |
+| AFN | StreamTheWorld API(XML) | `https://playerservices.streamtheworld.com/api/livestream?station={스테이션}&transports=http%2Chls&version=1.10`. 응답의 `<mountpoint>`마다 서버(`<ip>`)와 마운트 이름(`<mount>`)이 있다. **마운트 이름이 방송마다 다르다**(Humphreys `AFNP_OSN`=MP3, Daegu `AFNP_DGUAAC`=AAC). 원본처럼 `{스테이션}AAC.aac`로 고정하면 2곳이 403이 된다. |
+| WBS | 고정 Icecast 스트림 | `audio/mpeg`(MP3 128kbps). HLS 아님 |
+| 그 외 | 고정 HLS 주소 | CBS, TBN, YTN, TBS, OBS, iFM, 국악방송, 국방FM, 지역 MBC·지역민방, 종교방송 등 |
+
+### 2.1 프로그램·곡 정보 API (2026-12-09 조사)
+
+| 방송사 | API | 주는 것 |
+|---|---|---|
+| KBS(본사·지역국) | `https://static.api.kbs.co.kr/mediafactory/v1/schedule/onair_now?rtype=json&local_station_code={00\|지역}&channel_code={21~26}` | `program_title`, `program_actor`(진행자), `service_start_time`·`service_end_time`(`HHMMSSff`). 지역국 코드는 KBS 주소 코드의 앞부분(부산 10 등). 지역 편성이 없는 시간은 본사 프로그램을 준다 |
+| MBC 본사 | `https://miniapi.imbc.com/Schedule/schedulelist` | 주간 편성(채널 `STFM`·`FM4U`·`CHAM`, 요일 `LiveDays`, `StartTime`·`EndTime` `HHMM`, `ProgramTitle`). 진행자 필드 없음 |
+| MBC 본사 | `https://miniapi.imbc.com/music/somitem?rtype=jsonp` | 채널별 방금 나온 곡 `SomItem`(`♬제목 - 가수`)과 등록 시각 `RegDate`. 표준FM·FM4U만 |
+| SBS | `https://apis.sbs.co.kr/play-api/1.0/onair/channel/{S07\|S08\|S19}?v_type=2&platform=pcweb&protocol=hls&ssl=Y` | `onair.info.title`, `guest_name`(진행자, `DJ ` 접두어), `starttime`·`endtime`. S07 파워FM, S08 러브FM, S19 고릴라디오M |
+| CBS | `POST https://www.cbs.co.kr/schedule/all/ajax` | 하루 편성(`fm`·`musicfm`·`joy4u`·`tv`)의 `name`, `startTime`·`endTime`, `visibleRadio`·`visibleRadioUrl` |
+| AFN | `https://np.tritondigital.com/public/nowplaying?mountName=...` | 응답은 오지만 비어 있음 |
+| WBS(Icecast) | `Icy-MetaData: 1` 요청 | `StreamTitle`이 비어 있음 |
+
+곡 정보는 MBC만 준다. KBS·SBS·CBS는 프로그램 이름까지만 확인했다.
+
+## 3. 실행 환경
+
+| 항목 | 확인 결과 |
+|---|---|
+| Node.js | v22.22.1 (내장 `fetch`, `AbortSignal.timeout`, `WebSocket` 사용 가능) |
+| npm | 사용 가능 |
+| 브라우저 | Google Chrome, Firefox 설치됨(Chrome은 헤드리스 테스트에 사용) |
+| hls.js | 1.7.4 (npm) |
+
+## 4. CORS 검증 결과
+
+브라우저는 다른 사이트에서 데이터를 가져올 때, 상대 서버가 `Access-Control-Allow-Origin` 헤더로 허용하는지 확인한다(CORS).
+`Origin: http://localhost:3000` 헤더를 붙여 요청하고 응답 헤더를 확인했다.
+
+### 4.1 주소 발급 API
+
+| 대상 | 허용 여부 | 의미 |
+|---|---|---|
+| KBS API | 허용(`*`) | 브라우저에서 직접 호출 가능 |
+| SBS API | 허용(`*`) | 브라우저에서 직접 호출 가능 |
+| MBC API | **불허** | 브라우저에서 직접 호출 불가 |
+| EBS 온에어 페이지 | **불허** | 브라우저에서 직접 호출 불가 |
+
+→ **결론 1: 주소 발급은 서버가 대신 해야 한다.** Node 서버는 브라우저가 아니라 CORS 제한을 받지 않는다.
+
+### 4.2 스트림 서버
+
+| 대상 | 허용 여부 |
+|---|---|
+| KBS | 허용(요청한 Origin을 그대로 돌려줌) |
+| SBS, MBC, CBS, TBN, YTN, 대구MBC | 허용(`*`) |
+
+→ **결론 2: 스트림은 브라우저가 방송사에서 직접 받을 수 있다. 서버에 스트림 중계(프록시)를 두지 않는다.**
+허용하지 않는 일부 채널은 재생할 수 없다는 점을 감수한다(위험 R-03).
+
+## 5. 라이선스 검토
+
+- 원본 저장소에는 라이선스 파일이 없다. 라이선스가 없으면 저작권자가 모든 권리를 가지므로 코드를 복사하거나 변형해 쓸 수 없다.
+- 따라서 **코드는 새로 작성하고**, 스트림 주소와 API 규칙 같은 사실 정보만 참고한다.
+- 방송 콘텐츠 자체의 저작권은 각 방송사에 있다. 이 앱은 방송사가 공개한 스트림을 개인적으로 듣는 데에만 쓴다.
+
+## 6. 특이 사례 (개발 중 발견)
+
+| 대상 | 현상 | 원인 | 영향 |
+|---|---|---|---|
+| 안동MBC | Node와 브라우저에서 응답이 오지 않음(curl은 정상) | 서버가 `Sec-Fetch-Mode: cors` 헤더가 있는 요청에 응답하지 않음. 브라우저의 hls.js 요청에는 항상 이 헤더가 붙는다. | 브라우저 재생 불가 |
+| 제주MBC | Node에서 TLS 오류 | 서버가 중간 인증서를 보내지 않음 | Node 점검에서는 실패로 보이지만 Chrome은 중간 인증서를 스스로 받아 와서 정상 재생 |
+| MBC 보이는 라디오 | 주소는 발급되지만 스트림이 500 오류 | 처음엔 방송사 서버 문제로 봤으나, 실제로는 옛 API(`boraplay.ashx`)를 쓴 탓. 채널별 API로 바꿔 해결(§2, 11 ISS-01) | 해결 |
+
+## 7. 다시 검증하는 방법
+
+```bash
+# 주소 발급 API가 응답하는지
+curl -s https://cfpwwwapi.kbs.co.kr/api/v1/landing/live/channel_code/24 | head -c 300
+curl -s "https://sminiplay.imbc.com/aacplay.ashx?agent=webapp&channel=mfm"
+curl -s "https://apis.sbs.co.kr/play-api/1.0/livestream/powerpc/powerfm?protocol=hls&ssl=Y"
+
+# 스트림 서버가 CORS를 허용하는지 (access-control-allow-origin 헤더 확인)
+curl -s -D - -o /dev/null -H "Origin: http://localhost:3000" \
+  "https://m-aac.cbs.co.kr/mweb_cbs939/_definst_/cbs939.stream/playlist.m3u8" | grep -i access-control
+```
+
+기준 구현이 있으면 `npm run check`로 전체를 한 번에 확인할 수 있다.
+
+## 8. 조사 결론 요약
+
+1. 서버는 **채널 목록 제공**과 **스트림 주소 발급**만 맡고, 소리 데이터는 다루지 않는다.
+2. 토큰 방식 방송사는 해석기(resolver)로 주소를 받아 오고, 짧게 캐시한다.
+3. 재생은 브라우저에서 hls.js로 하고, HLS가 아닌 스트림(WBS, AFN)은 `<audio>`로 직접 재생한다.
+4. 방송사 주소는 수시로 바뀌므로 **점검 도구가 필수**다.

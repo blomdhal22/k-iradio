@@ -1,0 +1,402 @@
+// 채널 데이터
+//
+// 각 채널 항목:
+//   id       고유 식별자 (API 경로에 쓰임)
+//   name     화면에 보이는 이름
+//   group    목록에서 묶어 보여 줄 방송사 그룹
+//   regions  노출할 권역 id 목록. ['*']는 모든 권역
+//   source   문자열이면 고정 스트림 URL, 객체면 resolvers.js의 해석기 설정
+//   bora     (선택) 보이는 라디오(영상) 소스. source와 같은 형식
+//   video    (선택) true면 기본 소스 자체가 영상 스트림
+//   meta     (선택) 지금 프로그램·곡 정보를 가져올 곳. nowplaying.js의 { provider, ...옵션 }
+
+const ALL = ['*'];
+
+const G = {
+  KBS: 'KBS',
+  MBC: 'MBC',
+  SBS: 'SBS·지역민방',
+  EBS: 'EBS',
+  CBS: 'CBS',
+  TBN: 'TBN 교통방송',
+  NEWS: '보도·지역·기타',
+  RELIGION: '종교방송',
+  FOREIGN: '외국어방송',
+};
+
+// ---------------------------------------------------------------------------
+// KBS: 방송사 API에서 토큰이 붙은 URL을 받아 온다.
+// 지역국 코드는 '{지역코드}_{채널코드}' 형식이다.
+// ---------------------------------------------------------------------------
+const KBS_CHANNELS = {
+  '1radio': { code: '21', name: '1라디오', bora: true },
+  '2radio': { code: '22', name: '2라디오', bora: true },
+  '3radio': { code: '23', name: '3라디오' },
+  '1fm': { code: '24', name: '1FM', localName: '음악FM', bora: true },
+  '2fm': { code: '25', name: '2FM', bora: true },
+  hanminjok: { code: '26', name: '한민족방송' },
+};
+
+const KBS_LOCALS = [
+  { city: 'busan', name: 'KBS부산', region: 'busan', prefix: '10', channels: ['1radio', '2radio', '1fm'] },
+  { city: 'ulsan', name: 'KBS울산', region: 'busan', prefix: '11', channels: ['1radio'] },
+  { city: 'changwon', name: 'KBS창원', region: 'busan', prefix: '20', channels: ['1radio', '2radio', '1fm'] },
+  { city: 'jinju', name: 'KBS진주', region: 'busan', prefix: '21', channels: ['1radio'] },
+  { city: 'daegu', name: 'KBS대구', region: 'daegu', prefix: '30', channels: ['1radio', '2radio', '1fm'] },
+  { city: 'andong', name: 'KBS안동', region: 'daegu', prefix: '31', channels: ['1radio'] },
+  { city: 'pohang', name: 'KBS포항', region: 'daegu', prefix: '32', channels: ['1radio'] },
+  { city: 'gwangju', name: 'KBS광주', region: 'gwangju', prefix: '40', channels: ['1radio', '2radio', '1fm'] },
+  { city: 'mokpo', name: 'KBS목포', region: 'gwangju', prefix: '41', channels: ['1radio', '1fm'] },
+  { city: 'suncheon', name: 'KBS순천', region: 'gwangju', prefix: '43', channels: ['1radio'] },
+  { city: 'jeonju', name: 'KBS전주', region: 'jeonbuk', prefix: '50', channels: ['1radio', '2radio', '1fm'] },
+  { city: 'daejeon', name: 'KBS대전', region: 'daejeon', prefix: '60', channels: ['1radio', '2radio', '1fm'] },
+  { city: 'cheongju', name: 'KBS청주', region: 'chungbuk', prefix: '70', channels: ['1radio', '2radio', '1fm'] },
+  { city: 'chungju', name: 'KBS충주', region: 'chungbuk', prefix: '71', channels: ['1radio', '1fm'] },
+  { city: 'chuncheon', name: 'KBS춘천', region: 'gangwon', prefix: '80', channels: ['1radio', '2radio', '1fm'] },
+  { city: 'gangneung', name: 'KBS강릉', region: 'gangwon', prefix: '81', channels: ['1radio', '1fm'] },
+  { city: 'wonju', name: 'KBS원주', region: 'gangwon', prefix: '82', channels: ['1radio', '1fm'] },
+  { city: 'jeju', name: 'KBS제주', region: 'jeju', prefix: '90', channels: ['1radio', '2radio', '1fm'] },
+];
+
+function kbsStations() {
+  const list = Object.entries(KBS_CHANNELS).map(([key, ch]) => ({
+    id: `kbs-${key}`,
+    name: `KBS ${ch.name}`,
+    group: G.KBS,
+    regions: ['seoul'],
+    source: { resolver: 'kbs', code: ch.code },
+    ...(ch.bora && { bora: { resolver: 'kbs', code: ch.code, index: 1 } }),
+    meta: { provider: 'kbs', code: ch.code, local: '00' },
+  }));
+
+  for (const local of KBS_LOCALS) {
+    for (const key of local.channels) {
+      const ch = KBS_CHANNELS[key];
+      list.push({
+        id: `kbs-${key}-${local.city}`,
+        name: `${local.name} ${ch.localName ?? ch.name}`,
+        group: G.KBS,
+        regions: [local.region],
+        source: { resolver: 'kbs', code: `${local.prefix}_${ch.code}` },
+        meta: { provider: 'kbs', code: ch.code, local: local.prefix },
+      });
+    }
+  }
+  return list;
+}
+
+// ---------------------------------------------------------------------------
+// MBC: 본사는 API로 토큰 URL을 받고, 부산MBC는 날짜코드로 URL을 만든다.
+// 나머지 지역 MBC는 고정 URL이다.
+// ---------------------------------------------------------------------------
+const MBC_LOCALS = [
+  {
+    city: 'busan', name: '부산MBC', region: 'busan',
+    sfm: { resolver: 'busanMbc', kind: 'AM' },
+    fm4u: { resolver: 'busanMbc', kind: 'FM' },
+  },
+  {
+    city: 'ulsan', name: '울산MBC', region: 'busan',
+    sfm: 'https://5ddfd163bd00d.streamlock.net/STDFM/STDFM/playlist.m3u8',
+    fm4u: 'https://5ddfd163bd00d.streamlock.net/FM4U/FM4U/playlist.m3u8',
+  },
+  {
+    city: 'changwon', name: 'MBC경남', region: 'busan',
+    sfm: 'https://wowza.mbcgn.kr/MBCFM/TV2.stream/playlist.m3u8',
+    fm4u: 'https://wowza.mbcgn.kr/MBCFM4U/TV3.stream/playlist.m3u8',
+  },
+  {
+    city: 'daegu', name: '대구MBC', region: 'daegu',
+    sfm: 'https://5ee1ec6f32118.streamlock.net/amradio/am/playlist.m3u8',
+    fm4u: 'https://5ee1ec6f32118.streamlock.net/fmradio/fm/playlist.m3u8',
+  },
+  {
+    city: 'andong', name: '안동MBC', region: 'daegu',
+    sfm: 'https://live.andongmbc.co.kr/live/amlive/playlist.m3u8',
+    fm4u: 'https://live.andongmbc.co.kr/live/fmlive/playlist.m3u8',
+  },
+  {
+    city: 'pohang', name: '포항MBC', region: 'daegu',
+    sfm: 'http://stream.yubinet.com:1935/live/_definst_/Radio_Am/playlist.m3u8',
+    fm4u: 'http://stream.yubinet.com:1935/live/_definst_/Radio_Fm/playlist.m3u8',
+  },
+  {
+    city: 'gwangju', name: '광주MBC', region: 'gwangju',
+    sfm: 'https://media.kjmbc.co.kr/hls/amlive/GWANGJU-MBC-AM/playlist.m3u8',
+    fm4u: 'https://media.kjmbc.co.kr/hls/fmlive/GWANGJU-MBC-FM/playlist.m3u8',
+  },
+  {
+    city: 'mokpo', name: '목포MBC', region: 'gwangju',
+    sfm: 'https://vod.mpmbc.co.kr/live/encoder-am/playlist.m3u8',
+    fm4u: 'https://vod.mpmbc.co.kr/live/encoder-fm/playlist.m3u8',
+  },
+  {
+    city: 'yeosu', name: '여수MBC', region: 'gwangju',
+    sfm: `https://5c3639aa99149.streamlock.net/${encodeURIComponent('표준FM')}/${encodeURIComponent('표준FM')}/playlist.m3u8`,
+    fm4u: 'https://5c3639aa99149.streamlock.net/FM4U/FM4U/playlist.m3u8',
+  },
+  {
+    city: 'jeonju', name: '전주MBC', region: 'jeonbuk',
+    sfm: 'https://live.jmbc.co.kr/live/am_live.m3u8',
+    fm4u: 'https://live.jmbc.co.kr/live/fm_live.m3u8',
+  },
+  {
+    city: 'daejeon', name: '대전MBC', region: 'daejeon',
+    sfm: 'https://ns1.tjmbc.co.kr/live_am/live_am.stream/playlist.m3u8',
+    fm4u: 'https://ns1.tjmbc.co.kr/live_fm/live_fm.stream/playlist.m3u8',
+  },
+  {
+    city: 'cheongju', name: 'MBC충북', region: 'chungbuk',
+    sfm: 'https://mbccbp.coreit.co.kr/radio_stfm/myStream.sdp/playlist.m3u8',
+    fm4u: 'https://mbccbp.coreit.co.kr/radio_fm/myStream.sdp/playlist.m3u8',
+  },
+  {
+    city: 'chuncheon', name: '춘천MBC', region: 'gangwon',
+    sfm: 'https://stream.chmbc.co.kr/radio1/fm1_aac/playlist.m3u8',
+    fm4u: 'https://stream.chmbc.co.kr/live_radio2/fm1/playlist.m3u8',
+  },
+  {
+    city: 'wonju', name: '원주MBC', region: 'gangwon',
+    sfm: 'http://live.wjmbc.co.kr:1935/fm2/fm2/playlist.m3u8',
+    fm4u: 'http://live.wjmbc.co.kr:1935/fm989/fm989/playlist.m3u8',
+  },
+  {
+    city: 'gangneung', name: 'MBC강원영동', region: 'gangwon',
+    sfm: 'http://123.254.72.24:1935/amlive/livestream/playlist.m3u8',
+    fm4u: 'http://123.254.72.24:1935/fmlive/livestream/playlist.m3u8',
+  },
+  {
+    city: 'jeju', name: '제주MBC', region: 'jeju',
+    sfm: 'https://onairfm.jejumbc.com/hls/onairfmjejumbc/index.m3u8',
+    fm4u: 'https://onairsfm.jejumbc.com/hls/onairsfmjejumbc/1_2/index.m3u8',
+  },
+];
+
+function mbcStations() {
+  const list = [
+    {
+      id: 'mbc-sfm', name: 'MBC 표준FM', group: G.MBC, regions: ['seoul'],
+      source: { resolver: 'mbc', channel: 'sfm' }, bora: { resolver: 'mbcBora', channel: 'sfm' },
+      meta: { provider: 'mbc', channel: 'STFM' },
+    },
+    {
+      id: 'mbc-fm4u', name: 'MBC FM4U', group: G.MBC, regions: ['seoul'],
+      source: { resolver: 'mbc', channel: 'mfm' }, bora: { resolver: 'mbcBora', channel: 'mfm' },
+      meta: { provider: 'mbc', channel: 'FM4U' },
+    },
+    {
+      id: 'mbc-chm', name: 'MBC mini 올댓뮤직', group: G.MBC, regions: ['seoul'],
+      source: { resolver: 'mbc', channel: 'chm' }, meta: { provider: 'mbc', channel: 'CHAM' },
+    },
+    {
+      // 표준FM·FM4U 중 지금 영상이 나가는 쪽을 보여 준다.
+      id: 'mbc-bora', name: 'MBC 보이는 라디오', group: G.MBC, regions: ['seoul'],
+      source: { resolver: 'mbcBora' }, video: true, meta: { provider: 'mbcBora' },
+    },
+  ];
+  for (const local of MBC_LOCALS) {
+    list.push(
+      { id: `mbc-sfm-${local.city}`, name: `${local.name} 표준FM`, group: G.MBC, regions: [local.region], source: local.sfm },
+      { id: `mbc-fm4u-${local.city}`, name: `${local.name} FM4U`, group: G.MBC, regions: [local.region], source: local.fm4u },
+    );
+  }
+  return list;
+}
+
+// ---------------------------------------------------------------------------
+// SBS와 지역민방
+// ---------------------------------------------------------------------------
+const sbsApi = (path) => ({ resolver: 'sbs', path });
+
+const SBS_STATIONS = [
+  {
+    id: 'sbs-lovefm', name: 'SBS 러브FM', regions: ['seoul'],
+    source: sbsApi('lovepc/lovefm'), bora: sbsApi('visuallove/visuallove4'),
+    meta: { provider: 'sbs', channel: 'S08' },
+  },
+  {
+    id: 'sbs-powerfm', name: 'SBS 파워FM', regions: ['seoul'],
+    source: sbsApi('powerpc/powerfm'), bora: sbsApi('visualpower/visualpower4'),
+    meta: { provider: 'sbs', channel: 'S07' },
+  },
+  {
+    id: 'sbs-gorealra', name: 'SBS 고릴라디오M', regions: ['seoul'],
+    source: sbsApi('sbsdmbpc/sbsdmb'), meta: { provider: 'sbs', channel: 'S19' },
+  },
+  { id: 'knn-lovefm', name: 'KNN 러브FM', regions: ['busan'], source: 'https://stream1.knn.co.kr/hls/b3y26uu6471k8tes9w7h_lfm/index.m3u8' },
+  { id: 'knn-powerfm', name: 'KNN 파워FM', regions: ['busan'], source: 'https://stream1.knn.co.kr/hls/lb9ezl87d37uu0vy65bb_pfm/index.m3u8' },
+  { id: 'ubc-greenfm', name: 'UBC 그린FM', regions: ['busan'], source: 'https://stream.ubc.co.kr/hls/ubcfmstream/index.m3u8' },
+  { id: 'tbc-dreamfm', name: 'TBC 드림FM', regions: ['daegu'], source: 'http://203.251.91.122:1935/on-air-Backup/fm/playlist.m3u8' },
+  { id: 'kbc-myfm', name: 'KBC 마이FM', regions: ['gwangju'], source: 'https://vod.ikbc.co.kr/KBCFM/kbcra_aac/playlist.m3u8' },
+  { id: 'jtv-magicfm', name: 'JTV 매직FM', regions: ['jeonbuk'], source: 'http://61.85.197.53:1935/jtv_radio/myStream/playlist.m3u8' },
+  { id: 'tjb-powerfm', name: 'TJB 파워FM', regions: ['daejeon'], source: 'https://vod.tjb.co.kr/radiolive/_definst_/radio_64k/playlist.m3u8' },
+  { id: 'cjb-joyfm', name: 'CJB 조이FM', regions: ['chungbuk'], source: 'https://wowza1.cjb.co.kr/live/cjbradio/playlist.m3u8' },
+  { id: 'g1-freshfm', name: 'G1 프레쉬FM', regions: ['gangwon'], source: 'http://61.82.49.4:1935/fm/_definst_/myStream/playlist.m3u8' },
+  { id: 'jibs-newpowerfm', name: 'JIBS 뉴파워FM', regions: ['jeju'], source: 'http://123.140.197.22/stream/2/play.m3u8' },
+].map((s) => ({ ...s, group: G.SBS }));
+
+// ---------------------------------------------------------------------------
+// EBS
+// ---------------------------------------------------------------------------
+const EBS_STATIONS = [
+  {
+    id: 'ebs-fm', name: 'EBS FM', regions: ALL,
+    source: { resolver: 'ebs', fallback: 'https://ebsonair.ebs.co.kr/fmradiofamilypc/familypc1m/playlist.m3u8' },
+  },
+  { id: 'ebs-bandi', name: 'EBS 반디 외국어', regions: ALL, source: 'https://ebsonair.ebs.co.kr/cloud1/iradio/playlist.m3u8' },
+].map((s) => ({ ...s, group: G.EBS }));
+
+// ---------------------------------------------------------------------------
+// CBS: 라디오는 모두 고정 URL (m-aac.cbs.co.kr/{경로}/_definst_/{경로}.stream/playlist.m3u8)
+// 표준FM 보이는 라디오는 프로그램마다 주소가 달라 편성표에서 고른다(cbsBora).
+// ---------------------------------------------------------------------------
+const cbsUrl = (path, stream = path) => `https://m-aac.cbs.co.kr/${path}/_definst_/${stream}.stream/playlist.m3u8`;
+
+const CBS_STATIONS = [
+  {
+    id: 'cbs-sfm', name: 'CBS 표준FM', regions: ['seoul'],
+    source: cbsUrl('mweb_cbs981', 'cbs981'),
+    bora: { resolver: 'cbsBora', channel: 'fm' },
+    meta: { provider: 'cbs', channel: 'fm' },
+  },
+  {
+    id: 'cbs-mfm', name: 'CBS 음악FM', regions: ['seoul'],
+    source: cbsUrl('mweb_cbs939', 'cbs939'), meta: { provider: 'cbs', channel: 'musicfm' },
+  },
+  {
+    id: 'cbs-joy4u', name: 'CBS JOY4U', regions: ALL,
+    source: cbsUrl('mweb_cbscmc', 'cbscmc'), meta: { provider: 'cbs', channel: 'joy4u' },
+  },
+  { id: 'cbs-sfm-busan', name: '부산CBS 표준FM', regions: ['busan'], source: cbsUrl('busan939') },
+  { id: 'cbs-mfm-busan', name: '부산CBS 음악FM', regions: ['busan'], source: cbsUrl('busan981') },
+  { id: 'cbs-sfm-ulsan', name: '울산CBS 표준FM', regions: ['busan'], source: cbsUrl('ulsan') },
+  { id: 'cbs-sfm-gyeongnam', name: '경남CBS 표준FM', regions: ['busan'], source: cbsUrl('gyeongnam') },
+  { id: 'cbs-sfm-daegu', name: '대구CBS 표준FM', regions: ['daegu'], source: cbsUrl('daegu') },
+  { id: 'cbs-mfm-daegu', name: '대구CBS 음악FM', regions: ['daegu'], source: cbsUrl('daegu939') },
+  { id: 'cbs-sfm-pohang', name: '포항CBS 표준FM', regions: ['daegu'], source: cbsUrl('pohang') },
+  { id: 'cbs-sfm-gwangju', name: '광주CBS 표준FM', regions: ['gwangju'], source: cbsUrl('gwangju') },
+  { id: 'cbs-mfm-gwangju', name: '광주CBS 음악FM', regions: ['gwangju'], source: cbsUrl('gwangju939') },
+  { id: 'cbs-sfm-jeonnam', name: '전남CBS 표준FM', regions: ['gwangju'], source: cbsUrl('jeonnam') },
+  { id: 'cbs-sfm-jeonbuk', name: '전북CBS 표준FM', regions: ['jeonbuk'], source: cbsUrl('jeonbuk') },
+  { id: 'cbs-sfm-daejeon', name: '대전CBS 표준FM', regions: ['daejeon'], source: cbsUrl('daejeon') },
+  { id: 'cbs-sfm-cheongju', name: '충북CBS 표준FM', regions: ['chungbuk'], source: cbsUrl('cheongju') },
+  { id: 'cbs-sfm-chuncheon', name: '춘천CBS 표준FM', regions: ['gangwon'], source: cbsUrl('chuncheon') },
+  { id: 'cbs-sfm-youngdong', name: '강원영동CBS 표준FM', regions: ['gangwon'], source: cbsUrl('youngdong') },
+  { id: 'cbs-sfm-jeju', name: '제주CBS 표준FM', regions: ['jeju'], source: cbsUrl('jeju') },
+].map((s) => ({ ...s, group: G.CBS }));
+
+// ---------------------------------------------------------------------------
+// TBN 교통방송: www.tbn.it.kr/{지역}/myStream/playlist.m3u8
+// ---------------------------------------------------------------------------
+const TBN_STATIONS = [
+  ['gyeongin', '경인', 'seoul'],
+  ['busan', '부산', 'busan'],
+  ['ulsan', '울산', 'busan'],
+  ['gyeongnam', '경남', 'busan'],
+  ['daegu', '대구', 'daegu'],
+  ['kyungbuk', '경북', 'daegu'],
+  ['gwangju', '광주', 'gwangju'],
+  ['jeonbuk', '전북', 'jeonbuk'],
+  ['daejeon', '대전', 'daejeon'],
+  ['chungnam', '충남', 'daejeon'],
+  ['chungbuk', '충북', 'chungbuk'],
+  ['gangwon', '강원', 'gangwon'],
+  ['jeju', '제주', 'jeju'],
+].map(([path, name, region]) => ({
+  id: `tbn-${path}`,
+  name: `TBN ${name}교통방송`,
+  group: G.TBN,
+  regions: [region],
+  source: `https://www.tbn.it.kr/${path}/myStream/playlist.m3u8`,
+}));
+
+// ---------------------------------------------------------------------------
+// 보도·지역·기타
+// ---------------------------------------------------------------------------
+const OTHER_STATIONS = [
+  { id: 'ytn', name: 'YTN 라디오', regions: ['seoul'], source: 'https://radiolive.ytn.co.kr/radio/_definst_/20211118_fmlive/playlist.m3u8' },
+  { id: 'tbs-fm', name: 'TBS FM', regions: ['seoul'], source: 'https://cdnfm.tbs.seoul.kr/tbs/_definst_/tbs_fm_web_360.smil/playlist.m3u8' },
+  { id: 'obs', name: 'OBS 라디오', regions: ['seoul'], source: 'https://vod3.obs.co.kr:444/live/obsstream1/radio.stream/playlist.m3u8' },
+  {
+    id: 'ifm', name: 'iFM 경인방송', regions: ['seoul'],
+    source: 'https://stream.ifm.kr/live/aod1/playlist.m3u8',
+    bora: 'https://stream.ifm.kr/live/bora1/playlist.m3u8',
+  },
+  { id: 'kookbang', name: '국방FM', regions: ALL, source: 'https://mediaworks.dema.mil.kr/live_edge/audio.sdp/playlist.m3u8' },
+  { id: 'kugak', name: '국악방송', regions: ['seoul'], source: 'https://mgugaklive.nowcdn.co.kr/gugakradio/gugakradio.stream/playlist.m3u8' },
+  { id: 'kugak-gwangju', name: '광주국악방송', regions: ['gwangju'], source: 'https://mgugaklive.nowcdn.co.kr/gugakgwangju/Glive.stream/playlist.m3u8' },
+  { id: 'kugak-daejeon', name: '대전국악방송', regions: ['daejeon'], source: 'https://mgugaklive.nowcdn.co.kr/gugakdaejeon/Daejeonradio.stream/playlist.m3u8' },
+].map((s) => ({ ...s, group: G.NEWS }));
+
+// ---------------------------------------------------------------------------
+// 외국어방송
+// ---------------------------------------------------------------------------
+const afn = (station, fallbackHost) => ({ resolver: 'afn', station, fallbackHost });
+
+const FOREIGN_STATIONS = [
+  { id: 'tbs-efm', name: 'TBS eFM', regions: ['seoul'], source: 'https://cdnefm.tbs.seoul.kr/tbs/_definst_/tbs_efm_web_360.smil/playlist.m3u8' },
+  { id: 'arirang', name: 'Arirang Radio', regions: ALL, source: 'https://amdlive-ch03-ctnd-com.akamaized.net/arirang_3ch/smil:arirang_3ch.smil/playlist.m3u8' },
+  { id: 'befm', name: '부산영어방송', regions: ['busan'], source: 'https://live.cdn.smilecdn.com/befm905_live/live/playlist.m3u8' },
+  { id: 'ggn', name: '글로벌광주방송', regions: ['gwangju'], source: 'http://media.ggn.or.kr:8080/live' },
+  { id: 'afn-humphreys', name: 'AFN FM Humphreys', regions: ['seoul'], source: afn('AFNP_OSN', '14613.live.streamtheworld.com') },
+  { id: 'afn-daegu', name: 'AFN FM Daegu', regions: ['daegu'], source: afn('AFNP_DGU', '14943.live.streamtheworld.com') },
+  { id: 'afn-kunsan', name: 'AFN FM Kunsan', regions: ['jeonbuk'], source: afn('AFNP_KSN', '21633.live.streamtheworld.com') },
+].map((s) => ({ ...s, group: G.FOREIGN }));
+
+// ---------------------------------------------------------------------------
+// 종교방송
+// ---------------------------------------------------------------------------
+const RELIGION_STATIONS = [
+  // FEBC 극동방송
+  { id: 'febc-seoul', name: 'FEBC 서울극동방송', regions: ['seoul'], source: 'http://mlive2.febc.net:1935/live/seoulfm/playlist.m3u8' },
+  { id: 'febc-busan', name: 'FEBC 부산극동방송', regions: ['busan'], source: 'http://mlive2.febc.net:1935/live/bsfebc/playlist.m3u8' },
+  { id: 'febc-ulsan', name: 'FEBC 울산극동방송', regions: ['busan'], source: 'http://mlive2.febc.net:1935/live/uslive/playlist.m3u8' },
+  { id: 'febc-changwon', name: 'FEBC 창원극동방송', regions: ['busan'], source: 'http://mlive2.febc.net:1935/live/cwlive/playlist.m3u8' },
+  { id: 'febc-daegu', name: 'FEBC 대구극동방송', regions: ['daegu'], source: 'https://mlive3.febc.net/live5/daegulive/playlist.m3u8' },
+  { id: 'febc-pohang', name: 'FEBC 포항극동방송', regions: ['daegu'], source: 'http://mlive2.febc.net:1935/live/phlive/playlist.m3u8' },
+  { id: 'febc-gwangju', name: 'FEBC 광주극동방송', regions: ['gwangju'], source: 'http://mlive2.febc.net:1935/live/gjlive/playlist.m3u8' },
+  { id: 'febc-mokpo', name: 'FEBC 목포극동방송', regions: ['gwangju'], source: 'https://mlive3.febc.net/live5/mplive/playlist.m3u8' },
+  { id: 'febc-jeonnam', name: 'FEBC 전남동부극동방송', regions: ['gwangju'], source: 'http://mlive2.febc.net:1935/live/jndblive/playlist.m3u8' },
+  { id: 'febc-jeonbuk', name: 'FEBC 전북극동방송', regions: ['jeonbuk'], source: 'http://mlive2.febc.net:1935/live/jblive/playlist.m3u8' },
+  { id: 'febc-daejeon', name: 'FEBC 대전극동방송', regions: ['daejeon'], source: 'http://mlive2.febc.net:1935/live/djlive/playlist.m3u8' },
+  { id: 'febc-gangwon', name: 'FEBC 강원극동방송', regions: ['gangwon'], source: 'https://mlive3.febc.net/live5/ydlive/playlist.m3u8' },
+  { id: 'febc-jeju', name: 'FEBC 제주극동방송', regions: ['jeju'], source: 'http://mlive2.febc.net:1935/live/jejufm/playlist.m3u8' },
+  // BBS 불교방송
+  { id: 'bbs-seoul', name: 'BBS 서울불교방송', regions: ['seoul'], source: 'https://bbslive.clouducs.com/bbsradio-mlive/radio.stream/playlist.m3u8' },
+  { id: 'bbs-busan', name: 'BBS 부산불교방송', regions: ['busan'], source: 'http://live.cdn.smilecdn.com:1935/bbsfm_live/live.sdp/playlist.m3u8' },
+  { id: 'bbs-daegu', name: 'BBS 대구불교방송', regions: ['daegu'], source: 'https://bbslive.goldenday.kr:446/hls/dgbbs.m3u8' },
+  { id: 'bbs-gwangju', name: 'BBS 광주불교방송', regions: ['gwangju'], source: 'http://live.cdn.smilecdn.com:1935/kjbbs1_live/live/playlist.m3u8' },
+  { id: 'bbs-jeju', name: 'BBS 제주불교방송', regions: ['jeju'], source: 'http://kdbmobile.clouducs.com:1935/jeju/jeju.stream_aac/playlist.m3u8' },
+  // CPBC 가톨릭평화방송
+  { id: 'cpbc-seoul', name: 'CPBC 가톨릭평화방송', regions: ['seoul'], source: 'http://onair1.cpbc.co.kr:1935/live/_definst_/Instreamer.stream_aac/playlist.m3u8' },
+  { id: 'cpbc-busan', name: 'CPBC 부산가톨릭평화방송', regions: ['busan'], source: 'http://pbcradio.dynamicsmart.com:1935/radio/bscpbc-radio/index.m3u8' },
+  { id: 'cpbc-daegu', name: 'CPBC 대구가톨릭평화방송', regions: ['daegu'], source: 'http://live.dgcpbc.co.kr/dgcpbclive/livestream/playlist.m3u8' },
+  { id: 'cpbc-gwangju', name: 'CPBC 광주가톨릭평화방송', regions: ['gwangju'], source: 'http://pbcradio.dynamicsmart.com:1935/radio/kjpbc2/index.m3u8' },
+  // WBS 원음방송 (Icecast MP3)
+  { id: 'wbs-seoul', name: 'WBS 서울원음방송', regions: ['seoul'], source: 'https://wbsradio.kr/wbs-seoul' },
+  { id: 'wbs-busan', name: 'WBS 부산원음방송', regions: ['busan'], source: 'https://wbsradio2.kr/wbs-b' },
+  { id: 'wbs-daegu', name: 'WBS 대구원음방송', regions: ['daegu'], source: 'https://wbsradio2.kr/wbs-d' },
+  { id: 'wbs-gwangju', name: 'WBS 광주원음방송', regions: ['gwangju'], source: 'https://wbsradio2.kr/wbs-g' },
+  { id: 'wbs-jeonbuk', name: 'WBS 전북원음방송', regions: ['jeonbuk'], source: 'https://wbsradio2.kr/wbs-j' },
+].map((s) => ({ ...s, group: G.RELIGION }));
+
+export const STATIONS = [
+  ...kbsStations(),
+  ...mbcStations(),
+  ...SBS_STATIONS,
+  ...EBS_STATIONS,
+  ...CBS_STATIONS,
+  ...TBN_STATIONS,
+  ...OTHER_STATIONS,
+  ...RELIGION_STATIONS,
+  ...FOREIGN_STATIONS,
+];
+
+const byId = new Map(STATIONS.map((s) => [s.id, s]));
+if (byId.size !== STATIONS.length) {
+  throw new Error('stations.js: 중복된 채널 id가 있습니다.');
+}
+
+export function findStation(id) {
+  return byId.get(id) ?? null;
+}

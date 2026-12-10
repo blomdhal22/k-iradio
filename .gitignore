@@ -1,0 +1,8 @@
+node_modules/
+
+# npm run build가 만드는 파일(hls.js 복사본)
+public/vendor/
+
+# wrangler 로컬 상태·빌드 결과, 로컬 비밀값
+.wrangler/
+.dev.vars*

@@ -1,0 +1,169 @@
+# 05. API 명세서
+
+> 문서 번호 DOC-05 · 버전 1.0 · 작성일 2026-12-09
+
+기본 주소: `http://localhost:3000`(Node 서버), `https://k-iradio.{서브도메인}.workers.dev`(Cloudflare Worker).
+두 곳의 API는 같은 코드(`src/api.js`)라 동작이 같다. 다른 점은 §2의 IP별 `fresh=1` 제한과 §4·§5의 정적 파일 제공 방식뿐이다.
+모든 API 응답은 `application/json; charset=utf-8`이고 `cache-control: no-store`다.
+`GET`과 `HEAD`만 받는다. 그 외 메서드는 `405`와 `allow: GET, HEAD` 헤더를 돌려준다.
+`/api/`로 시작하지만 없는 경로는 404 `{ "error": "없는 API입니다." }`다.
+
+## 1. 채널 목록
+
+```
+GET /api/stations
+```
+
+권역과 채널 목록을 돌려준다. **스트림 주소는 들어 있지 않다.**
+
+### 응답 200
+
+```json
+{
+  "regions": [
+    { "id": "seoul", "name": "수도권" },
+    { "id": "busan", "name": "부산·울산·경남" }
+  ],
+  "stations": [
+    {
+      "id": "kbs-1fm",
+      "name": "KBS 1FM",
+      "group": "KBS",
+      "regions": ["seoul"],
+      "hasBora": true,
+      "video": false,
+      "hasNowPlaying": true,
+      "httpOnly": false
+    },
+    {
+      "id": "ebs-fm",
+      "name": "EBS FM",
+      "group": "EBS",
+      "regions": ["*"],
+      "hasBora": false,
+      "video": false,
+      "hasNowPlaying": false,
+      "httpOnly": false
+    }
+  ]
+}
+```
+
+| 필드 | 형식 | 설명 |
+|---|---|---|
+| `regions[].id` | string | 권역 id. 탭 순서대로 정렬 |
+| `regions[].name` | string | 화면에 보이는 권역 이름 |
+| `stations[].id` | string | 채널 고유 id. 주소 API에 쓴다 |
+| `stations[].name` | string | 화면에 보이는 채널 이름 |
+| `stations[].group` | string | 방송사 그룹. 목록에서 묶는 단위 |
+| `stations[].regions` | string[] | 표시할 권역 id. `["*"]`는 모든 권역 |
+| `stations[].hasBora` | boolean | 보이는 라디오 지원 여부 |
+| `stations[].video` | boolean | 기본 소스가 영상 스트림인지 여부 |
+| `stations[].hasNowPlaying` | boolean | 지금 프로그램·곡 정보를 주는 채널인지 여부(§3) |
+| `stations[].httpOnly` | boolean | 방송사가 `http://` 주소만 주는 채널(28개). HTTPS 페이지에서는 브라우저가 막으므로 화면이 재생하지 않고 안내한다(07 §4) |
+
+## 2. 스트림 주소
+
+```
+GET /api/stream/{id}[?bora=1][&fresh=1]
+```
+
+채널의 실제 스트림 주소를 돌려준다.
+
+| 매개변수 | 위치 | 설명 |
+|---|---|---|
+| `id` | 경로 | 채널 id. `[A-Za-z0-9_-]+` 형식만 받는다 |
+| `bora` | 쿼리 | `1`이면 보이는 라디오(영상) 주소 |
+| `fresh` | 쿼리 | `1`이면 캐시를 건너뛰고 새로 발급. 재생 실패 후 재시도할 때 쓴다. 남용 방지 제한이 있다(아래 동작 규칙) |
+
+### 응답
+
+| 상태 | 본문 | 경우 |
+|---|---|---|
+| 200 | `{ "url": "https://..." }` | 성공 |
+| 400 | `{ "error": "보이는 라디오를 지원하지 않는 채널입니다." }` | `bora=1`인데 채널이 지원하지 않음 |
+| 404 | `{ "error": "없는 채널입니다." }` | 없는 id |
+| 502 | `{ "error": "스트림 주소를 가져오지 못했습니다." }` | 방송사 API 오류, 타임아웃, 응답이 URL 형식이 아님 |
+| 503 | `{ "error": "지금은 보이는 라디오 방송 시간이 아닙니다", "offAir": true }` | 영상(`bora=1` 또는 영상 채널)이 지금 나오지 않음. 고장이 아니므로 로그를 남기지 않는다 |
+
+### 동작 규칙
+
+- 고정 주소 채널은 데이터의 주소를 그대로 돌려준다(캐시 안 함).
+- 해석기 채널의 라디오 주소는 `{id}:radio` 키로 캐시한다. 보관 시간은 주소에 적힌 만료 시각의 절반(최대 12시간)이고, 만료 시각을 읽을 수 없는 토큰은 30분, 부산MBC는 캐시하지 않는다(06 §7).
+- 영상 주소(`bora=1`, `video: true` 채널)는 주소를 받은 뒤 그 주소를 한 번 요청해 보고, 4xx·5xx이면 503(`offAir`)으로 답한다. 영상은 프로그램에 따라 켜지고 꺼지기 때문이다. 확인 결과(주소 또는 "영상 없음")는 **30초** 재사용한다(2026-12-10부터. 그 전에는 캐시하지 않았다).
+- `fresh=1` 제한(2026-12-10, 04 ADR-12):
+  - 라디오 주소: 캐시에 있는 주소를 받은 지 **1분이 안 됐으면** `fresh=1`이어도 그 주소를 준다.
+  - Cloudflare Worker는 여기에 더해 **IP마다 1분에 10번**까지만 `fresh=1`을 받아 준다. 넘으면 오류 없이 보관된 주소를 준다(영상은 30초 캐시를 그대로 쓴다).
+  - 제한에 걸려도 응답 형식은 같다(200 `{ url }`).
+- 해석기 채널의 주소는 Node 서버는 메모리에, Worker는 isolate 메모리와 KV에 둔다(06 §7).
+- 502일 때 서버 콘솔에 `[stream] {id} (bora): {원인}`을 남긴다.
+
+### 예시
+
+```bash
+$ curl -s localhost:3000/api/stream/kbs-1fm
+{"url":"https://1fm.gscdn.kbs.co.kr/1fm_192_2.m3u8?Policy=...&Signature=...&Key-Pair-Id=..."}
+
+$ curl -s localhost:3000/api/stream/mbc-fm4u-busan
+{"url":"https://brook.bsmbc.com/live/BusanMBC_FM_onairstream.sjhsqp/playlist.m3u8"}
+
+$ curl -s "localhost:3000/api/stream/kbs-2fm?bora=1"
+{"url":"https://2fm-bora.gscdn.kbs.co.kr/2fm-bora-01/2fm-bora-01_hd.m3u8?Policy=..."}
+
+$ curl -s "localhost:3000/api/stream/cbs-sfm?bora=1"     # 영상이 없는 프로그램 시간
+{"error":"지금 프로그램(송인찬의 어떤가요)은 보이는 라디오가 없습니다","offAir":true}
+
+$ curl -s "localhost:3000/api/stream/ytn?bora=1"
+{"error":"보이는 라디오를 지원하지 않는 채널입니다."}
+```
+
+## 3. 지금 프로그램·곡 정보
+
+```
+GET /api/nowplaying/{id}
+```
+
+### 응답
+
+| 상태 | 본문 | 경우 |
+|---|---|---|
+| 200 | `{ "program": { "title", "host", "start", "end" } \| null, "song": string \| null }` | 성공. 정보가 없는 채널은 둘 다 `null` |
+| 404 | `{ "error": "없는 채널입니다." }` | 없는 id |
+| 502 | `{ "error": "방송 정보를 가져오지 못했습니다." }` | 방송사 API 오류. 서버 콘솔에 `[nowplaying] {id}: {원인}` |
+
+- `host`는 진행자(모르면 `null`), `start`·`end`는 `HH:MM`(KST).
+- `song`은 방금 나온 곡 `제목 - 가수`. MBC 본사 표준FM·FM4U만 준다. 등록된 지 10분이 넘은 곡은 지금 곡이 아니라고 보고 `null`.
+- 방송사 응답은 짧게 캐시한다(프로그램 60초, MBC 곡 20초, MBC 주간 편성표 1시간, CBS 편성표는 하루). 화면은 30초마다 다시 묻는다.
+
+```
+$ curl -s localhost:3000/api/nowplaying/mbc-sfm
+{"program":{"title":"손태진의 트로트라디오","host":null,"start":"14:20","end":"16:00"},"song":"99881234 - 나영"}
+
+$ curl -s localhost:3000/api/nowplaying/ytn
+{"program":null,"song":null}
+```
+
+## 4. hls.js 제공
+
+```
+GET /vendor/hls.min.js
+```
+
+Node 서버는 `node_modules/hls.js/dist/hls.min.js`를 `text/javascript`로 돌려준다. `npm install`을 하지 않았으면 404다.
+Cloudflare에서는 `npm run build`가 복사해 둔 `public/vendor/hls.min.js`를 정적 파일로 준다(소스맵 `hls.min.js.map`, 라이선스 `hls.js-LICENSE.txt`도 함께).
+
+## 5. 정적 파일
+
+```
+GET /{경로}
+```
+
+| 요청 | 결과 |
+|---|---|
+| `/` | `public/index.html` |
+| `public/` 안의 파일 | 200, 확장자별 MIME(`.html`, `.js`, `.css`, `.svg`, `.png`, `.ico`, `.json`), `cache-control: no-cache` |
+| 없는 파일 | 404 `Not Found` |
+| `public/` 밖을 가리키는 경로(예: `/..%2fserver.js`) | 403 |
+| 잘못된 퍼센트 인코딩 | 400 |
+
+위 표는 Node 서버 기준이다. Cloudflare에서는 정적 파일을 Cloudflare가 직접 준다(Worker를 거치지 않음). MIME과 캐시 헤더(`ETag` 기반 재검증)는 Cloudflare가 정하고, 없는 파일은 Worker로 넘어와 404 `Not Found`가 된다.

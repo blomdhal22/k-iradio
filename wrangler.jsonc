@@ -1,0 +1,40 @@
+// Cloudflare Workers 설정 (npx wrangler dev / wrangler deploy가 읽는다)
+// GitHub에 push하면 Workers Builds가 이 설정으로 배포한다.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "k-iradio",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+
+  // 정적 파일. 여기 있는 파일은 Worker를 거치지 않고 바로 나간다(무료, 횟수 제한 없음).
+  // 파일이 없는 경로(/api/*)만 Worker(main)로 간다.
+  "assets": {
+    "directory": "./public"
+  },
+
+  // wrangler dev·deploy 전에 실행: hls.js를 public/vendor/로 복사한다.
+  "build": {
+    "command": "npm run build"
+  },
+
+  // 스트림 주소 캐시(worker.js). id를 비워 두면 첫 배포 때 Cloudflare가 만들어 연결한다.
+  "kv_namespaces": [
+    {
+      "binding": "STREAM_CACHE"
+    }
+  ],
+
+  // fresh=1 요청을 IP마다 1분에 10번까지만 받아 준다(worker.js).
+  "ratelimits": [
+    {
+      "name": "FRESH_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 10, "period": 60 }
+    }
+  ],
+
+  // Workers 로그(대시보드에서 console.error 출력과 CPU 시간 확인)
+  "observability": {
+    "enabled": true
+  }
+}

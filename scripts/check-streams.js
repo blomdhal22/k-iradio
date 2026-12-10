@@ -1,0 +1,126 @@
+// 전체 채널의 스트림을 점검한다.
+//
+//   npm run check            모든 채널
+//   npm run check -- kbs     id에 'kbs'가 들어간 채널만
+//   ORIGIN=http://192.168.0.10:3000 npm run check   다른 기기에서 접속할 주소로 CORS 확인
+//
+// 채널마다 URL을 해석하고, 브라우저처럼 Origin 헤더를 붙여 플레이리스트를 받아 본다.
+// HLS는 하위 플레이리스트와 첫 세그먼트까지 내려가서, 상태 코드와 CORS 허용 여부를 확인한다.
+
+import { STATIONS } from '../src/stations.js';
+import { resolveSource, resolveVideoSource, OffAirError } from '../src/resolvers.js';
+
+const ORIGIN = process.env.ORIGIN || 'http://localhost:3000';
+const TIMEOUT_MS = 8000;
+const CONCURRENCY = 8;
+
+const filter = process.argv[2];
+
+function corsOk(res) {
+  const allow = res.headers.get('access-control-allow-origin');
+  return allow === '*' || allow === ORIGIN;
+}
+
+async function get(url) {
+  const res = await fetch(url, {
+    headers: { origin: ORIGIN },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`${res.status} ${new URL(url).host}`);
+  if (!corsOk(res)) throw new Error(`CORS 불허 ${new URL(url).host}`);
+  return res;
+}
+
+// 플레이리스트에서 주석이 아닌 첫 줄을 절대 URL로
+function firstEntry(playlist, baseUrl) {
+  const line = playlist.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith('#'));
+  return line ? new URL(line, baseUrl).href : null;
+}
+
+async function checkHls(url) {
+  let playlistUrl = url;
+  for (let depth = 0; depth < 3; depth++) {
+    const res = await get(playlistUrl);
+    const body = await res.text();
+    if (!body.startsWith('#EXTM3U')) throw new Error('HLS 플레이리스트가 아님');
+
+    const entry = firstEntry(body, res.url);
+    if (!entry) throw new Error('빈 플레이리스트');
+
+    if (body.includes('#EXT-X-STREAM-INF')) {
+      playlistUrl = entry; // 하위 플레이리스트로 내려간다.
+      continue;
+    }
+    const seg = await get(entry);
+    await seg.body?.cancel();
+    return 'HLS';
+  }
+  throw new Error('플레이리스트가 너무 깊음');
+}
+
+async function checkDirect(url) {
+  const res = await get(url);
+  const type = res.headers.get('content-type') ?? '';
+  await res.body?.cancel();
+  if (!/^audio\/|^application\/octet-stream|mpegurl/i.test(type)) throw new Error(`알 수 없는 형식 ${type}`);
+  return type.split(';')[0];
+}
+
+async function check(station, variant) {
+  const source = variant === 'bora' ? station.bora : station.source;
+  const label = variant === 'bora' ? `${station.name} (보이는 라디오)` : station.name;
+  const started = Date.now();
+  try {
+    // 영상은 서버와 같은 방식으로 "지금 나오는지"부터 확인한다.
+    const video = variant === 'bora' || station.video;
+    const url = video ? await resolveVideoSource(source) : await resolveSource(source);
+    const kind = url.includes('.m3u8') ? await checkHls(url) : await checkDirect(url);
+    return { ok: true, id: station.id, label, note: kind, ms: Date.now() - started };
+  } catch (err) {
+    const ms = Date.now() - started;
+    // 영상이 나가지 않는 시간. 고장이 아니므로 따로 센다.
+    if (err instanceof OffAirError) return { ok: true, off: true, id: station.id, label, note: err.message, ms };
+    // 서버가 중간 인증서를 보내지 않는 경우. Node는 거부하지만 브라우저는 보통 스스로 받아 와서 재생한다.
+    if (TLS_CHAIN_ERRORS.has(err.cause?.code)) {
+      return { ok: true, warn: true, id: station.id, label, note: '중간 인증서 누락 (브라우저에서 확인 필요)', ms };
+    }
+    const reason = err.name === 'TimeoutError' ? '시간 초과' : err.message;
+    return { ok: false, id: station.id, label, note: reason, ms };
+  }
+}
+
+const TLS_CHAIN_ERRORS = new Set(['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY']);
+
+async function runAll(jobs) {
+  const results = new Array(jobs.length);
+  let next = 0;
+  async function worker() {
+    while (next < jobs.length) {
+      const i = next++;
+      results[i] = await jobs[i]();
+    }
+  }
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+  return results;
+}
+
+const targets = STATIONS.filter((s) => !filter || s.id.includes(filter));
+const jobs = targets.flatMap((s) => [
+  () => check(s, 'radio'),
+  ...(s.bora ? [() => check(s, 'bora')] : []),
+]);
+
+console.log(`채널 ${targets.length}개 (점검 ${jobs.length}건) 확인 중…\n`);
+const results = await runAll(jobs);
+
+for (const r of results) {
+  const mark = r.off ? ' OFF ' : r.warn ? 'WARN ' : r.ok ? '  OK ' : 'FAIL ';
+  console.log(`${mark} ${r.id.padEnd(22)} ${r.label}  — ${r.note} (${r.ms}ms)`);
+}
+
+const failed = results.filter((r) => !r.ok);
+const warned = results.filter((r) => r.warn);
+const offAir = results.filter((r) => r.off);
+const succeeded = results.length - failed.length - warned.length - offAir.length;
+console.log(`\n성공 ${succeeded} / 경고 ${warned.length} / 영상 없는 시간 ${offAir.length} / 실패 ${failed.length}`);
+if (failed.length) process.exitCode = 1;

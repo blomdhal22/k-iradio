@@ -1,0 +1,222 @@
+# 06. 데이터 설계서
+
+> 문서 번호 DOC-06 · 버전 1.0 · 작성일 2026-12-09
+
+## 1. 권역 (`src/regions.js`)
+
+배열 순서가 탭 순서다. 개수는 전국 공통 채널 5개를 포함한 값이다.
+
+| id | 이름 | 채널 수 |
+|---|---|---|
+| `seoul` | 수도권 | 32 |
+| `busan` | 부산·울산·경남 | 36 |
+| `daegu` | 대구·경북 | 28 |
+| `gwangju` | 광주·전남 | 30 |
+| `jeonbuk` | 전북 | 16 |
+| `daejeon` | 대전·세종·충남 | 16 |
+| `chungbuk` | 충북 | 15 |
+| `gangwon` | 강원 | 23 |
+| `jeju` | 제주 | 15 |
+
+## 2. 채널 데이터 모델 (`src/stations.js`)
+
+```js
+{
+  id: 'kbs-1fm',                                   // 필수. 고유 id
+  name: 'KBS 1FM',                                 // 필수. 화면 이름
+  group: 'KBS',                                    // 필수. 방송사 그룹
+  regions: ['seoul'],                              // 필수. 표시할 권역. ['*']는 전국
+  source: { resolver: 'kbs', code: '24' },         // 필수. 문자열이면 고정 URL
+  bora: { resolver: 'kbs', code: '24', index: 1 }, // 선택. 보이는 라디오 소스
+  video: false,                                    // 선택. 기본 소스가 영상이면 true
+  meta: { provider: 'kbs', code: '24', local: '00' }, // 선택. 지금 프로그램·곡 정보를 가져올 곳
+}
+```
+
+| 필드 | 형식 | 규칙 |
+|---|---|---|
+| `id` | string | 전체에서 유일해야 한다. 중복이면 서버 시작 시 오류로 멈춘다 |
+| `source`, `bora` | string 또는 object | 문자열: `http(s)://`로 시작하는 고정 URL. 객체: `{ resolver: '<이름>', ...옵션 }` |
+| `regions` | string[] | §1의 id 또는 `'*'` |
+| `meta` | object | `{ provider: '<이름>', ...옵션 }`. §10의 제공자 |
+
+목록 API(05 §1)는 이 데이터에서 화면에 필요한 값만 뽑는다. `hasBora`(=`bora`가 있음), `video`, `hasNowPlaying`(=`meta`가 있음), `httpOnly`(=`source`가 `http://`로 시작하는 문자열)는 데이터에 따로 적지 않고 서버가 계산한다. `httpOnly` 채널은 2026-12-10 기준 28개다.
+
+### 소스 종류별 개수 (기준 구현)
+
+| 종류 | 개수 |
+|---|---|
+| 고정 URL (https) | 84 |
+| 고정 URL (http) | 28 |
+| 해석기 `kbs` | 46 |
+| 해석기 `mbc` | 3 |
+| 해석기 `mbcBora` | 1 |
+| 해석기 `busanMbc` | 2 |
+| 해석기 `sbs` | 3 |
+| 해석기 `ebs` | 1 |
+| 해석기 `afn` | 3 |
+| **합계** | **171** |
+
+http 주소도 `http://localhost`에서는 재생된다. 페이지를 https로 제공하면 브라우저가 http 스트림을 막으므로(혼합 콘텐츠) 주의한다.
+
+## 3. 방송사 그룹
+
+데이터에 처음 나온 순서대로 화면에 표시한다.
+
+| 그룹 | 채널 수 | 포함 |
+|---|---|---|
+| KBS | 46 | 본사 6, 지역국 18곳 40 |
+| MBC | 36 | 본사 4(보이는 라디오 포함), 지역 MBC 16곳 32 |
+| SBS·지역민방 | 13 | SBS 3, KNN 2, UBC, TBC, KBC, JTV, TJB, CJB, G1, JIBS |
+| EBS | 2 | EBS FM, EBS 반디 |
+| CBS | 19 | 본사 3, 지역 16 |
+| TBN 교통방송 | 13 | 13개 권역 |
+| 보도·지역·기타 | 8 | YTN, TBS FM, OBS, iFM, 국방FM, 국악방송 3 |
+| 종교방송 | 27 | FEBC 13, BBS 5, CPBC 4, WBS 5 |
+| 외국어방송 | 7 | TBS eFM, 아리랑, 부산영어방송, 글로벌광주방송, AFN 3 |
+
+## 4. id 명명 규칙
+
+| 형식 | 예 | 쓰임 |
+|---|---|---|
+| `{방송사}-{채널}` | `kbs-1fm`, `mbc-fm4u`, `cbs-joy4u` | 본사 채널 |
+| `{방송사}-{채널}-{지역}` | `kbs-1fm-busan`, `mbc-sfm-ulsan`, `cbs-mfm-daegu` | 지역국 채널 |
+| `{방송사}-{지역}` | `febc-busan`, `tbn-gyeongin`, `wbs-jeonbuk` | 채널이 하나인 방송사의 지역국 |
+| `{방송사}-{채널명}` | `knn-lovefm`, `tjb-powerfm` | 지역민방 |
+| `{방송사}` | `ytn`, `obs`, `ifm`, `arirang` | 채널이 하나뿐인 방송사 |
+
+소문자 영문, 숫자, 하이픈만 쓴다. 한 번 정한 id는 바꾸지 않는다(사용자가 URL을 복사해 둘 수 있음).
+
+## 5. 해석기 명세 (`src/resolvers.js`)
+
+모든 해석기는 `fetch`에 5초 타임아웃을 두고, Chrome 브라우저의 User-Agent를 보낸다. 결과는 `resolveSource`가 앞뒤 공백을 지우고 `^https?://\S+$` 형식인지 검사한다. 형식이 맞지 않으면 오류(→ API 502)다.
+
+| 해석기 | 옵션 | 동작 | 실패 시 |
+|---|---|---|---|
+| `kbs` | `code`, `index`(기본 0) | KBS API JSON의 `channel_item[index].service_url` | 오류 |
+| `mbc` | `channel`(`sfm`·`mfm`·`chm`) | MBC API(`sminiplay.imbc.com`) 응답 본문 전체. HTTPS 연결이 실패하면 HTTP로 다시 부르고, 결과가 `https://*.imbc.com/` 주소인지 확인(04 ADR-13) | 오류 |
+| `mbcBora` | `channel`(`sfm`·`mfm`, 생략 가능) | 영상 편성 API로 지금 영상 채널과 `BroadCastID`를 얻고(`mbcCurrentBora`), 채널별 주소 API(`nminiplay.imbc.com`, HTTP 재시도·도메인 확인은 `mbc`와 같음)에서 `BoraURL` 추출. `channel`을 주면 그 채널일 때만 | 영상이 없거나 다른 채널이면 `OffAirError` |
+| `cbsBora` | `channel`(`fm`·`musicfm`·`joy4u`) | CBS 편성표(`POST www.cbs.co.kr/schedule/all/ajax`)에서 KST 현재 시각의 프로그램을 찾아 `visibleRadioUrl` 반환. 편성표는 KST 날짜가 바뀔 때만 다시 받음(약 900KB) | 영상 없는 프로그램이면 `OffAirError` |
+| `sbs` | `path` | SBS API 응답 본문 전체 | 오류 |
+| `busanMbc` | `kind`(`AM`·`FM`) | KST 날짜코드로 주소 생성(네트워크 호출 없음) | 없음 |
+| `ebs` | `fallback` | 온에어 페이지에서 `liveotu.ebs.co.kr` URL 추출, `&amp;` 복원 | `fallback` 주소 반환 |
+| `afn` | `station`, `fallbackHost` | XML에서 상태 200인 첫 마운트포인트의 서버와 마운트로 `https://{서버}/{마운트}.{aac\|mp3}` 생성. 마운트가 `AAC`로 끝나면 `.aac` | `https://{fallbackHost}/{station}.mp3` |
+
+### 5.1 KBS 코드표
+
+채널 코드:
+
+| 채널 | 코드 | 지역국 표기 |
+|---|---|---|
+| 1라디오 | 21 | 1라디오 |
+| 2라디오 | 22 | 2라디오 |
+| 3라디오 | 23 | (본사만) |
+| 1FM | 24 | 음악FM |
+| 2FM | 25 | (본사만) |
+| 한민족방송 | 26 | (본사만) |
+
+지역 코드(앞에 붙임, 예: 부산 음악FM `10_24`):
+
+| 지역국 | 코드 | 편성 | 지역국 | 코드 | 편성 |
+|---|---|---|---|---|---|
+| 부산 | 10 | 1R 2R FM | 대전 | 60 | 1R 2R FM |
+| 울산 | 11 | 1R | 청주 | 70 | 1R 2R FM |
+| 창원 | 20 | 1R 2R FM | 충주 | 71 | 1R FM |
+| 진주 | 21 | 1R | 춘천 | 80 | 1R 2R FM |
+| 대구 | 30 | 1R 2R FM | 강릉 | 81 | 1R FM |
+| 안동 | 31 | 1R | 원주 | 82 | 1R FM |
+| 포항 | 32 | 1R | 제주 | 90 | 1R 2R FM |
+| 광주 | 40 | 1R 2R FM | 전주 | 50 | 1R 2R FM |
+| 목포 | 41 | 1R FM | 순천 | 43 | 1R |
+
+### 5.2 부산MBC 날짜코드
+
+KST(UTC+9) 기준 오늘 날짜 `yymmdd`의 각 숫자를 아래 문자로 바꾼다.
+
+| 숫자 | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 문자 | q | h | s | a | g | b | j | c | p | d |
+
+예: 2026-12-08 → `261208` → `sjhsqp`. 자정(KST)이 지나면 주소가 바뀐다. 방송사 호출 없이 계산만 하므로 이 해석기의 결과는 캐시하지 않는다(§7). 그래서 자정이 지나면 바로 새 주소를 준다.
+
+## 6. 보이는 라디오와 영상 채널
+
+| 채널 id | 보이는 라디오 소스 |
+|---|---|
+| `kbs-1radio`, `kbs-2radio`, `kbs-1fm`, `kbs-2fm` | 해석기 `kbs`, `index: 1` |
+| `mbc-sfm`, `mbc-fm4u` | 해석기 `mbcBora`, `channel: 'sfm'`·`'mfm'`. MBC 영상은 한 번에 한 채널에서만 나간다 |
+| `sbs-lovefm`, `sbs-powerfm` | 해석기 `sbs`, 경로 `visuallove/visuallove4`, `visualpower/visualpower4` |
+| `cbs-sfm` | 해석기 `cbsBora`, `channel: 'fm'` (프로그램마다 주소가 다름: `event-aac…/fm.stream`, `event-live…/cbs-event.stream`) |
+| `ifm` | 고정 URL |
+
+- 영상은 **프로그램에 따라 켜지고 꺼진다.** 2026-12-09 확인: KBS 1라디오·2라디오·2FM, SBS 2개, iFM은 종일 나오고, KBS 1FM·MBC·CBS 표준FM은 영상 프로그램 시간에만 나온다(MBC·CBS는 편성 API로 확인, KBS 1FM은 시간대별 결과로 추정). 꺼져 있을 때 KBS·MBC API는 주소를 그대로 주지만 그 주소가 404·500을 낸다.
+- 그래서 영상 주소는 `resolveVideoSource`로 받는다. 주소를 받은 뒤 한 번 요청해 보고 4xx·5xx이면 `OffAirError`를 던진다(→ API 503 `offAir`).
+- 영상 전용 채널: `mbc-bora`(`video: true`, 해석기 `mbcBora`, 채널 생략). 지금 영상이 나가는 MBC 채널을 처음부터 영상으로 재생한다.
+- 전국 공통 채널(`regions: ['*']`): `ebs-fm`, `ebs-bandi`, `cbs-joy4u`, `kookbang`, `arirang`
+
+## 7. 캐시 설계 (`src/api.js`, `src/cache.js`, `src/worker.js`)
+
+| 항목 | 값 |
+|---|---|
+| 저장소 | Node 서버: 프로세스 메모리(`memoryStore`). Cloudflare Worker: isolate 메모리 → KV(`STREAM_CACHE`) 두 단계(아래) |
+| 대상 | 해석기를 거치는 라디오 소스. 고정 URL은 캐시하지 않음. 영상 주소는 별도로 30초(아래) |
+| 키 | `{채널 id}:radio` |
+| 항목 | `{ url, fetchedAt, expiresAt }` (밀리초 시각). `fetchedAt`은 `fresh=1` 제한에 쓴다 |
+| 유효 시간 | 주소마다 다름, 최대 12시간(아래 표) |
+| 만료 처리 | 읽을 때 만료됐으면 지우고 없는 것으로 처리. KV는 `expirationTtl`로 저절로 지워짐 |
+| 우회 | `fresh=1`이면 새로 발급해 덮어씀. 단, 받은 지 1분이 안 된 주소는 그대로 준다. Worker는 IP마다 1분에 10번까지(04 ADR-12) |
+
+**Worker 저장소(`kvStore`)**
+
+1. 읽기: isolate 메모리에 있으면 쓴다. 없으면 KV에서 읽고, 남은 시간만큼 메모리에도 둔다.
+2. 쓰기: 메모리에 두고, 보관 시간이 60초 이상이면 응답을 보낸 뒤 KV에도 쓴다(`ctx.waitUntil`). KV는 60초보다 짧은 만료를 받지 않는다.
+3. KV 읽기·쓰기가 실패하면(하루 쓰기 1,000번 초과 등) `[kv]` 로그만 남기고 메모리 캐시로 계속 돈다.
+4. KV는 데이터센터 사이 반영이 최대 60초쯤 늦다(최종 일관성). 주소 캐시라 문제되지 않는다.
+
+**영상 주소 캐시(`api.js`의 `videoCache`)**: 보이는 라디오와 영상 채널은 "지금 영상이 나오는지" 확인한 결과(주소 또는 영상 없음 메시지)를 메모리에 30초 둔다. 키는 `{채널 id}:bora` 또는 `{채널 id}:radio`. 프로그램이 바뀌면 30초 안에 반영된다.
+
+유효 시간은 `src/resolvers.js`의 `cacheTtlMs(source, url)`가 정한다. 원칙은 **주소에 적힌 만료 시각까지 남은 시간의 절반, 최대 12시간**이다. 그래야 캐시에서 꺼내 주는 주소에도 원래 유효기간의 절반 이상이 남는다.
+
+| 주소 | 만료 시각을 읽는 곳 | 주소 유효기간(2026-12-10 확인) | 보관 시간 |
+|---|---|---|---|
+| KBS(46개) | `Policy` 파라미터: Base64 JSON(CloudFront 서명)의 `DateLessThan` | 48시간 | 12시간 |
+| EBS FM | 〃 | 24시간 | 12시간 |
+| SBS(3개) | `token` 파라미터: JWT의 `exp` | 12시간 | 6시간 |
+| MBC 본사(3개) | 읽을 수 없음(`_lsu_sa_`는 암호화된 토큰) | 모름 | 30분(이전 값 유지) |
+| AFN(3개) | 토큰 없음(쿼리 없는 주소) | 제한 없음 | 12시간 |
+| 부산MBC(2개) | 날짜코드 계산 | 자정(KST)까지 | 캐시하지 않음 |
+
+- 쿼리에 토큰이 있는데 만료 시각을 읽지 못하면(형식이 바뀐 경우 등) 30분을 쓴다.
+- 이미 만료된 주소는 보관 시간이 0이라 저장하지 않는다.
+- 하루 최대 저장 횟수(= 방송사 API 호출 상한, 모든 채널을 계속 들을 때)는 약 260번이다. 30분 일괄일 때는 약 2,700번이었다. Worker에서는 이것이 KV 쓰기 횟수가 되어, 무료 한도(하루 1,000번) 안에 든다.
+
+## 8. 브라우저 저장 데이터 (`localStorage`)
+
+| 키 | 값 | 쓰임 |
+|---|---|---|
+| `radio.region` | 권역 id | 마지막으로 고른 권역. 목록에 없는 값이면 첫 권역 사용 |
+| `radio.volume` | `0`~`1` 문자열 | 볼륨. 범위를 벗어나면 무시하고 기본값 0.8 |
+
+저장소를 쓸 수 없는 환경(사생활 보호 모드 등)에서는 조용히 무시한다.
+
+## 9. 데이터 변경 절차
+
+1. `src/stations.js`에서 해당 채널 항목을 고치거나 추가한다(§2, §4 규칙).
+2. `npm run check -- {id}`로 그 채널을 점검한다.
+3. 서버를 다시 시작하고 브라우저에서 재생을 확인한다.
+
+자세한 절차와 예시는 [12 운영·유지보수 가이드](12-operations-guide.md)를 따른다.
+
+## 10. 프로그램·곡 정보 제공자 (`src/nowplaying.js`)
+
+| 제공자 | 옵션 | 쓰는 채널 | 가져오는 것 | 캐시 |
+|---|---|---|---|---|
+| `kbs` | `code`(21~26), `local`(본사 `00`, 지역국은 주소 코드 앞부분) | KBS 46개 전부 | 프로그램, 진행자, 시각 | 60초 |
+| `mbc` | `channel`(`STFM`·`FM4U`·`CHAM`) | `mbc-sfm`, `mbc-fm4u`, `mbc-chm` | 주간 편성표에서 KST 요일·시각으로 프로그램을 찾는다(끝 시각이 시작보다 작으면 자정까지). 곡 API에서 방금 나온 곡(10분 이내) | 편성표 1시간, 곡 20초 |
+| `mbcBora` | 없음 | `mbc-bora` | 지금 영상이 나가는 프로그램 `제목 (채널)` | 없음 |
+| `sbs` | `channel`(`S07`·`S08`·`S19`) | `sbs-powerfm`, `sbs-lovefm`, `sbs-gorealra` | 프로그램, 진행자(`DJ ` 접두어 제거), 시각 | 60초 |
+| `cbs` | `channel`(`fm`·`musicfm`·`joy4u`) | `cbs-sfm`, `cbs-mfm`, `cbs-joy4u` | 하루 편성표에서 프로그램 | KST 날짜 단위(`cbsBora`와 공유) |
+
+- 결과 형식: `{ program: { title, host, start, end } | null, song: string | null }`
+- `meta`가 없는 채널(지역 MBC·민방, EBS, CBS 지역국, TBN, 종교·외국어 방송 등)은 둘 다 `null`이고, 화면은 줄을 숨긴다.
+- 새 방송사를 넣으려면 `PROVIDERS`에 함수를 추가하고 `stations.js`의 채널에 `meta`를 단다.

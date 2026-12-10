@@ -1,0 +1,130 @@
+// /api/* 요청 처리
+//
+// Node 서버(server.js)와 Cloudflare Worker(src/worker.js)가 함께 쓴다.
+// 웹 표준 Request를 받아 Response를 돌려주므로 두 환경에서 같은 코드가 그대로 돈다.
+// 환경마다 다른 부분은 두 번째 인자로 받는다.
+//   store       스트림 주소 저장소 (cache.js의 memoryStore와 같은 모양)
+//   allowFresh  () => Promise<boolean>. fresh=1을 받아 줄지. 없으면 늘 허용
+
+import { REGIONS } from './regions.js';
+import { STATIONS, findStation } from './stations.js';
+import { resolveSource, resolveVideoSource, isDynamic, cacheTtlMs, OffAirError } from './resolvers.js';
+import { TtlCache } from './cache.js';
+import { getNowPlaying } from './nowplaying.js';
+
+// fresh=1(주소를 새로 받아 달라는 요청)이 와도, 그 채널 주소를 받은 지 1분이 안 됐으면 방금 받은 주소를 준다.
+// 재생 실패 뒤 한 번 다시 시도하는 원래 용도에는 지장이 없고, 같은 요청을 되풀이해서
+// 방송사 API를 두드리거나 KV 쓰기 한도(하루 1,000번)를 써 버리는 것을 막는다.
+export const FRESH_MIN_INTERVAL_MS = 60_000;
+
+// 영상 주소와 "지금은 영상 없음" 결과는 30초 재사용한다. 영상 확인은 방송사에 두 번 요청하므로
+// 같은 확인이 몰리지 않게 하되, 프로그램이 바뀌면 곧 반영되도록 짧게 둔다.
+export const VIDEO_CACHE_MS = 30_000;
+const videoCache = new TtlCache(VIDEO_CACHE_MS); // 키 → { url } | { offAir: 메시지 }
+
+// 클라이언트에는 스트림 URL을 빼고 목록에 필요한 정보만 보낸다.
+const stationList = STATIONS.map(({ id, name, group, regions, source, bora, video, meta }) => ({
+  id,
+  name,
+  group,
+  regions,
+  hasBora: Boolean(bora),
+  video: Boolean(video),
+  hasNowPlaying: Boolean(meta),
+  // 방송사가 http:// 주소만 주는 채널. HTTPS 페이지에서는 브라우저가 막는다(혼합 콘텐츠).
+  httpOnly: typeof source === 'string' && source.startsWith('http://'),
+}));
+
+function json(status, body) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+    },
+  });
+}
+
+// 영상(보이는 라디오, 영상 채널): 지금 나오는지 확인한 결과를 30초 재사용한다.
+async function videoUrl(source, key, skipCache) {
+  let result = skipCache ? undefined : videoCache.get(key);
+  if (!result) {
+    try {
+      result = { url: await resolveVideoSource(source) };
+    } catch (err) {
+      if (!(err instanceof OffAirError)) throw err;
+      result = { offAir: err.message };
+    }
+    videoCache.set(key, result);
+  }
+  if (result.offAir) throw new OffAirError(result.offAir);
+  return result.url;
+}
+
+async function streamUrl(station, { bora, fresh }, { store, allowFresh }) {
+  const source = bora ? station.bora : station.source;
+  const key = `${station.id}:${bora ? 'bora' : 'radio'}`;
+
+  if (bora || station.video) return videoUrl(source, key, fresh && (await allowFresh()));
+  if (!isDynamic(source)) return resolveSource(source);
+
+  const cached = await store.get(key);
+  if (cached) {
+    const refresh = fresh && Date.now() - cached.fetchedAt >= FRESH_MIN_INTERVAL_MS && (await allowFresh());
+    if (!refresh) return cached.url;
+  }
+  const url = await resolveSource(source);
+  const ttlMs = cacheTtlMs(source, url);
+  if (ttlMs > 0) {
+    const now = Date.now();
+    await store.set(key, { url, fetchedAt: now, expiresAt: now + ttlMs }, ttlMs);
+  }
+  return url;
+}
+
+async function handleStream(id, params, env) {
+  const station = findStation(id);
+  if (!station) return json(404, { error: '없는 채널입니다.' });
+
+  const bora = params.get('bora') === '1';
+  if (bora && !station.bora) return json(400, { error: '보이는 라디오를 지원하지 않는 채널입니다.' });
+
+  try {
+    const url = await streamUrl(station, { bora, fresh: params.get('fresh') === '1' }, env);
+    return json(200, { url });
+  } catch (err) {
+    if (err instanceof OffAirError) return json(503, { error: err.message, offAir: true });
+    console.error(`[stream] ${id}${bora ? ' (bora)' : ''}: ${err.message}`);
+    return json(502, { error: '스트림 주소를 가져오지 못했습니다.' });
+  }
+}
+
+async function handleNowPlaying(id) {
+  const station = findStation(id);
+  if (!station) return json(404, { error: '없는 채널입니다.' });
+  try {
+    return json(200, await getNowPlaying(station.meta));
+  } catch (err) {
+    console.error(`[nowplaying] ${id}: ${err.message}`);
+    return json(502, { error: '방송 정보를 가져오지 못했습니다.' });
+  }
+}
+
+// /api/로 시작하지 않는 경로면 null을 돌려준다(정적 파일은 호출한 쪽이 처리한다).
+export async function handleApi(request, { store, allowFresh = async () => true }) {
+  const { pathname, searchParams } = new URL(request.url);
+  if (!pathname.startsWith('/api/')) return null;
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+  }
+
+  if (pathname === '/api/stations') return json(200, { regions: REGIONS, stations: stationList });
+
+  const streamMatch = pathname.match(/^\/api\/stream\/([\w-]+)$/);
+  if (streamMatch) return handleStream(streamMatch[1], searchParams, { store, allowFresh });
+
+  const nowMatch = pathname.match(/^\/api\/nowplaying\/([\w-]+)$/);
+  if (nowMatch) return handleNowPlaying(nowMatch[1]);
+
+  return json(404, { error: '없는 API입니다.' });
+}

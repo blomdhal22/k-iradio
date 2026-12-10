@@ -1,0 +1,305 @@
+# 04. 아키텍처 설계서
+
+> 문서 번호 DOC-04 · 버전 1.0 · 작성일 2026-12-09
+
+## 1. 시스템 구성
+
+등장하는 쪽은 셋이다: **브라우저**, **서버**, **방송사 서버**.
+서버는 "어디서 들으면 되는지(주소)"만 알려 주고, **소리 데이터는 방송사에서 브라우저로 바로 간다**(ADR-02).
+
+서버는 두 가지로 실행할 수 있고, API 처리 코드(`src/api.js`)는 둘이 같다(ADR-10).
+- **이 PC의 Node 서버**: `npm start` → http://localhost:3000 (아래 그림)
+- **Cloudflare Worker**: GitHub에 push하면 자동 배포 → `https://k-iradio.{서브도메인}.workers.dev` (§1.1, ADR-09)
+
+```mermaid
+flowchart LR
+  subgraph B["브라우저"]
+    APP["app.js<br/>화면·재생 제어"]
+    HLS["hls.js<br/>HLS 조각 재생"]
+    MEDIA["audio / video 요소"]
+  end
+  subgraph S["Node 서버 (127.0.0.1:3000)"]
+    SRV["server.js<br/>라우팅·정적 파일"]
+    DATA["stations.js<br/>채널 데이터"]
+    RES["resolvers.js<br/>주소 해석기"]
+    CACHE["cache.js<br/>주소 캐시(최대 12시간)"]
+  end
+  subgraph X["방송사"]
+    API["주소 발급 API<br/>KBS·MBC·SBS·EBS·AFN"]
+    CDN["스트림 서버<br/>HLS·MP3·AAC"]
+  end
+  APP -- "목록·주소 요청" --> SRV
+  SRV --> DATA
+  SRV --> CACHE
+  SRV --> RES
+  RES -- "토큰 주소 요청" --> API
+  APP --> HLS --> MEDIA
+  HLS -- "플레이리스트·조각" --> CDN
+  MEDIA -- "MP3·AAC 직접" --> CDN
+```
+
+### 1.1 Cloudflare 배포 구성 (2026-12-10 추가)
+
+```mermaid
+flowchart LR
+  GH["GitHub<br/>blomdhal22/k-iradio"] -- "push → Workers Builds<br/>(npm install, wrangler deploy)" --> CF
+  subgraph B["브라우저"]
+    APP["app.js · hls.js"]
+  end
+  subgraph CF["Cloudflare (Workers 무료 요금제)"]
+    ASSETS["정적 파일 public/<br/>Worker를 거치지 않음, 무료·무제한"]
+    W["Worker src/worker.js<br/>→ src/api.js"]
+    MEM["isolate 메모리 캐시"]
+    KV["KV STREAM_CACHE<br/>주소 캐시(최대 12시간)"]
+    RL["Rate Limiting FRESH_LIMITER<br/>fresh=1 IP당 1분 10번"]
+  end
+  subgraph X["방송사"]
+    API["주소 발급·편성 API"]
+    CDN["스트림 서버"]
+  end
+  APP -- "/, /app.js, /vendor/hls.min.js …" --> ASSETS
+  APP -- "/api/*" --> W
+  W --> MEM
+  MEM -- "없으면" --> KV
+  W --> RL
+  W -- "토큰 주소·편성 요청" --> API
+  APP -- "스트림(https 주소만)" --> CDN
+```
+
+| 항목 | Node 서버 | Cloudflare Worker |
+|---|---|---|
+| 주소 | http://localhost:3000 (HTTP) | `https://k-iradio.{서브도메인}.workers.dev` (HTTPS) |
+| 정적 파일 | `server.js`가 `public/`에서 읽어 줌. hls.js는 `node_modules`에서 | Cloudflare가 `public/`을 바로 줌. hls.js는 빌드 때 `public/vendor/`로 복사 |
+| API | `server.js` → `src/api.js` | `src/worker.js` → `src/api.js` |
+| 주소 캐시 | 프로세스 메모리 | isolate 메모리 → KV (06 §7) |
+| `fresh=1` 제한 | 채널마다 1분에 한 번만 새로 받음 | 같은 규칙 + IP마다 1분에 10번(Rate Limiting) |
+| http:// 전용 채널 28개 | 재생됨 | 혼합 콘텐츠라 재생하지 않고 안내만(ADR-11) |
+| 로그 | 터미널 | 대시보드 Workers Logs |
+| 한도 | 없음 | 요청 하루 10만(정적 파일 제외), 요청당 CPU 10ms, KV 쓰기 하루 1,000 |
+
+## 2. 디렉터리 구조
+
+```
+internet-radio/
+├── package.json              # 스크립트(start, dev, check, build, cf:dev, cf:check), 의존성 hls.js, 개발 의존성 wrangler
+├── wrangler.jsonc            # Cloudflare Worker 설정: 정적 파일, 빌드 명령, KV·Rate Limiting 바인딩, 로그
+├── server.js                 # Node 서버: 정적 파일 제공, /api/*는 src/api.js에 넘김
+├── src/
+│   ├── api.js                # /api/* 처리(Node·Worker 공통): 목록, 주소(캐시·fresh 규칙), 프로그램 정보
+│   ├── worker.js             # Cloudflare Worker 입구: 메모리+KV 저장소, Rate Limiting
+│   ├── regions.js            # 9개 권역 정의
+│   ├── stations.js           # 채널 데이터 171개
+│   ├── resolvers.js          # 토큰·날짜코드 주소 해석기
+│   ├── nowplaying.js         # 지금 프로그램·곡 정보
+│   └── cache.js              # 만료 시간이 있는 메모리 캐시, 메모리 저장소
+├── public/
+│   ├── index.html            # 화면 골격
+│   ├── style.css             # 스타일(라이트·다크, 반응형)
+│   ├── app.js                # 화면 렌더링, 재생 제어
+│   ├── favicon.svg
+│   └── vendor/               # npm run build가 만듦(hls.js 복사본·라이선스). git에 넣지 않음
+├── scripts/
+│   ├── check-streams.js      # 전체 채널 스트림 점검
+│   └── build-assets.js       # hls.js를 public/vendor/로 복사(npm run build, npm install 때 자동)
+└── doc/                      # 이 문서들
+```
+
+## 3. 요청 흐름
+
+### 3.1 페이지 열기
+
+1. 브라우저가 `GET /`를 요청하면 서버가 `public/index.html`을 돌려준다.
+2. HTML이 `style.css`, `/vendor/hls.min.js`, `app.js`를 불러온다.
+3. `app.js`가 `GET /api/stations`로 권역과 채널 목록을 받아 탭과 채널 버튼을 만든다.
+
+### 3.2 채널 재생
+
+```mermaid
+sequenceDiagram
+  actor U as 사용자
+  participant B as 브라우저(app.js)
+  participant S as Node 서버
+  participant API as 방송사 API
+  participant CDN as 방송사 스트림 서버
+  U->>B: 채널 클릭
+  B->>S: GET /api/stream/kbs-1fm
+  alt 고정 주소 채널
+    S-->>B: { url } (stations.js 값 그대로)
+  else 토큰 채널, 캐시에 있음
+    S-->>B: { url }
+  else 토큰 채널, 캐시에 없음
+    S->>API: 주소 요청 (5초 타임아웃)
+    API-->>S: 토큰이 붙은 URL
+    S-->>B: { url } (캐시에 저장, 최대 12시간)
+  end
+  B->>CDN: m3u8 플레이리스트 요청
+  loop 재생하는 동안 몇 초마다
+    B->>CDN: 플레이리스트 갱신, 새 조각 받기
+  end
+```
+
+Cloudflare Worker도 흐름이 같다. 캐시를 isolate 메모리에서 먼저 찾고, 없으면 KV에서 찾는다는 점만 다르다(06 §7).
+
+### 3.3 재생 실패와 재시도
+
+1. 재생 중 복구할 수 없는 오류가 나면(hls.js 치명적 오류, `<audio>` 오류·종료) `GET /api/stream/:id?fresh=1`로 **캐시를 건너뛰고 새 주소를 받아 한 번만** 다시 시도한다. 토큰 만료에 대비한 동작이다.
+   - 서버는 그 채널 주소를 받은 지 1분이 안 됐으면 새로 받지 않고 방금 받은 주소를 준다. Worker는 IP마다 1분에 10번까지만 받아 준다(ADR-12).
+2. 다시 실패하면 "이 채널은 지금 재생할 수 없습니다"를 표시한다.
+
+## 4. 기술 스택
+
+| 영역 | 선택 | 이유 |
+|---|---|---|
+| 서버(로컬) | Node.js 20 이상, 내장 `http` 모듈 | 라우트가 3개뿐이라 프레임워크가 필요 없음(ADR-01) |
+| 서버(배포) | Cloudflare Workers(정적 파일 + Worker), KV, Rate Limiting | 도메인·서버 없이 무료 HTTPS, GitHub push로 자동 배포(ADR-09) |
+| 배포 도구 | wrangler 4(개발 의존성) | 로컬에서 Worker 실행(`npm run cf:dev`)과 배포 설정 검증 |
+| 외부 호출 | 내장 `fetch` + `AbortSignal.timeout` | 추가 의존성 없이 타임아웃 처리 |
+| 모듈 | ES Modules(`"type": "module"`) | 서버와 브라우저가 같은 문법 사용 |
+| 화면 | HTML + CSS + 바닐라 JS, 빌드 없음 | 화면이 하나뿐이고 단순함 |
+| HLS 재생 | hls.js 1.7.x(npm, 로컬 제공) | Chrome·Firefox는 HLS를 기본 지원하지 않음(ADR-08) |
+| 점검 도구 | Node 스크립트 | 서버와 같은 데이터·해석기를 재사용 |
+
+## 5. 모듈별 책임
+
+| 모듈 | 책임 | 하지 않는 일 |
+|---|---|---|
+| `server.js` | Node 서버. 정적 파일 제공, `/api/*`를 `src/api.js`에 넘기고 그 응답을 Node 응답으로 옮김 | 소리 데이터 중계 |
+| `src/api.js` | `/api/*` 라우팅, 채널 목록, 주소 캐시 규칙(fresh 1분, 영상 30초), 오류를 상태 코드로 변환. 웹 표준 `Request`→`Response` | 저장소 구현(인자로 받음) |
+| `src/worker.js` | Cloudflare Worker 입구. 메모리+KV 저장소, Rate Limiting 연결 | 정적 파일(Cloudflare가 직접 줌) |
+| `src/nowplaying.js` | 방송사별 지금 프로그램·곡 정보, 응답 단기 캐시 | |
+| `scripts/build-assets.js` | hls.js와 라이선스를 `public/vendor/`로 복사 | |
+| `src/stations.js` | 채널 데이터와 id 조회(`findStation`), id 중복 검사 | 네트워크 호출 |
+| `src/resolvers.js` | `source` 설정을 실제 URL로 변환(`resolveSource`), 결과가 URL인지 검증. MBC 주소 API는 HTTPS 연결이 실패하면 HTTP로 다시 부르고 MBC 도메인 주소인지 확인(ADR-13) | 캐시 |
+| `src/cache.js` | 키별 값과 만료 시각 관리(`TtlCache`), Node용 주소 저장소(`memoryStore`) | |
+| `public/app.js` | 목록 렌더링, 재생 상태 관리, hls.js 제어, 부가 기능 | 주소 발급 |
+| `scripts/check-streams.js` | 모든 채널의 주소 해석 → 플레이리스트 → 첫 조각까지 확인 | |
+
+## 6. 오류 처리 전략
+
+| 위치 | 상황 | 처리 |
+|---|---|---|
+| 서버 | 없는 채널 id | 404 `{ error }` |
+| 서버 | 보이는 라디오 미지원 채널에 `bora=1` | 400 `{ error }` |
+| 서버 | 해석기 실패(방송사 API 오류·타임아웃·형식 이상) | 502 `{ error }`, 콘솔에 `[stream] id: 원인` 기록 |
+| 서버 | `fresh=1`인데 주소를 받은 지 1분 미만, 또는 IP 한도 초과(Worker) | 오류 없이 보관된 주소를 줌. 한도 초과는 `[fresh]` 경고 로그 |
+| Worker | KV 읽기·쓰기 실패(하루 쓰기 한도 초과 등) | `[kv]` 로그만 남기고 메모리 캐시로 계속 동작 |
+| Worker | Rate Limiting 오류·바인딩 없음 | 제한 없이 허용 |
+| 화면 | HTTPS 페이지에서 http:// 주소를 받음 | 재생하지 않고 안내, URL 복사·새 탭은 사용 가능(ADR-11) |
+| 화면 | 주소 요청 실패 | "스트림 주소를 가져오지 못했습니다" |
+| 화면 | hls.js 미디어 오류 | `recoverMediaError()`로 한 번 복구 시도 |
+| 화면 | 그 밖의 치명적 재생 오류 | 새 주소로 1회 재시도 → 실패하면 오류 표시 |
+| 화면 | 자동재생 차단(`NotAllowedError`) | "재생 버튼을 눌러 주세요" |
+| 화면 | 채널 전환 중 늦게 온 응답 | 요청 번호(`seq`)가 다르면 버림 |
+
+## 7. 보안
+
+- 기본 바인딩 주소는 `127.0.0.1`이다. 다른 기기에서 접속하려면 `HOST=0.0.0.0`을 명시해야 한다.
+- 정적 파일 경로는 디코딩 후 `public/` 기준으로 절대 경로를 만들고, `public/` 밖이면 403을 돌려준다.
+- `GET`, `HEAD` 외 메서드는 405로 거부한다.
+- 채널 id는 `[\w-]+` 형식만 받는다.
+- 화면은 채널 이름을 `textContent`로만 넣는다(`innerHTML` 미사용).
+- 목록 API에는 스트림 주소를 넣지 않는다. 토큰 주소는 재생할 때만 발급한다.
+- **Cloudflare 배포는 인증 없이 공개된다.** `workers.dev` 주소를 아는 사람은 누구나 쓸 수 있다. 스트림은 중계하지 않고 방송사 주소만 알려 주며, 개인 청취용임을 바닥글에 적는다. 접근을 막으려면 Cloudflare Access를 붙인다(범위 밖).
+- 무료 한도를 소모시키는 반복 요청에 대비해 `fresh=1`을 제한한다(ADR-12). 요청 수 자체(하루 10만)는 Cloudflare가 막으며, 넘으면 다음 날 09:00(KST)까지 API가 1027 오류를 낸다.
+- MBC 주소 API를 HTTP로 다시 부를 때는 응답이 중간에서 바뀔 수 있으므로 `https://*.imbc.com/` 주소만 받는다(ADR-13).
+
+## 8. 설정
+
+| 환경 변수 | 기본값 | 설명 |
+|---|---|---|
+| `PORT` | `3000` | 서버 포트 |
+| `HOST` | `127.0.0.1` | 바인딩 주소 |
+
+코드 안의 상수:
+
+| 위치 | 상수 | 값 |
+|---|---|---|
+| `src/resolvers.js` | `MAX_CACHE_MS` (주소 캐시 최대 유효 시간) | 12시간. 주소별 규칙은 06 §7 |
+| `src/resolvers.js` | `TIMEOUT_MS` | 5000ms |
+| `scripts/check-streams.js` | `TIMEOUT_MS`, `CONCURRENCY` | 8000ms, 동시 8건 |
+| `src/api.js` | `FRESH_MIN_INTERVAL_MS` | 60초. 이보다 최근에 받은 주소는 `fresh=1`이어도 그대로 줌 |
+| `src/api.js` | `VIDEO_CACHE_MS` | 30초. 영상 주소와 "영상 없음" 결과 재사용 |
+| `src/worker.js` | `KV_MIN_TTL_MS` | 60초. KV가 받는 최소 만료 시간. 이보다 짧으면 메모리에만 둠 |
+
+Cloudflare 설정(`wrangler.jsonc`):
+
+| 항목 | 값 | 설명 |
+|---|---|---|
+| `name` | `k-iradio` | Worker 이름. 주소가 `k-iradio.{서브도메인}.workers.dev`가 됨 |
+| `main` | `src/worker.js` | |
+| `assets.directory` | `./public` | 정적 파일. 파일이 없는 경로만 Worker로 감 |
+| `build.command` | `npm run build` | `wrangler dev`·`deploy` 전에 실행 |
+| `kv_namespaces` | `STREAM_CACHE` (id 없음) | 첫 배포 때 Cloudflare가 만들어 연결(자동 프로비저닝) |
+| `ratelimits` | `FRESH_LIMITER`, 60초에 10번 | `fresh=1` IP별 제한 |
+| `observability.enabled` | `true` | Workers Logs |
+
+## 9. 결정 기록 (ADR)
+
+### ADR-01 서버는 Node 내장 `http`로 만든다
+- **상황**: 필요한 라우트는 정적 파일, 목록 API, 주소 API 세 가지뿐이다.
+- **결정**: Express 같은 프레임워크 없이 내장 `http`로 만든다.
+- **대안**: Express(익숙하지만 의존성 증가), Python FastAPI(서버·화면 언어가 달라짐).
+- **결과**: 의존성은 hls.js 하나. 라우팅·MIME·경로 검사를 직접 작성해야 한다.
+
+### ADR-02 스트림 중계(프록시)를 두지 않는다
+- **상황**: 03 문서 §4.2에서 주요 스트림 서버가 CORS를 허용함을 확인했다.
+- **결정**: 서버는 주소만 발급하고, 브라우저가 방송사에서 직접 받는다.
+- **대안**: 모든 스트림을 서버가 중계(CORS 문제는 사라지지만 서버 부하와 구현량 증가).
+- **결과**: 구조가 단순하다. CORS를 허용하지 않는 채널(예: 안동MBC)은 재생할 수 없다(R-03).
+
+### ADR-03 원본 코드를 쓰지 않는다
+- **상황**: 원본 저장소에 라이선스가 없다.
+- **결정**: 코드는 새로 작성하고, 스트림 주소 같은 사실 정보만 참고한다.
+- **결과**: 데이터 구조와 화면을 자유롭게 다시 설계할 수 있다(ADR-04).
+
+### ADR-04 채널은 고유 id 하나로 찾는다
+- **상황**: 원본은 `stn`·`ch`·`city` 조합으로 찾는데, 같은 키에 다른 브랜드가 묶이는 등 규칙이 복잡하다.
+- **결정**: `kbs-1fm-busan` 같은 고유 id를 가진 평평한 배열로 만든다.
+- **결과**: 조회가 단순하고 URL에 그대로 쓸 수 있다. 원본 사이트와 API 호환은 되지 않는다.
+
+### ADR-05 토큰 주소는 메모리에 캐시한다 (2026-12-10 개정: 30분 → 최대 12시간)
+- **상황**: 원본은 Workers KV에 12시간 캐시한다. 처음에는 혼자 쓰는 로컬 서버라 API 호출 부담이 작다고 보고 30분으로 정했다. 공개 서비스(Cloudflare 무료 요금제)를 검토하면서 KV 쓰기 한도(하루 1,000건)가 문제가 됐다. 30분이면 해석기 채널 59개가 하루 최대 약 2,700번 저장한다.
+- **결정**: 주소에 적힌 만료 시각의 절반까지, 최대 12시간 보관한다. 만료 시각을 읽을 수 없는 토큰은 30분, 날짜로 계산하는 부산MBC는 보관하지 않는다(06 §7). 재생 실패 시 `fresh=1`로 우회하는 것은 그대로다.
+- **결과**: 하루 최대 저장 횟수가 약 260번으로 줄었다. 나눠 주는 주소에는 늘 원래 유효기간의 절반 이상이 남는다. 서버를 다시 시작하면 캐시가 비워진다.
+- **2026-12-10 추가**: Cloudflare Worker에서는 같은 규칙으로 isolate 메모리와 KV에 둔다(ADR-09, 06 §7). 로컬 Worker에서 전체 채널을 한 번씩 받았을 때 KV 키는 56개였다.
+
+### ADR-06 기본은 이 PC에서만 접속하게 한다
+- **결정**: `HOST` 기본값을 `127.0.0.1`로 한다.
+- **결과**: 같은 네트워크의 다른 기기에서 쓰려면 `HOST=0.0.0.0`을 명시해야 한다.
+
+### ADR-07 공동체FM은 범위에서 뺀다
+- **상황**: 원본의 공동체FM 27개는 소규모라 주소 변경이 잦다.
+- **결정**: 착수 시 과제 책임자가 "주요 방송사 + 전국 권역"으로 범위를 정했다.
+- **결과**: 채널 171개. 나중에 추가하려면 `stations.js`에 데이터만 넣으면 된다.
+
+### ADR-08 hls.js는 npm으로 설치해 로컬에서 제공한다
+- **결정**: CDN 대신 `node_modules/hls.js/dist/hls.min.js`를 `/vendor/hls.min.js`로 제공한다.
+- **결과**: 버전이 `package-lock.json`에 고정되고, CDN 장애의 영향을 받지 않는다.
+- **2026-12-10 추가**: Cloudflare는 `public/` 안의 파일만 정적 파일로 내보내므로, `npm run build`(`scripts/build-assets.js`)가 `hls.min.js`, 소스맵, 라이선스(Apache-2.0)를 `public/vendor/`로 복사한다. `npm install` 때(`postinstall`)와 `wrangler dev`·`deploy` 전(`build.command`)에 자동으로 실행된다.
+
+### ADR-09 공개 배포는 Cloudflare Workers(정적 파일 + Worker)로 한다 (2026-12-10)
+- **상황**: 도메인과 서버 없이 HTTPS 주소로 쓰고 싶다. GitHub에 push하면 자동으로 배포되기를 원한다. 원본 사이트도 Cloudflare(Workers + KV)를 쓴다.
+- **결정**: Cloudflare Workers 무료 요금제에 정적 파일(`assets`)과 Worker를 함께 배포한다. GitHub 저장소를 Workers Builds에 연결해 `main`에 push하면 배포하고, 다른 브랜치는 미리보기 주소를 만든다.
+- **대안**: Cloudflare Pages(계속 지원되지만 Cloudflare가 새 프로젝트에는 Workers를 권장), Vercel·Netlify(함수 실행 시간·한도가 비슷하나 원본과 구조가 달라짐), 집 PC 공개(포트 개방·상시 가동 부담).
+- **결과**: 정적 파일 요청은 무료·무제한이고, `/api/*`만 하루 10만 요청 한도에 들어간다. 로컬 Node 실행 방법은 그대로 둔다. 무료 한도(요청당 CPU 10ms, KV 쓰기 하루 1,000)를 지키도록 설계해야 한다(ADR-12, R-15).
+
+### ADR-10 API 코드는 Node와 Worker가 함께 쓴다 (2026-12-10)
+- **상황**: Node 서버와 Worker가 같은 API를 따로 구현하면 동작이 어긋나기 쉽다.
+- **결정**: `/api/*` 처리를 웹 표준 `Request`를 받아 `Response`를 돌려주는 `src/api.js`로 모은다. 환경마다 다른 것(주소 저장소, `fresh=1` 허용 여부)은 인자로 받는다. Node 서버는 `Response`를 Node 응답으로 옮기기만 한다.
+- **결과**: 해석기·캐시 규칙·오류 처리가 한 곳에 있다. Node 22와 Workers 런타임(workerd) 모두 `Request`·`Response`·`fetch`·`AbortSignal.timeout`을 지원해 코드 변경 없이 돈다. Workers에서는 요청 사이에 Promise를 공유하면 안 되므로 같은 주소를 동시에 받는 요청을 하나로 합치지 않는다.
+
+### ADR-11 http:// 전용 채널은 HTTPS 페이지에서 재생하지 않고 안내한다 (2026-12-10)
+- **상황**: HTTPS 페이지는 http:// 스트림 요청을 브라우저가 막는다(혼합 콘텐츠). 171개 중 28개(지역 MBC 3곳, 지역민방 4곳, FEBC 10곳, BBS 3곳, CPBC 4곳 등)가 http만 제공하고, https로 바꿔 접속해도 되지 않는다(2026-12-10 확인).
+- **결정**: 서버가 목록에 `httpOnly`를 넣는다. 화면은 HTTPS로 열렸을 때 그 채널에 "HTTP" 배지를 달고, 누르면 재생하지 않고 "방송사가 HTTPS를 지원하지 않아…"를 표시한다. URL 복사·새 탭은 쓸 수 있게 둔다. 로컬(http://)에서는 그대로 재생한다.
+- **대안**: Worker가 스트림을 중계(조각마다 요청이 생겨 하루 10만 요청 한도를 금방 넘고, 방송 중계에 해당할 수 있음), 목록에서 숨김(있는 줄 모르게 됨).
+- **결과**: 배포 주소에서는 143개 채널을 재생할 수 있다. 28개는 로컬 실행이나 외부 플레이어로 들어야 한다.
+
+### ADR-12 `fresh=1`은 채널마다 1분에 한 번, IP마다 1분에 10번으로 제한한다 (2026-12-10)
+- **상황**: `fresh=1`은 캐시를 건너뛰므로, 되풀이하면 방송사 API를 계속 부르고 KV 쓰기 한도(하루 1,000)를 써 버린다.
+- **결정**: (1) 그 채널 주소를 받은 지 1분이 안 됐으면 `fresh=1`이어도 받은 주소를 준다(Node·Worker 공통). (2) Worker는 Rate Limiting 바인딩으로 IP마다 1분에 10번까지만 `fresh=1`을 받아 준다. 넘으면 오류 대신 보관된 주소를 준다. (3) 영상 확인 결과는 30초 재사용한다. (4) KV가 실패해도 메모리 캐시로 계속 동작한다.
+- **결과**: 재생 실패 후 1회 재시도라는 원래 용도에는 지장이 없다. 여러 IP에서 계속 요청하면 KV 쓰기 한도는 소모될 수 있지만, 그래도 서비스는 메모리 캐시로 돈다.
+
+### ADR-13 MBC 주소 API는 HTTPS가 실패하면 HTTP로 다시 부른다 (2026-12-10)
+- **상황**: `sminiplay.imbc.com`·`nminiplay.imbc.com`은 TLS 1.2의 옛 암호 방식(CBC, RSA 키 교환)만 받는다. 로컬 Worker 런타임(workerd)은 그 방식을 제안하지 않아 연결이 끊겼다(`TLS handshake failed`). 같은 API가 HTTP로도 응답한다.
+- **결정**: HTTPS로 먼저 부르고, 연결 자체가 실패하면(시간 초과·HTTP 오류 상태 제외) HTTP로 다시 부른다. HTTP 응답은 바뀔 수 있으므로 받은 주소가 `https://*.imbc.com/`일 때만 쓴다.
+- **결과**: 로컬 Worker에서 MBC 3개 채널과 보이는 라디오가 동작한다. 배포된 Worker의 외부 연결은 Cloudflare 망을 거치므로 결과가 다를 수 있어 배포 후 확인한다(TC-CF-08).

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="국내 라디오 방송을 한 곳에서 듣는 웹 라디오" />
+    <title>라디오</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/vendor/hls.min.js" defer></script>
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="player">
+      <div class="player-inner">
+        <div class="player-row">
+          <button id="toggleBtn" class="play-btn" type="button" aria-label="재생" disabled>
+            <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
+            <svg class="icon-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" /></svg>
+          </button>
+
+          <div class="now">
+            <div id="nowTitle" class="now-title">채널을 선택해 주세요</div>
+            <div id="nowProgram" class="now-program" hidden></div>
+            <div id="nowSong" class="now-song" hidden></div>
+            <div id="nowStatus" class="now-status" role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="volume">
+            <button id="muteBtn" class="mute-btn" type="button" aria-label="음소거" aria-pressed="false" title="음소거">
+              <svg class="icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+              <svg class="icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+            </button>
+            <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="볼륨" />
+          </div>
+        </div>
+
+        <div id="actions" class="actions" hidden>
+          <button id="copyBtn" type="button">URL 복사</button>
+          <button id="openBtn" type="button">새 탭에서 재생</button>
+          <button id="boraBtn" type="button" hidden>보이는 라디오로 전환</button>
+          <button id="resetBtn" type="button" class="ghost">초기화</button>
+        </div>
+
+        <video id="video" class="video" controls playsinline hidden></video>
+        <audio id="audio" preload="none"></audio>
+      </div>
+    </header>
+
+    <main>
+      <nav id="regionTabs" class="regions" aria-label="권역 선택"></nav>
+      <div id="channelList" class="channel-list">
+        <p class="loading">채널 목록을 불러오는 중…</p>
+      </div>
+    </main>
+
+    <footer>
+      <p>스트림은 각 방송사가 제공합니다. 이 페이지는 개인 청취용입니다.</p>
+      <p id="httpNote" hidden>
+        ‘HTTP’ 표시가 붙은 채널은 방송사가 보안 연결(HTTPS)을 지원하지 않아 이 페이지에서 바로 재생되지 않습니다.
+        채널을 누른 뒤 [URL 복사]로 VLC 같은 플레이어에서 들을 수 있습니다.
+      </p>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

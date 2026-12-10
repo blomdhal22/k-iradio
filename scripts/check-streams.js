@@ -3,10 +3,13 @@
 //   npm run check            모든 채널
 //   npm run check -- kbs     id에 'kbs'가 들어간 채널만
 //   ORIGIN=http://192.168.0.10:3000 npm run check   다른 기기에서 접속할 주소로 CORS 확인
+//   npm run check -- --retry               실패한 것만 20초 뒤 한 번 더 점검(잠깐 끊긴 것을 실패로 세지 않음)
+//   npm run check -- --json result.json    결과를 JSON으로도 저장(정기 점검 봇이 읽는다, scripts/check-report.js)
 //
 // 채널마다 URL을 해석하고, 브라우저처럼 Origin 헤더를 붙여 플레이리스트를 받아 본다.
 // HLS는 하위 플레이리스트와 첫 세그먼트까지 내려가서, 상태 코드와 CORS 허용 여부를 확인한다.
 
+import { writeFileSync } from 'node:fs';
 import { STATIONS } from '../src/stations.js';
 import { resolveSource, resolveVideoSource, OffAirError } from '../src/resolvers.js';
 
@@ -14,7 +17,14 @@ const ORIGIN = process.env.ORIGIN || 'http://localhost:3000';
 const TIMEOUT_MS = 8000;
 const CONCURRENCY = 8;
 
-const filter = process.argv[2];
+const RETRY_DELAY_MS = 20000;
+
+// 인자: [채널 id 일부] [--retry] [--json 파일]
+const args = process.argv.slice(2);
+const jsonIndex = args.indexOf('--json');
+const jsonFile = jsonIndex >= 0 ? args[jsonIndex + 1] : null;
+const retry = args.includes('--retry');
+const filter = args.find((a, i) => !a.startsWith('--') && !(jsonIndex >= 0 && i === jsonIndex + 1));
 
 function corsOk(res) {
   const allow = res.headers.get('access-control-allow-origin');
@@ -75,17 +85,17 @@ async function check(station, variant) {
     const video = variant === 'bora' || station.video;
     const url = video ? await resolveVideoSource(source) : await resolveSource(source);
     const kind = url.includes('.m3u8') ? await checkHls(url) : await checkDirect(url);
-    return { ok: true, id: station.id, label, note: kind, ms: Date.now() - started };
+    return { ok: true, id: station.id, variant, label, note: kind, ms: Date.now() - started };
   } catch (err) {
     const ms = Date.now() - started;
     // 영상이 나가지 않는 시간. 고장이 아니므로 따로 센다.
-    if (err instanceof OffAirError) return { ok: true, off: true, id: station.id, label, note: err.message, ms };
+    if (err instanceof OffAirError) return { ok: true, off: true, id: station.id, variant, label, note: err.message, ms };
     // 서버가 중간 인증서를 보내지 않는 경우. Node는 거부하지만 브라우저는 보통 스스로 받아 와서 재생한다.
     if (TLS_CHAIN_ERRORS.has(err.cause?.code)) {
-      return { ok: true, warn: true, id: station.id, label, note: '중간 인증서 누락 (브라우저에서 확인 필요)', ms };
+      return { ok: true, warn: true, id: station.id, variant, label, note: '중간 인증서 누락 (브라우저에서 확인 필요)', ms };
     }
     const reason = err.name === 'TimeoutError' ? '시간 초과' : err.message;
-    return { ok: false, id: station.id, label, note: reason, ms };
+    return { ok: false, id: station.id, variant, label, note: reason, ms };
   }
 }
 
@@ -113,6 +123,18 @@ const jobs = targets.flatMap((s) => [
 console.log(`채널 ${targets.length}개 (점검 ${jobs.length}건) 확인 중…\n`);
 const results = await runAll(jobs);
 
+if (retry) {
+  const again = results.map((r, i) => (r.ok ? null : i)).filter((i) => i !== null);
+  if (again.length) {
+    console.log(`실패 ${again.length}건을 ${RETRY_DELAY_MS / 1000}초 뒤 다시 점검합니다…\n`);
+    await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+    const second = await runAll(again.map((i) => jobs[i]));
+    again.forEach((i, k) => {
+      results[i] = second[k];
+    });
+  }
+}
+
 for (const r of results) {
   const mark = r.off ? ' OFF ' : r.warn ? 'WARN ' : r.ok ? '  OK ' : 'FAIL ';
   console.log(`${mark} ${r.id.padEnd(22)} ${r.label}  — ${r.note} (${r.ms}ms)`);
@@ -123,4 +145,21 @@ const warned = results.filter((r) => r.warn);
 const offAir = results.filter((r) => r.off);
 const succeeded = results.length - failed.length - warned.length - offAir.length;
 console.log(`\n성공 ${succeeded} / 경고 ${warned.length} / 영상 없는 시간 ${offAir.length} / 실패 ${failed.length}`);
+if (jsonFile) {
+  const status = (r) => (r.off ? 'off' : r.warn ? 'warn' : r.ok ? 'ok' : 'fail');
+  writeFileSync(
+    jsonFile,
+    JSON.stringify(
+      {
+        checkedAt: new Date().toISOString(),
+        origin: ORIGIN,
+        filter: filter ?? null,
+        results: results.map((r) => ({ key: `${r.id}:${r.variant}`, id: r.id, variant: r.variant, label: r.label, status: status(r), note: r.note })),
+      },
+      null,
+      2,
+    ),
+  );
+  console.log(`결과를 ${jsonFile}에 저장했습니다.`);
+}
 if (failed.length) process.exitCode = 1;

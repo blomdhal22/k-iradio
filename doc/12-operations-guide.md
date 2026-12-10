@@ -5,7 +5,7 @@
 ## 1. 실행과 중지
 
 ```bash
-cd internet-radio
+cd k-iradio      # GitHub 저장소 k-iradio를 받은 폴더
 npm install      # 처음 한 번, 또는 package.json이 바뀌었을 때
 npm start        # 실행 → http://localhost:3000
 ```
@@ -48,12 +48,14 @@ Cloudflare에 배포한 Worker의 로그는 대시보드에서 본다(§8.4).
 
 ## 3. 정기 점검
 
-**주 1회** 전체 점검을 권장한다.
+**매일 06:17(한국 시간)에 GitHub Actions가 자동으로 점검**하고, 지난번과 달라진 것을 이슈로 알린다(§9). 직접 돌릴 때는 아래처럼 한다.
 
 ```bash
 npm run check                # 전체
 npm run check -- mbc         # id에 mbc가 들어간 채널만
 npm run check -- kbs-1fm     # 특정 채널
+npm run check -- --retry     # 실패한 것만 20초 뒤 한 번 더(잠깐 끊긴 것을 실패로 세지 않음)
+npm run check -- --json r.json   # 결과를 JSON으로도 저장(정기 점검 봇이 읽음)
 ```
 
 | 결과 | 뜻 | 할 일 |
@@ -270,3 +272,41 @@ C의 `#ifdef`처럼 실행 환경마다 기능을 켜고 끈다(04 ADR-15). 값�
 
 - 꺼져 있으면 화면은 방송 정보를 묻지 않고, 직접 `/api/nowplaying/{id}`를 불러도 방송사에 묻지 않고 404를 준다.
 
+## 9. 정기 점검 봇 (GitHub Actions, 2026-12-10 추가)
+
+### 9.1 동작
+
+| 항목 | 내용 |
+|---|---|
+| 언제 | 매일 06:17(한국 시간). GitHub 저장소 → Actions → "스트림 점검" → **Run workflow**로 바로 돌릴 수도 있다 |
+| 무엇을 | `node scripts/check-streams.js --retry --json …`로 전체 채널 점검(약 1분) |
+| 알림 | 이슈 하나("스트림 점검 현황", 라벨 `stream-check`)에 지난번과 **달라진 것**만 댓글로 남긴다. 새로 실패하면 저장소 주인을 호출(@)해 GitHub 앱·메일로 알림이 간다. 복구는 호출 없이 댓글만. 달라진 것이 없으면 본문의 현황 표만 바꾼다 |
+| 이슈를 닫으면 | 다음에 새 실패가 생길 때 봇이 다시 연다 |
+| 처음 한 번 | 기준만 정한다(지금 실패 목록을 기준으로 두고 알리지 않음) |
+| 비용 | 공개 저장소라 GitHub Actions 실행 비용 없음 |
+| 파일 | `.github/workflows/stream-check.yml`, `scripts/check-report.js`(비교·이슈 갱신) |
+
+- **점검 서버는 미국에 있다.** KBS 지역국처럼 해외 접속을 막는 채널은 늘 실패로 나온다. 그래서 실패 목록 전체가 아니라 달라진 것만 알린다. 이슈의 "지금 실패" 표에 있다고 한국에서 안 들리는 것은 아니다.
+- **60일 규칙**: 공개 저장소에 60일 동안 커밋 등 활동이 없으면 GitHub가 정기 실행을 멈추고 메일로 알린다. Actions 탭에서 다시 켠다.
+- 비교 로직만 로컬에서 시험하기:
+
+  ```bash
+  npm run check -- --retry --json r.json
+  node scripts/check-report.js r.json --state state.json   # 이슈 대신 파일로 비교, 본문·댓글을 출력
+  ```
+
+### 9.2 Claude 연결 (처음 한 번)
+
+이슈에 `@claude …` 댓글을 쓰면 Claude가 조사하고 수정 브랜치를 만든다(`.github/workflows/claude.yml`). 연결 전에는 그 댓글에 반응하지 않는다(실행이 실패로 끝난다).
+
+1. **Claude GitHub 앱 설치**: https://github.com/apps/claude → Install → `k-iradio` 저장소만 고른다.
+2. **토큰 만들기**: 이 PC 터미널에서 `claude setup-token`을 실행하고, 브라우저 로그인 뒤 출력되는 토큰을 복사한다(유효 기간 약 1년). 그 Claude 계정의 구독 사용량을 쓴다. 회사 계정이라면 개인 저장소에 써도 되는지 먼저 확인한다. 대신 Anthropic API 키를 쓰려면 비밀 값 이름을 `ANTHROPIC_API_KEY`로 하고 `claude.yml`의 `claude_code_oauth_token` 줄을 `anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}`로 바꾼다(사용한 만큼 과금).
+3. **비밀 값 등록**: GitHub 저장소 → Settings → Secrets and variables → Actions → New repository secret → 이름 `CLAUDE_CODE_OAUTH_TOKEN`, 값은 2의 토큰.
+4. **확인**: 점검 이슈에 `@claude 지금 실패 목록을 요약해 줘`라고 댓글을 쓰고, Actions 탭에서 "Claude" 실행이 도는지 본다.
+
+### 9.3 Claude에 맡기기
+
+- 예: `@claude 새로 실패한 KBS 1FM의 원인을 찾아 고쳐 줘`
+- Claude는 브랜치에 커밋하고 댓글로 결과와 PR 링크를 남긴다. **병합은 직접 한다**(main에 올리면 바로 배포된다).
+- 저장소 주인의 댓글에만 반응한다(공개 저장소라 다른 사람의 댓글로 실행되지 않게 `if`로 막음). 이슈 본문이나 봇 댓글로는 시작하지 않는다.
+- Claude 실행 환경도 미국 서버라, 해외 접속을 막는 채널은 거기서 확인할 수 없다. 그런 수정은 병합 전에 로컬(`npm run check -- {id}`)에서 확인한다.

@@ -1,0 +1,37 @@
+# 정기 스트림 점검: 매일 아침 171개 채널을 점검하고, 지난번과 달라진 것(새로 실패·복구)을
+# 이슈 "스트림 점검 현황"에 알린다. 자세한 내용은 doc/12-operations-guide.md §9.
+#
+# - 점검 서버는 미국에 있어 해외 접속을 막는 채널은 늘 실패한다. 그래서 달라진 것만 알린다.
+# - Actions 탭의 "스트림 점검" → Run workflow로 바로 돌릴 수도 있다.
+# - 공개 저장소는 60일 동안 활동(커밋 등)이 없으면 GitHub가 정기 실행을 멈춘다. 그때는 Actions 탭에서 다시 켠다.
+name: 스트림 점검
+
+on:
+  schedule:
+    - cron: '17 21 * * *' # 매일 06:17(한국 시간). 정각은 GitHub가 늦게 돌리는 일이 많아 피한다.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: stream-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # 실패가 있어도(종료 코드 1) 다음 단계에서 알려야 하므로 여기서는 멈추지 않는다.
+      - name: 전체 채널 점검
+        run: node scripts/check-streams.js --retry --json check-result.json || true
+      - name: 지난번과 비교해 이슈에 알림
+        run: node scripts/check-report.js check-result.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

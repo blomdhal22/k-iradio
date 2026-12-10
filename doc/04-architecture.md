@@ -80,12 +80,17 @@ flowchart LR
 ## 2. 디렉터리 구조
 
 ```
-internet-radio/
-├── package.json              # 스크립트(start, dev, check, build, cf:dev, cf:check), 의존성 hls.js, 개발 의존성 wrangler
-├── wrangler.jsonc            # Cloudflare Worker 설정: 정적 파일, 빌드 명령, KV·Rate Limiting 바인딩, 로그
+k-iradio/
+├── package.json              # 스크립트(start, dev, check, check:api, build, cf:dev, cf:check), 의존성 hls.js, 개발 의존성 wrangler
+├── wrangler.jsonc            # Cloudflare Worker 설정: 정적 파일, 빌드 명령, KV·Rate Limiting 바인딩, 로그, 기능 스위치(vars)
 ├── server.js                 # Node 서버: 정적 파일 제공, /api/*는 src/api.js에 넘김
+├── README.md                 # 소개, 실행·배포 방법, 출처
+├── LICENSE
+├── .github/workflows/
+│   ├── stream-check.yml      # 매일 정기 점검 → 이슈 "스트림 점검 현황"(ADR-17)
+│   └── claude.yml            # 이슈·PR 댓글의 @claude 요청 처리(저장소 주인만)
 ├── src/
-│   ├── api.js                # /api/* 처리(Node·Worker 공통): 목록, 주소(캐시·fresh 규칙), 프로그램 정보
+│   ├── api.js                # /api/* 처리(Node·Worker 공통): 목록, 주소(캐시·fresh 규칙), 새 탭 넘겨주기, 프로그램 정보, 기능 스위치
 │   ├── worker.js             # Cloudflare Worker 입구: 메모리+KV 저장소, Rate Limiting
 │   ├── regions.js            # 9개 권역 정의
 │   ├── stations.js           # 채널 데이터 171개
@@ -93,15 +98,17 @@ internet-radio/
 │   ├── nowplaying.js         # 지금 프로그램·곡 정보
 │   └── cache.js              # 만료 시간이 있는 메모리 캐시, 메모리 저장소
 ├── public/
-│   ├── index.html            # 화면 골격
+│   ├── index.html            # 화면 골격, 첫 화면 테마 스크립트
 │   ├── style.css             # 스타일(라이트·다크, 반응형)
-│   ├── app.js                # 화면 렌더링, 재생 제어
+│   ├── app.js                # 화면 렌더링, 재생 제어, 테마 전환, 볼륨
 │   ├── favicon.svg
 │   └── vendor/               # npm run build가 만듦(hls.js 복사본·라이선스). git에 넣지 않음
 ├── scripts/
-│   ├── check-streams.js      # 전체 채널 스트림 점검
+│   ├── check-streams.js      # 전체 채널 스트림 점검(--retry, --json)
+│   ├── check-report.js       # 점검 결과를 지난번과 비교해 이슈로 알림(정기 점검 봇)
+│   ├── check-api.js          # 실행 중인 서버(로컬·배포)에 전체 채널 주소를 물어 점검
 │   └── build-assets.js       # hls.js를 public/vendor/로 복사(npm run build, npm install 때 자동)
-└── doc/                      # 이 문서들
+└── doc/                      # 이 문서들, templates/(보고 양식)
 ```
 
 ## 3. 요청 흐름
@@ -327,3 +334,9 @@ Cloudflare 설정(`wrangler.jsonc`):
 - **결정**: 고른 적이 없으면 `data-theme`을 두지 않아 CSS의 `prefers-color-scheme`이 정한다. 라이트 모드·다크 모드를 고르면 `<html data-theme="light|dark">`로 고정한다. 전환 버튼의 글자·아이콘(누르면 바뀔 모드)도 같은 조건의 CSS로 고르므로 스크립트가 돌기 전부터 맞게 보인다. 저장값은 `<head>`의 짧은 인라인 스크립트가 스타일시트보다 먼저 적용한다. 다크 팔레트는 미디어 쿼리 안(`:root:not([data-theme='light'])`)과 `:root[data-theme='dark']` 두 곳에 같은 값으로 둔다.
 - **대안**: (1) CSS `light-dark()` 함수. 색을 한 번만 적으면 되지만 2024년 이전 브라우저(iOS 17.4 이하 Safari 등)에서는 색이 모두 빠진다. (2) JS가 시스템 설정까지 풀어서 늘 `light`·`dark`를 넣기. OS 설정이 바뀌는 것을 JS가 따라가야 하고, JS가 없으면 다크 모드가 안 된다.
 - **결과**: 고른 적이 없을 때 OS 설정이 바뀌면 새로고침 없이 따라간다. (처음에는 라이트·다크·시스템 세 가지 메뉴였으나 2026-12-10 사용자 요청으로 두 가지 전환 버튼으로 바꿨다. 예전 저장값 `system`은 고른 적 없음으로 본다.) 다크 색을 바꿀 때는 `style.css`의 두 곳을 함께 고친다. 저장 키 이름(`radio.theme`)은 `index.html`과 `app.js` 두 곳에 있다.
+
+### ADR-17 정기 점검은 GitHub Actions가 돌리고, 달라진 것만 이슈로 알린다. AI는 요청할 때만 (2026-12-10)
+- **상황**: 방송사 주소·API는 예고 없이 바뀐다(원본 저장소 기록에서도 확인됨). 점검 도구(`npm run check`)는 있지만 사람이 돌려야 했다.
+- **결정**: `.github/workflows/stream-check.yml`이 매일 06:17(KST)에 전체 점검을 하고, `scripts/check-report.js`가 이슈 하나("스트림 점검 현황")에 지난번과 달라진 것(새로 실패·복구)만 댓글로 남긴다. 지난번 실패 목록은 이슈 본문 끝 HTML 주석에 JSON(base64)으로 둔다. 실패는 20초 뒤 한 번 더 점검해 일시적인 끊김을 거른다. 고치는 일은 저장소 주인이 이슈에 `@claude …`라고 쓸 때만 Claude GitHub Action(`claude.yml`)이 맡고, 병합은 사람이 한다.
+- **대안**: (1) 내 PC에서 점검(한국이라 정확하지만 PC가 켜져 있어야 함). (2) 결과 파일을 저장소에 커밋(매일 커밋이 생기고 main push마다 배포가 돌아감). (3) 실패할 때마다 AI가 자동으로 PR(해외 서버라 잘못된 PR과 사용량이 생김).
+- **결과**: 점검 서버가 미국이라 해외 접속을 막는 채널은 늘 실패로 보이지만, 기준과의 차이만 알리므로 알림이 시끄럽지 않다. 한국에서만 생기는 변화(예: 국내 전용 주소가 바뀜)는 놓칠 수 있다. 공개 저장소에 60일 활동이 없으면 정기 실행이 멈춘다(12 §9.1).

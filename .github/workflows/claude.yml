@@ -1,0 +1,43 @@
+# 이슈나 PR 댓글에서 "@claude ..."로 부르면 Claude가 조사하고 수정 브랜치를 만든다.
+# 주로 정기 점검 이슈("스트림 점검 현황")에서 "@claude 새로 실패한 채널을 고쳐 줘"처럼 쓴다.
+# 병합은 저장소 주인이 직접 한다. 설정 방법은 doc/12-operations-guide.md §9.2.
+#
+# 필요한 것(한 번만): Claude GitHub 앱 설치(https://github.com/apps/claude),
+# 저장소 Secrets에 CLAUDE_CODE_OAUTH_TOKEN(`claude setup-token`으로 만든 토큰).
+name: Claude
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+jobs:
+  claude:
+    # 공개 저장소라 누구나 댓글을 쓸 수 있으므로 저장소 주인의 댓글에만 반응한다.
+    # 이슈 본문이나 봇 댓글로는 시작하지 않는다(issues 이벤트를 받지 않음).
+    if: contains(github.event.comment.body, '@claude') && github.event.comment.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: >-
+            --allowedTools "Bash(node scripts/check-streams.js:*),Bash(npm run check:*),Bash(curl:*),WebFetch,WebSearch"
+            --append-system-prompt "한국어로 답한다. 이 저장소는 국내 라디오 스트림을 모아 듣는 페이지다(README.md, doc/).
+            채널 데이터는 src/stations.js, 주소 해석은 src/resolvers.js에 있다. 고친 채널은 node scripts/check-streams.js <id 일부>로 확인한다.
+            이 실행 환경은 미국 서버라 해외 접속을 막는 채널(KBS 지역국 등)은 여기서 확인할 수 없다. 그런 경우 추측해서 고치지 말고 그렇다고 적는다.
+            main에 직접 올리지 않는다. 바꾼 내용은 doc/(테스트 기록 10, 변경 이력 doc/README.md)에도 짧게 남긴다."

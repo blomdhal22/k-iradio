@@ -53,6 +53,7 @@
 | FR-21 | 도메인 없이 HTTPS 주소로 쓸 수 있게 Cloudflare Workers 무료 요금제에 배포한다. GitHub `main`에 push하면 자동으로 배포한다. 배포 전에 로컬에서 같은 Worker를 실행해 확인할 수 있다. 로컬 Node 실행 방법은 그대로 둔다. | 필수 |
 | FR-22 | HTTPS 페이지에서 재생할 수 없는 http:// 전용 채널은 "새 탭"으로 표시하고, 누르면 새 탭에서 방송사 주소를 연다(브라우저 내장 플레이어). 안내는 짧게 하고 URL 복사를 대안으로 둔다. http:// 페이지(로컬)에서는 그대로 재생한다. | 필수 |
 | FR-23 | 버튼 하나로 라이트 모드와 다크 모드를 바꾼다. 버튼은 아이콘과 글자로 누르면 바뀔 모드를 보여 준다(폰 폭은 아이콘만). 고른 적이 없으면 OS 설정을 따른다. 고른 값은 기억하고, 새로고침할 때 다른 테마가 잠깐 보이지 않게 한다. | 선택 |
+| FR-24 | 매일 전체 채널을 자동으로 점검하고, 지난번과 달라진 것(새로 실패·복구)을 GitHub 이슈로 알린다. 고치는 일은 이슈 댓글로 AI(Claude)에 요청할 수 있고, 병합은 사람이 한다. | 선택 |
 
 ## 2. 비기능 요구사항
 
@@ -99,6 +100,7 @@
 | FR-21 | 04 §1.1·ADR-09·ADR-10, 12 §8 | `wrangler.jsonc`, `src/worker.js`, `src/api.js`, `scripts/build-assets.js` | TC-CF-01~08 |
 | FR-22 | 04 ADR-11, 05 §1, 07 §2·§3·§4 | `src/api.js` `httpOnly`, `public/app.js` `HTTPS_PAGE`·`renderChannels`·`tune` | TC-UI-31~33, TC-CF-02 |
 | FR-23 | 07 §2·§4·§7, 04 ADR-16, 06 §8 | `public/index.html` `<head>` 스크립트·`#themeBtn`, `public/style.css` `data-theme`, `public/app.js` `applyTheme` | TC-UI-34 |
+| FR-24 | 04 ADR-17, 12 §3·§9 | `.github/workflows/stream-check.yml`·`claude.yml`, `scripts/check-streams.js` `--retry`·`--json`, `scripts/check-report.js` | TC-STR-03~07 |
 | NFR-01 | 04 §4 | `package.json` | TC-MAN-05 |
 | NFR-02 | 04 §7 | `server.js` `handleStatic`, `HOST` | TC-API-10, TC-API-11, TC-API-13 |
 | NFR-03 | 06 §7 | `src/cache.js`, `src/resolvers.js` `TIMEOUT_MS`·`cacheTtlMs`, `src/worker.js` `kvStore` | TC-API-05, TC-API-18, TC-API-20, TC-CF-04 |

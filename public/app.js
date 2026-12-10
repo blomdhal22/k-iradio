@@ -1,11 +1,14 @@
 'use strict';
 
-const STORAGE_KEYS = { region: 'radio.region', volume: 'radio.volume' };
+// theme 키는 index.html <head>의 스크립트도 읽는다(이름을 바꾸면 함께 바꾼다).
+const STORAGE_KEYS = { region: 'radio.region', volume: 'radio.volume', theme: 'radio.theme' };
 
 // HTTPS로 연 페이지(Cloudflare 배포)에서는 브라우저가 http:// 스트림을 막는다(혼합 콘텐츠).
 // http://로 연 로컬 서버에서는 모든 채널이 들린다.
 const HTTPS_PAGE = location.protocol === 'https:';
-const HTTP_BLOCKED_TEXT = '방송사가 HTTPS를 지원하지 않아 이 페이지에서는 재생할 수 없습니다. URL을 복사해 VLC 같은 플레이어에서 들어 보세요';
+// HTTPS 페이지에서 http:// 전용 채널: 이 페이지에서는 재생할 수 없어(혼합 콘텐츠) 새 탭에서 연다.
+const NEW_TAB_TEXT = '새 탭에서 열었습니다';
+const HTTP_BLOCKED_TEXT = '이 채널은 [새 탭에서 재생]으로 들어 주세요';
 
 const els = {
   toggleBtn: document.getElementById('toggleBtn'),
@@ -26,6 +29,9 @@ const els = {
   channelList: document.getElementById('channelList'),
   toast: document.getElementById('toast'),
   httpNote: document.getElementById('httpNote'),
+  themeBtn: document.getElementById('themeBtn'),
+  themeMenu: document.getElementById('themeMenu'),
+  themeItems: document.querySelectorAll('#themeMenu [data-theme-choice]'),
 };
 
 const state = {
@@ -63,6 +69,80 @@ function save(key, value) {
   } catch {
     // 저장소를 쓸 수 없으면 무시
   }
+}
+
+// ---------------------------------------------------------------------------
+// 화면 테마: 라이트 / 다크 / 시스템(기본, OS 설정을 따름).
+// <html data-theme="light|dark">가 있으면 CSS가 그 색으로 고정하고, 없으면 prefers-color-scheme을 따른다.
+// 저장된 값은 첫 화면 깜빡임을 막으려고 index.html <head>의 짧은 스크립트가 먼저 적용한다.
+// ---------------------------------------------------------------------------
+
+const THEMES = ['light', 'dark', 'system'];
+const THEME_NAMES = { light: '라이트', dark: '다크', system: '시스템' };
+
+function savedTheme() {
+  const theme = load(STORAGE_KEYS.theme);
+  return THEMES.includes(theme) ? theme : 'system';
+}
+
+function applyTheme(theme) {
+  if (theme === 'system') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+  els.themeBtn.dataset.choice = theme; // 버튼 아이콘(CSS)
+  els.themeBtn.setAttribute('aria-label', `화면 테마: ${THEME_NAMES[theme]}`);
+  for (const item of els.themeItems) {
+    item.setAttribute('aria-checked', String(item.dataset.themeChoice === theme));
+  }
+}
+
+// 테마 메뉴(재생 바 오른쪽 버튼). 열면 지금 고른 항목에 포커스를 둔다.
+function setThemeMenu(open, { focusButton = false } = {}) {
+  els.themeMenu.hidden = !open;
+  els.themeBtn.setAttribute('aria-expanded', String(open));
+  if (open) {
+    const items = [...els.themeItems];
+    (items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0]).focus();
+  } else if (focusButton) {
+    els.themeBtn.focus();
+  }
+}
+
+function bindThemeMenu() {
+  els.themeBtn.addEventListener('click', () => setThemeMenu(els.themeMenu.hidden));
+  for (const item of els.themeItems) {
+    item.addEventListener('click', () => {
+      const theme = item.dataset.themeChoice;
+      save(STORAGE_KEYS.theme, theme);
+      applyTheme(theme);
+      setThemeMenu(false, { focusButton: true });
+    });
+  }
+  // 메뉴 안 키보드: 위·아래 화살표로 이동, Home·End, Esc로 닫기, Tab이면 닫고 다음으로.
+  els.themeMenu.addEventListener('keydown', (event) => {
+    const items = [...els.themeItems];
+    const index = items.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      items[(index + step + items.length) % items.length].focus();
+    } else if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      items[event.key === 'Home' ? 0 : items.length - 1].focus();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      setThemeMenu(false, { focusButton: true });
+    } else if (event.key === 'Tab') {
+      setThemeMenu(false);
+    }
+  });
+  // 메뉴 밖을 누르면 닫는다.
+  document.addEventListener('pointerdown', (event) => {
+    if (!els.themeMenu.hidden && !event.target.closest('.theme')) setThemeMenu(false);
+  });
+  // 다른 탭에서 테마를 바꾸면 이 탭도 따라간다.
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEYS.theme) applyTheme(savedTheme());
+  });
 }
 
 let toastTimer;
@@ -188,9 +268,9 @@ function renderChannels() {
       const httpBlocked = HTTPS_PAGE && station.httpOnly;
       if (httpBlocked) {
         btn.classList.add('is-http');
-        btn.title = '방송사가 HTTP 주소만 제공해 이 페이지에서는 재생되지 않습니다';
+        btn.title = '새 탭에서 재생됩니다';
       }
-      const badgeText = httpBlocked ? 'HTTP' : station.video ? '영상' : station.hasBora ? '보이는' : null;
+      const badgeText = httpBlocked ? '새 탭' : station.video ? '영상' : station.hasBora ? '보이는' : null;
       if (badgeText) {
         const badge = document.createElement('span');
         badge.className = 'badge';
@@ -336,6 +416,23 @@ async function tune(station, bora = false, { retried = false, url: knownUrl } = 
   state.station = station;
   state.bora = bora;
   state.url = null;
+
+  // HTTPS 페이지의 http:// 전용 채널은 새 탭에서 연다. 클릭한 순간에 열어야 팝업 차단에 걸리지 않으므로
+  // 주소를 기다리지 않고 서버의 넘겨주기 주소(/api/listen)를 연다. [URL 복사]용 주소는 따로 받아 둔다.
+  if (HTTPS_PAGE && station.httpOnly && !bora) {
+    window.open(`/api/listen/${encodeURIComponent(station.id)}`, '_blank', 'noopener');
+    setPhase('stopped', NEW_TAB_TEXT);
+    updateMediaSession();
+    fetchStreamUrl(station, false)
+      .then((url) => {
+        if (seq !== state.seq) return;
+        state.url = url;
+        updateControls();
+      })
+      .catch(() => {});
+    return;
+  }
+
   setPhase('loading');
   updateMediaSession();
   startNowPlaying();
@@ -506,6 +603,8 @@ function setupMediaSession() {
 // ---------------------------------------------------------------------------
 
 function bindEvents() {
+  bindThemeMenu();
+
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   els.channelList.addEventListener('click', (event) => {
@@ -616,6 +715,7 @@ async function init() {
     if (savedVolume > 0) state.lastVolume = savedVolume;
   }
   applyVolume();
+  applyTheme(savedTheme());
   els.httpNote.hidden = !HTTPS_PAGE;
 
   bindEvents();

@@ -14,6 +14,8 @@ npm start        # http://localhost:3000
 - `HOST=0.0.0.0 npm start`: 같은 네트워크의 다른 기기에서도 접속할 수 있게 합니다. 기본값은 이 PC에서만 접속할 수 있는 127.0.0.1입니다.
   - 시작 메시지에 다른 기기에서 열 주소(`http://192.168.x.x:3000`)가 함께 나옵니다.
   - 방화벽(ufw)을 쓰면 포트를 열어야 합니다: `sudo ufw allow from 192.168.0.0/24 to any port 3000 proto tcp`
+- `FEATURE_NOW_PLAYING=off npm start`: 지금 프로그램·곡 정보를 끕니다(기본 켬). Cloudflare 배포에서는 요청 수를 줄이려고 꺼 두었습니다(`wrangler.jsonc`의 `vars`, doc/12 §8.8).
+- 화면 테마는 재생 바 오른쪽 끝의 버튼에서 라이트·다크·시스템 중에 고릅니다(기본: 시스템).
 
 ## 채널 점검
 
@@ -42,7 +44,7 @@ npm run cf:check   # 배포 설정 검증(실제 배포 안 함)
 ```
 
 - 정적 파일(`public/`)은 Cloudflare가 바로 주고, `/api/*`만 Worker가 처리합니다. API 코드는 Node 서버와 같은 `src/api.js`입니다.
-- HTTPS 주소에서는 방송사가 `http://` 주소만 주는 28개 채널이 브라우저 정책(혼합 콘텐츠)으로 재생되지 않습니다. 화면에 "HTTP"로 표시하고, 누르면 URL 복사를 안내합니다. 로컬(`npm start`)에서는 모두 재생됩니다.
+- HTTPS 주소에서는 방송사가 `http://` 주소만 주는 28개 채널을 페이지 안에서 재생할 수 없습니다(혼합 콘텐츠). "새 탭"으로 표시하고, 누르면 새 탭에서 엽니다. 로컬(`npm start`)에서는 모두 페이지 안에서 재생됩니다.
 
 ## 문서
 
@@ -53,7 +55,7 @@ npm run cf:check   # 배포 설정 검증(실제 배포 안 함)
 | 파일 | 역할 |
 |---|---|
 | `server.js` | Node 서버. 정적 파일을 주고, `/api/*`는 `src/api.js`에 넘깁니다. |
-| `src/api.js` | API(Node·Worker 공통). `/api/stations`는 채널 목록, `/api/stream/:id`는 스트림 URL, `/api/nowplaying/:id`는 지금 프로그램·곡 정보를 돌려줍니다. |
+| `src/api.js` | API(Node·Worker 공통). `/api/stations`는 채널 목록, `/api/stream/:id`는 스트림 URL, `/api/nowplaying/:id`는 지금 프로그램·곡 정보를 돌려주고, `/api/listen/:id`는 스트림 주소로 넘겨줍니다(새 탭용). |
 | `src/worker.js`, `wrangler.jsonc` | Cloudflare Worker 입구와 설정. 주소 캐시를 메모리와 KV에 두고, `fresh=1`을 IP마다 1분에 10번으로 제한합니다. |
 | `src/stations.js` | 채널 데이터입니다. `source`가 문자열이면 고정 URL이고, 객체면 해석기를 거칩니다. |
 | `src/resolvers.js` | KBS·MBC·SBS·EBS·AFN의 토큰 URL을 받아 오고, 부산MBC의 날짜코드 URL을 만듭니다. |

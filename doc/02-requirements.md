@@ -36,7 +36,7 @@
 | FR-14 | 현재 스트림을 새 탭에서 연다. | 필수 |
 | FR-15 | 보이는 라디오를 지원하는 채널에서 영상과 일반 라디오를 오갈 수 있다. 지원하지 않는 채널에서는 버튼을 숨긴다. | 필수 |
 | FR-16 | 영상 전용 채널(MBC 보이는 라디오)은 영상으로 재생한다. | 필수 |
-| FR-20 | 재생 중에는 지금 방송 중인 프로그램 이름(과 진행자)을, 방송사가 곡 정보를 주면 방금 나온 곡을 채널명 아래에 보여 주고 주기적으로 갱신한다. 정보를 주지 않는 채널은 표시하지 않는다. 탭이 보이지 않는 동안은 갱신을 멈추고, 다시 보이면 바로 갱신한다. | 선택 |
+| FR-20 | 재생 중에는 지금 방송 중인 프로그램 이름(과 진행자)을, 방송사가 곡 정보를 주면 방금 나온 곡을 채널명 아래에 보여 주고 주기적으로 갱신한다. 정보를 주지 않는 채널은 표시하지 않는다. 탭이 보이지 않는 동안은 갱신을 멈추고, 다시 보이면 바로 갱신한다. 기능 스위치 `FEATURE_NOW_PLAYING`으로 끌 수 있다(로컬 Node 기본 켬, Cloudflare 배포 끔, 04 ADR-15). | 선택 |
 
 ### 서버와 점검 도구
 
@@ -51,7 +51,8 @@
 | ID | 요구사항 | 우선순위 |
 |---|---|---|
 | FR-21 | 도메인 없이 HTTPS 주소로 쓸 수 있게 Cloudflare Workers 무료 요금제에 배포한다. GitHub `main`에 push하면 자동으로 배포한다. 배포 전에 로컬에서 같은 Worker를 실행해 확인할 수 있다. 로컬 Node 실행 방법은 그대로 둔다. | 필수 |
-| FR-22 | HTTPS 페이지에서 재생할 수 없는 http:// 전용 채널은 "HTTP"로 표시하고, 누르면 재생하는 대신 이유를 알리며 URL 복사·새 탭은 쓸 수 있게 한다. http:// 페이지(로컬)에서는 그대로 재생한다. | 필수 |
+| FR-22 | HTTPS 페이지에서 재생할 수 없는 http:// 전용 채널은 "새 탭"으로 표시하고, 누르면 새 탭에서 방송사 주소를 연다(브라우저 내장 플레이어). 안내는 짧게 하고 URL 복사를 대안으로 둔다. http:// 페이지(로컬)에서는 그대로 재생한다. | 필수 |
+| FR-23 | 화면 테마를 라이트·다크·시스템(기본, OS 설정을 따름) 중에서 고를 수 있다. 고른 값은 기억하고, 새로고침할 때 다른 테마가 잠깐 보이지 않게 한다. | 선택 |
 
 ## 2. 비기능 요구사항
 
@@ -60,12 +61,12 @@
 | NFR-01 | 설치·실행 | `npm install && npm start`로 실행한다. 따로 실행할 빌드 과정이 없고, 실행 의존성은 hls.js 하나로 제한한다(배포 도구 wrangler는 개발 의존성, hls.js 복사는 `npm install` 때 자동). | 필수 |
 | NFR-02 | 보안 | 기본으로 127.0.0.1에만 바인딩한다. 정적 파일 요청에서 `public/` 밖으로의 경로 탈출을 막는다. GET·HEAD 외 메서드는 거부한다. | 필수 |
 | NFR-03 | 성능 | 토큰 주소를 캐시해서 방송사 API 호출을 줄인다(주소의 만료 시각에 맞춰 최대 12시간). 방송사 API 호출에는 타임아웃을 둔다. | 필수 |
-| NFR-04 | 호환성 | 최신 Chrome·Edge·Firefox(hls.js 사용)와 Safari(네이티브 HLS)에서 동작한다. 라이트·다크 모드와 좁은 화면(모바일)을 지원한다. | 필수 |
+| NFR-04 | 호환성 | 최신 Chrome·Edge·Firefox(hls.js 사용)와 Safari(네이티브 HLS)에서 동작한다. 라이트·다크 모드(직접 고르거나 OS 설정을 따름, FR-23)와 좁은 화면(모바일)을 지원한다. | 필수 |
 | NFR-05 | 유지보수성 | 채널 주소는 한 파일(`src/stations.js`)에 모아 두어, 주소가 바뀌면 데이터만 고치면 되게 한다. | 필수 |
 | NFR-06 | 접근성 | 버튼에 상태(`aria-pressed`, `aria-current`, `aria-label`)를 제공하고, 재생 상태 변화는 화면 낭독기가 읽게 한다(`aria-live`). | 선택 |
 | NFR-07 | 법적 | 원본 사이트의 코드를 복사하지 않는다. 개인 청취용으로만 쓴다. 스트림을 중계하지 않는다. | 필수 |
 | NFR-08 | 남용 방지 | 캐시를 건너뛰는 `fresh=1`은 채널마다 1분에 한 번만 방송사 API를 부르고, 배포 환경에서는 IP마다 1분에 10번까지만 받아 준다. 제한에 걸리면 오류 대신 보관된 주소를 준다. | 필수 |
-| NFR-09 | 운영 비용 | Cloudflare 무료 요금제 한도 안에서 동작한다. 정적 파일은 Worker를 거치지 않게 하고, KV 쓰기는 하루 1,000번 안쪽(설계상 최대 약 260번)으로 한다. KV가 실패해도 서비스는 계속된다. | 필수 |
+| NFR-09 | 운영 비용 | Cloudflare 무료 요금제 한도 안에서 동작한다. 정적 파일은 Worker를 거치지 않게 하고, KV 쓰기는 하루 1,000번 안쪽(설계상 최대 약 260번)으로 한다. KV가 실패해도 서비스는 계속된다. 재생 중 30초마다 생기는 방송 정보 요청은 배포에서 끈다(FR-20, 04 ADR-15). | 필수 |
 
 ## 3. 범위 제외 요구사항
 
@@ -94,9 +95,10 @@
 | FR-17 | 06 §5 | `src/resolvers.js` | TC-API-03, TC-API-04, TC-STR-01 |
 | FR-18 | 05 | `src/api.js`, `server.js`, `src/worker.js` | TC-API-01~09, TC-API-12, TC-API-21, TC-CF-02 |
 | FR-19 | 10 §3 | `scripts/check-streams.js` | TC-STR-01, TC-STR-02 |
-| FR-20 | 05 §3, 06 §10, 07 §2·§4·§6 | `src/nowplaying.js`, `src/api.js` `handleNowPlaying`, `public/app.js` `startNowPlaying` | TC-API-15~17, TC-UI-25, TC-UI-26, TC-UI-28, TC-UI-29 |
+| FR-20 | 05 §3, 06 §10, 07 §2·§4·§6, 04 ADR-15 | `src/nowplaying.js`, `src/api.js` `handleNowPlaying`, `public/app.js` `startNowPlaying` | TC-API-15~17, TC-UI-25, TC-UI-26, TC-UI-28, TC-UI-29, TC-API-23, TC-CF-10 |
 | FR-21 | 04 §1.1·ADR-09·ADR-10, 12 §8 | `wrangler.jsonc`, `src/worker.js`, `src/api.js`, `scripts/build-assets.js` | TC-CF-01~08 |
 | FR-22 | 04 ADR-11, 05 §1, 07 §2·§3·§4 | `src/api.js` `httpOnly`, `public/app.js` `HTTPS_PAGE`·`renderChannels`·`tune` | TC-UI-31~33, TC-CF-02 |
+| FR-23 | 07 §2·§4·§7, 04 ADR-16, 06 §8 | `public/index.html` `<head>` 스크립트·`#themeBtn`·`#themeMenu`, `public/style.css` `data-theme`, `public/app.js` `applyTheme` | TC-UI-34 |
 | NFR-01 | 04 §4 | `package.json` | TC-MAN-05 |
 | NFR-02 | 04 §7 | `server.js` `handleStatic`, `HOST` | TC-API-10, TC-API-11, TC-API-13 |
 | NFR-03 | 06 §7 | `src/cache.js`, `src/resolvers.js` `TIMEOUT_MS`·`cacheTtlMs`, `src/worker.js` `kvStore` | TC-API-05, TC-API-18, TC-API-20, TC-CF-04 |

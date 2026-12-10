@@ -18,6 +18,7 @@ npm start        # 실행 → http://localhost:3000
 |---|---|---|
 | `PORT` | `PORT=8080 npm start` | 다른 포트로 실행 |
 | `HOST` | `HOST=0.0.0.0 npm start` | 같은 네트워크의 다른 기기(휴대폰 등)에서 `http://{PC의 IP}:3000`으로 접속. 쓰지 않을 때는 기본값(127.0.0.1)으로 되돌린다 |
+| `FEATURE_NOW_PLAYING` | `FEATURE_NOW_PLAYING=off npm start` | 지금 프로그램·곡 정보를 끈다(기본 켬). Cloudflare 배포는 `wrangler.jsonc`로 끄고 있다(§8.8) |
 
 ### 같은 네트워크의 다른 기기에서 접속
 
@@ -36,6 +37,7 @@ npm start        # 실행 → http://localhost:3000
 
 ```
 라디오 서버 실행 중: http://localhost:3000  (채널 171개)
+  방송 정보(FEATURE_NOW_PLAYING): 켬
   같은 네트워크에서: http://192.168.0.154:3000      ← HOST=0.0.0.0일 때만
 [stream] kbs-1fm: cfpwwwapi.kbs.co.kr 응답 500
 [stream] sbs-powerfm (bora): The operation was aborted due to timeout
@@ -127,7 +129,7 @@ npm run check -- kbs-1fm     # 특정 채널
 | "재생 버튼을 눌러 주세요" | 브라우저 자동재생 차단. 재생 버튼을 누르면 된다 |
 | 오래 듣다가 끊김 | 토큰 만료. 자동으로 1회 재시도한다. 계속 끊기면 재생 버튼으로 다시 연결 |
 | curl로는 되는데 점검·브라우저에서 시간 초과 | 서버가 특정 헤더를 거부할 수 있음. `-H "sec-fetch-mode: cors"`를 붙여 curl로 비교(ISS-02 사례) |
-| HTTPS 주소(배포)에서 "HTTP" 배지 채널이 재생되지 않음 | 정상 동작. 방송사가 http 주소만 주는 채널(28개)은 HTTPS 페이지에서 브라우저가 막는다(혼합 콘텐츠, ADR-11). 로컬(`npm start`)에서 듣거나 [URL 복사] 후 VLC 등으로 연다 |
+| HTTPS 주소(배포)에서 "새 탭" 채널이 새 탭에서도 재생되지 않음 | 브라우저 내장 플레이어가 그 스트림을 못 다루는 경우다(Firefox는 HLS 전부. Linux Chrome은 FEBC 등 일부, ADR-11). 로컬(`npm start`)에서 듣거나 [URL 복사] 후 VLC 등으로 연다 |
 | 로컬 Node에서는 되는데 Worker에서만 안 되는 채널 | `npm run check:api -- {Worker 주소}`로 비교. TLS 오류면 방송사 서버의 TLS 설정 문제일 수 있다(ISS-13 사례). Worker 로그의 `[stream]` 줄 확인 |
 | 원인을 직접 보고 싶음 | 브라우저 `F12` → Network 탭에서 `/api/stream/{id}` → `.m3u8` → 조각 파일 요청의 상태를 본다 |
 
@@ -159,7 +161,7 @@ npm run cf:check                   # 배포 설정 검증(실제 배포 안 함,
 ```
 
 - 로컬 Worker는 Cloudflare 계정 없이 돈다. KV와 Rate Limiting은 `.wrangler/` 폴더에 흉내 낸다.
-- HTTPS 동작(HTTP 배지 채널 안내)까지 보려면 `npx wrangler dev --local-protocol https --port 8788`로 띄우고 https://127.0.0.1:8788 을 연다. 자체 서명 인증서라 브라우저 경고가 한 번 나온다.
+- HTTPS 동작("새 탭" 채널)까지 보려면 `npx wrangler dev --local-protocol https --port 8788`로 띄우고 https://127.0.0.1:8788 을 연다. 자체 서명 인증서라 브라우저 경고가 한 번 나온다.
 - 로컬 Worker의 외부 연결은 이 PC에서 바로 나가므로, 방송사가 Cloudflare를 막는지는 배포 후에만 알 수 있다(§8.4).
 
 ### 8.3 처음 한 번: Cloudflare 연결
@@ -211,11 +213,11 @@ for i in $(seq 13); do curl -s -o /dev/null "$APP/api/stream/kbs-2fm?bora=1&fres
 | 번호 | 확인 | 보는 곳 | 기대 |
 |---|---|---|---|
 | ① | 방송사 API가 Cloudflare 접속을 막지 않음 | `check:api` 결과 | 실패 0(방송사 쪽 장애는 `npm run check`와 같은 채널만). 해외 데이터센터면 KBS 지역국 40개가 `DIRECT`(502 + `direct`)로 나온다. 화면에서 재생되면 정상이다(⑦, ISS-14) |
-| ② | CPU 한도 | 대시보드 → Worker → **Observability(Logs)**. CBS 채널의 `/api/nowplaying`을 연 뒤 요청의 CPU 시간, 1102 오류 여부 | 10ms 이하, 1102 없음(R-15) |
-| ③ | KV 자동 생성 | **Storage & Databases → KV**. 두 번째 배포 뒤에도 네임스페이스가 하나 | 하나(R-18) |
+| ② | CPU 한도 | 대시보드 → Worker → **Observability**(기본 보기 Events). 검색창에 `nowplaying/cbs`를 넣고 요청을 펼쳐 `$workers.cpuTimeMs`(CPU)·`wallTimeMs`(방송사 응답 대기 포함 전체 시간), 1102 오류 여부를 본다. 502·503 응답은 요청 자체가 level `error`로 표시된다 | 10ms 이하, 1102 없음(R-15) |
+| ③ | KV 자동 생성 | **Storage & Databases → KV**(제목 Workers KV). 두 번째 배포 뒤에도 네임스페이스가 하나. 오른쪽 Usage에 그날의 읽기·쓰기 횟수가 나온다 | 하나(R-18). 2026-12-10 배포 세 번 뒤 하나, 읽기 198·쓰기 19 |
 | ④ | `fresh=1` IP 제한 | Observability에서 `[fresh] IP별 한도 초과` | 3번 안팎(제한은 데이터센터별 근사치) |
 | ⑤ | 미리보기 | 브랜치 push 뒤 GitHub 커밋 상태나 대시보드의 미리보기 주소 | 동작 |
-| ⑥ | 화면 | 배포 주소를 브라우저로 열기 | "HTTP" 배지 28개, https 채널 재생(TC-UI-31~33) |
+| ⑥ | 화면 | 배포 주소를 브라우저로 열기 | "새 탭" 배지 28개, 누르면 새 탭에서 열림, https 채널 재생(TC-UI-31~33) |
 | ⑦ | KBS 지역 채널 | 배포 주소에서 부산 KBS 1FM 등 KBS 지역 채널 재생 | 재생. 개발자 도구 Network에 `cfpwwwapi.kbs.co.kr` 요청이 보이면 브라우저 직접 조회로 받은 것(TC-CF-09) |
 
 결과는 10 §6 TC-CF-08에 적는다.
@@ -244,8 +246,27 @@ for i in $(seq 13); do curl -s -o /dev/null "$APP/api/stream/kbs-2fm?bora=1&fres
 
 | 항목 | 한도 | 이 앱 |
 |---|---|---|
-| Worker 요청 | 하루 10만 건(UTC 0시 = KST 09:00에 초기화) | `/api/*`만. 정적 파일은 무료·무제한 |
+| Worker 요청 | 하루 10만 건(UTC 0시 = KST 09:00에 초기화). 넘어도 요금은 나가지 않고 API가 멈춘다 | `/api/*`만. 정적 파일은 무료·무제한. 방송 정보를 끈 배포에서는 페이지를 열 때 1건 + 채널을 고를 때 1건 정도(§8.8) |
 | CPU 시간 | 요청당 10ms(방송사 응답을 기다리는 시간은 포함 안 됨) | 대부분 1ms 안팎. CBS 편성표 첫 해석만 수 ms(R-15) |
 | 외부 요청 | 요청당 50개 | 최대 5개 안팎(MBC 보이는 라디오: 편성·주소 API, HTTP 재시도, 영상 확인) |
 | KV | 읽기 하루 10만, 쓰기 하루 1,000 | 쓰기 설계상 최대 약 260번(06 §7) |
 | Workers Logs | 하루 0.5GB, 7일 보관 | 오류·경고만 남김 |
+
+### 8.8 기능 스위치 (2026-12-10 추가)
+
+C의 `#ifdef`처럼 실행 환경마다 기능을 켜고 끈다(04 ADR-15). 값은 `on`(기본) 또는 `off`(`false`, `0`도 끔).
+
+| 스위치 | 기능 | 로컬 Node(`npm start`) | 로컬 Worker(`npm run cf:dev`) | Cloudflare 배포 |
+|---|---|---|---|---|
+| `FEATURE_NOW_PLAYING` | 지금 프로그램·곡 정보(재생 중 30초마다 요청) | 켬(환경 변수로 끔) | 끔(`wrangler.jsonc`) | 끔(`wrangler.jsonc`) |
+
+- **배포에서 켜고 끄기**: `wrangler.jsonc`의 `"vars": { "FEATURE_NOW_PLAYING": "off" }`를 `"on"`으로 바꿔 push한다. 대시보드(Settings → Variables and secrets)에서 바꾼 값은 다음 배포 때 이 파일 값으로 돌아간다.
+- **로컬 Worker에서만 켜 보기**: 프로젝트 폴더에 `.dev.vars` 파일을 만들고 `FEATURE_NOW_PLAYING=on`을 적은 뒤 `npm run cf:dev`(이 파일은 커밋되지 않는다).
+- **지금 값 확인**:
+
+  ```bash
+  curl -s $APP/api/stations | jq .features        # {"nowPlaying": false}
+  ```
+
+- 꺼져 있으면 화면은 방송 정보를 묻지 않고, 직접 `/api/nowplaying/{id}`를 불러도 방송사에 묻지 않고 404를 준다.
+

@@ -9,7 +9,7 @@
 //   KV는 하루 쓰기 1,000번이 한도라, 한도를 넘거나 KV가 없으면 메모리만으로 계속 동작한다.
 // - fresh=1은 IP마다 1분에 10번까지만 받아 준다(Rate Limiting 바인딩). 바인딩이 없으면 이 제한만 빠진다.
 
-import { handleApi } from './api.js';
+import { handleApi, readFeatures } from './api.js';
 import { TtlCache } from './cache.js';
 import { MAX_CACHE_MS } from './resolvers.js';
 
@@ -66,6 +66,7 @@ export default {
     const response = await handleApi(request, {
       store: kvStore(env.STREAM_CACHE, ctx),
       allowFresh: () => allowFresh(env.FRESH_LIMITER, request),
+      features: readFeatures((name) => env[name]),
     });
     return response ?? new Response('Not Found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   },

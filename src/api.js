@@ -5,6 +5,7 @@
 // 환경마다 다른 부분은 두 번째 인자로 받는다.
 //   store       스트림 주소 저장소 (cache.js의 memoryStore와 같은 모양)
 //   allowFresh  () => Promise<boolean>. fresh=1을 받아 줄지. 없으면 늘 허용
+//   features    기능 스위치(readFeatures). 없으면 모두 켬
 
 import { REGIONS } from './regions.js';
 import { STATIONS, findStation } from './stations.js';
@@ -22,6 +23,16 @@ export const FRESH_MIN_INTERVAL_MS = 60_000;
 export const VIDEO_CACHE_MS = 30_000;
 const videoCache = new TtlCache(VIDEO_CACHE_MS); // 키 → { url } | { offAir: 메시지 }
 
+// 기능 스위치: C의 #ifdef처럼 실행 환경(배포)마다 기능을 켜고 끈다. 값은 on(기본) | off.
+//   FEATURE_NOW_PLAYING  지금 프로그램·곡 정보(/api/nowplaying). 재생 중 30초마다 요청이 생겨
+//                        Worker 하루 요청 한도의 대부분을 차지하므로 Cloudflare 배포에서는 끈다.
+// Node 서버는 환경 변수, Worker는 wrangler.jsonc의 vars에서 읽는다(get(name) → 문자열 | undefined).
+export function readFeatures(get) {
+  const isOn = (name) => !/^(off|false|0)$/i.test(String(get(name) ?? '').trim());
+  return { nowPlaying: isOn('FEATURE_NOW_PLAYING') };
+}
+const ALL_FEATURES = readFeatures(() => undefined);
+
 // 클라이언트에는 스트림 URL을 빼고 목록에 필요한 정보만 보낸다.
 const stationList = STATIONS.map(({ id, name, group, regions, source, bora, video, meta }) => ({
   id,
@@ -34,6 +45,8 @@ const stationList = STATIONS.map(({ id, name, group, regions, source, bora, vide
   // 방송사가 http:// 주소만 주는 채널. HTTPS 페이지에서는 브라우저가 막는다(혼합 콘텐츠).
   httpOnly: typeof source === 'string' && source.startsWith('http://'),
 }));
+// 방송 정보를 끈 환경: 화면은 hasNowPlaying이 false인 채널에 방송 정보를 묻지 않는다.
+const stationListWithoutNowPlaying = stationList.map((s) => ({ ...s, hasNowPlaying: false }));
 
 function json(status, body) {
   return new Response(JSON.stringify(body), {
@@ -105,6 +118,29 @@ async function handleStream(id, params, env) {
   }
 }
 
+function text(status, body) {
+  return new Response(body, {
+    status,
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+
+// 새 탭에서 열 주소: 스트림 주소로 바로 넘긴다(302). HTTPS 페이지는 http:// 스트림을 재생할 수 없어서
+// 그런 채널은 새 탭에서 이 주소를 연다. 화면이 주소를 먼저 받지 않아도 되므로 클릭 순간에 바로 열 수 있다
+// (주소를 기다렸다 열면 팝업 차단에 걸릴 수 있다).
+async function handleListen(id, env) {
+  const station = findStation(id);
+  if (!station) return text(404, '없는 채널입니다.');
+  try {
+    const url = await streamUrl(station, { bora: false, fresh: false }, env);
+    return new Response(null, { status: 302, headers: { location: url, 'cache-control': 'no-store' } });
+  } catch (err) {
+    if (err instanceof OffAirError) return text(503, err.message);
+    console.error(`[listen] ${id}: ${err.message}`);
+    return text(502, '스트림 주소를 가져오지 못했습니다.');
+  }
+}
+
 async function handleNowPlaying(id) {
   const station = findStation(id);
   if (!station) return json(404, { error: '없는 채널입니다.' });
@@ -117,20 +153,30 @@ async function handleNowPlaying(id) {
 }
 
 // /api/로 시작하지 않는 경로면 null을 돌려준다(정적 파일은 호출한 쪽이 처리한다).
-export async function handleApi(request, { store, allowFresh = async () => true }) {
+export async function handleApi(request, { store, allowFresh = async () => true, features = ALL_FEATURES }) {
   const { pathname, searchParams } = new URL(request.url);
   if (!pathname.startsWith('/api/')) return null;
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
   }
 
-  if (pathname === '/api/stations') return json(200, { regions: REGIONS, stations: stationList });
+  if (pathname === '/api/stations') {
+    const stations = features.nowPlaying ? stationList : stationListWithoutNowPlaying;
+    return json(200, { regions: REGIONS, stations, features });
+  }
 
   const streamMatch = pathname.match(/^\/api\/stream\/([\w-]+)$/);
   if (streamMatch) return handleStream(streamMatch[1], searchParams, { store, allowFresh });
 
+  const listenMatch = pathname.match(/^\/api\/listen\/([\w-]+)$/);
+  if (listenMatch) return handleListen(listenMatch[1], { store, allowFresh });
+
   const nowMatch = pathname.match(/^\/api\/nowplaying\/([\w-]+)$/);
-  if (nowMatch) return handleNowPlaying(nowMatch[1]);
+  if (nowMatch) {
+    // 꺼져 있으면 방송사에 묻지 않고, 그런 API가 없는 것처럼 답한다.
+    if (!features.nowPlaying) return json(404, { error: '이 서버는 방송 정보를 제공하지 않습니다.' });
+    return handleNowPlaying(nowMatch[1]);
+  }
 
   return json(404, { error: '없는 API입니다.' });
 }

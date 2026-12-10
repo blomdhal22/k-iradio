@@ -45,7 +45,8 @@ GET /api/stations
       "hasNowPlaying": false,
       "httpOnly": false
     }
-  ]
+  ],
+  "features": { "nowPlaying": true }
 }
 ```
 
@@ -59,8 +60,9 @@ GET /api/stations
 | `stations[].regions` | string[] | 표시할 권역 id. `["*"]`는 모든 권역 |
 | `stations[].hasBora` | boolean | 보이는 라디오 지원 여부 |
 | `stations[].video` | boolean | 기본 소스가 영상 스트림인지 여부 |
-| `stations[].hasNowPlaying` | boolean | 지금 프로그램·곡 정보를 주는 채널인지 여부(§3) |
-| `stations[].httpOnly` | boolean | 방송사가 `http://` 주소만 주는 채널(28개). HTTPS 페이지에서는 브라우저가 막으므로 화면이 재생하지 않고 안내한다(07 §4) |
+| `stations[].hasNowPlaying` | boolean | 지금 프로그램·곡 정보를 주는 채널인지 여부(§3). 방송 정보를 끈 서버(Cloudflare 배포)에서는 모두 `false`라 화면이 묻지 않는다 |
+| `stations[].httpOnly` | boolean | 방송사가 `http://` 주소만 주는 채널(28개). HTTPS 페이지에서는 브라우저가 막으므로 화면이 새 탭에서 `/api/listen/{id}`를 연다(§2.1, 07 §4) |
+| `features.nowPlaying` | boolean | 이 서버에서 방송 정보(§3)가 켜져 있는지. 기능 스위치 `FEATURE_NOW_PLAYING`(04 ADR-15). 로컬 Node 기본 `true`, Cloudflare 배포 `false` |
 
 ## 2. 스트림 주소
 
@@ -118,6 +120,26 @@ $ curl -s "localhost:3000/api/stream/ytn?bora=1"
 {"error":"보이는 라디오를 지원하지 않는 채널입니다."}
 ```
 
+## 2.1 새 탭에서 열기
+
+```
+GET /api/listen/{id}
+```
+
+스트림 주소로 바로 넘긴다(302). HTTPS 페이지가 http:// 전용 채널을 새 탭에서 열 때 쓴다(04 ADR-11). 주소를 정하는 규칙은 §2의 일반 라디오와 같다(캐시 포함).
+
+| 상태 | 본문 | 경우 |
+|---|---|---|
+| 302 | 없음. `Location: {스트림 주소}` | 성공 |
+| 404 | `없는 채널입니다.`(text/plain) | 없는 id |
+| 502 | `스트림 주소를 가져오지 못했습니다.`(text/plain) | 해석기 실패. 콘솔에 `[listen] {id}: {원인}` |
+| 503 | 영상이 없다는 문구(text/plain) | 영상 채널인데 지금 영상이 나오지 않음 |
+
+```
+$ curl -sI localhost:3000/api/listen/febc-seoul | grep -i location
+location: http://mlive2.febc.net:1935/live/seoulfm/playlist.m3u8
+```
+
 ## 3. 지금 프로그램·곡 정보
 
 ```
@@ -130,6 +152,7 @@ GET /api/nowplaying/{id}
 |---|---|---|
 | 200 | `{ "program": { "title", "host", "start", "end" } \| null, "song": string \| null }` | 성공. 정보가 없는 채널은 둘 다 `null` |
 | 404 | `{ "error": "없는 채널입니다." }` | 없는 id |
+| 404 | `{ "error": "이 서버는 방송 정보를 제공하지 않습니다." }` | 방송 정보를 끈 서버(`FEATURE_NOW_PLAYING=off`, Cloudflare 배포). 방송사에 묻지 않는다 |
 | 502 | `{ "error": "방송 정보를 가져오지 못했습니다." }` | 방송사 API 오류. 서버 콘솔에 `[nowplaying] {id}: {원인}` |
 
 - `host`는 진행자(모르면 `null`), `start`·`end`는 `HH:MM`(KST).

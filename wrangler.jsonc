@@ -39,6 +39,15 @@
     }
   ],
 
+  // 기능 스위치(C의 #ifdef처럼 배포마다 켜고 끈다, src/api.js readFeatures). 값은 "on" | "off".
+  //   FEATURE_NOW_PLAYING  지금 프로그램·곡 정보. 재생 중 30초마다 Worker 요청이 생겨 하루 요청 한도의
+  //                        대부분을 차지하므로 배포에서는 끈다. 로컬 Node 서버(npm start)는 기본으로 켜져 있다.
+  // 바꾸려면 이 값을 고쳐 push한다(대시보드에서 바꾼 값은 다음 배포 때 이 값으로 돌아간다).
+  // 로컬 Worker(npm run cf:dev)에서만 켜 보려면 .dev.vars 파일에 FEATURE_NOW_PLAYING=on 을 적는다.
+  "vars": {
+    "FEATURE_NOW_PLAYING": "off"
+  },
+
   // Workers 로그(대시보드에서 console.error 출력과 CPU 시간 확인)
   "observability": {
     "enabled": true

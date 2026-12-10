@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { STATIONS } from './src/stations.js';
 import { MAX_CACHE_MS } from './src/resolvers.js';
 import { memoryStore } from './src/cache.js';
-import { handleApi } from './src/api.js';
+import { handleApi, readFeatures } from './src/api.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -19,6 +19,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 // 해석기로 얻은 URL은 매번 방송사 API를 부르지 않도록 메모리에 두고 재사용한다.
 // 보관 시간은 주소마다 다르다(최대 12시간, resolvers.js의 cacheTtlMs).
 const store = memoryStore(MAX_CACHE_MS);
+const features = readFeatures((name) => process.env[name]); // 기능 스위치(src/api.js)
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -76,7 +77,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // /api/* 는 Cloudflare Worker와 같은 코드(src/api.js)가 처리한다.
-  const response = await handleApi(new Request(url, { method: req.method }), { store });
+  const response = await handleApi(new Request(url, { method: req.method }), { store, features });
   if (response) return sendResponse(res, response);
 
   if (url.pathname === '/vendor/hls.min.js') return sendFile(res, HLS_JS);
@@ -98,6 +99,7 @@ server.listen(PORT, HOST, () => {
   const anyHost = HOST === '0.0.0.0' || HOST === '::';
   const shownHost = HOST === '127.0.0.1' || anyHost ? 'localhost' : HOST;
   console.log(`라디오 서버 실행 중: http://${shownHost}:${PORT}  (채널 ${STATIONS.length}개)`);
+  console.log(`  방송 정보(FEATURE_NOW_PLAYING): ${features.nowPlaying ? '켬' : '끔'}`);
   if (anyHost) {
     for (const ip of lanAddresses()) console.log(`  같은 네트워크에서: http://${ip}:${PORT}`);
   }

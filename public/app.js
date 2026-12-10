@@ -289,6 +289,15 @@ function startPlayback(media, seq) {
   });
 }
 
+// 아이폰·아이패드(iOS·iPadOS)는 페이지가 미디어 음량을 바꿀 수 없다(volume을 넣어도 1로 남는다).
+// 기기 이름 대신 이 동작을 직접 확인해, 그런 브라우저에서는 슬라이더를 숨기고 음소거 버튼만 둔다.
+const CAN_SET_VOLUME = (() => {
+  const probe = document.createElement('audio');
+  probe.volume = 0.5;
+  return probe.volume === 0.5;
+})();
+if (!CAN_SET_VOLUME) document.documentElement.classList.add('no-volume-control');
+
 // 볼륨과 음소거를 두 미디어 요소와 화면에 반영한다. 볼륨 0도 음소거 아이콘으로 보여 준다.
 function applyVolume() {
   const volume = Number(els.volume.value);

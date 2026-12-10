@@ -21,7 +21,7 @@
 |---|---|---|
 | FR-05 | 채널을 누르면 바로 재생한다. HLS(m3u8)와 MP3·AAC 직접 스트림을 모두 재생한다. | 필수 |
 | FR-06 | 재생 바에서 재생·정지를 할 수 있다. 정지 후 다시 재생하면 현재 시점부터 듣는다(생방송). | 필수 |
-| FR-07 | 볼륨을 조절할 수 있고, 볼륨 값을 기억한다. 스피커 아이콘을 누르면 음소거·해제한다(음소거는 기억하지 않는다). | 필수 |
+| FR-07 | 볼륨을 조절할 수 있고, 볼륨 값을 기억한다. 스피커 아이콘을 누르면 음소거·해제한다(음소거는 기억하지 않는다). 폰에서도 슬라이더를 보인다. 페이지가 음량을 바꿀 수 없는 브라우저(아이폰·아이패드)에서는 슬라이더를 숨기고 음소거 버튼만 둔다. | 필수 |
 | FR-08 | 현재 채널명과 상태(연결 중, 재생 중, 버퍼링 중, 정지됨, 오류)를 표시한다. | 필수 |
 | FR-09 | 채널을 빠르게 연달아 바꿔도 마지막으로 고른 채널만 재생한다. | 필수 |
 | FR-10 | 재생에 실패하면 새 주소로 한 번 자동 재시도하고, 그래도 실패하면 오류를 표시한다. | 필수 |
@@ -82,7 +82,7 @@
 | FR-04 | 07 §2 | `public/app.js` `renderChannels` | TC-MAN-01 |
 | FR-05 | 04 §3, 07 §5 | `public/app.js` `playUrl` | TC-UI-02~08, TC-UI-15, TC-UI-16, TC-UI-18 |
 | FR-06 | 07 §3 | `public/app.js` `stop`, `toggleBtn` | TC-UI-10, TC-UI-11 |
-| FR-07 | 07 §4 | `public/app.js` `applyVolume`, `volume`·`muteBtn` 이벤트 | TC-MAN-02, TC-UI-30 |
+| FR-07 | 07 §4 | `public/app.js` `applyVolume`·`CAN_SET_VOLUME`, `volume`·`muteBtn` 이벤트 | TC-MAN-02, TC-UI-30, TC-UI-35 |
 | FR-08 | 07 §3 | `public/app.js` `setPhase` | TC-UI-02~08 |
 | FR-09 | 04 §6, 07 §4 | `public/app.js` `state.seq` | TC-UI-09 |
 | FR-10 | 04 §6 | `public/app.js` `tune`의 재시도, `src/api.js` `streamUrl`의 `fresh` | TC-UI-17, TC-API-05, TC-API-19 |

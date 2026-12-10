@@ -15,7 +15,7 @@ npm start        # http://localhost:3000
   - 시작 메시지에 다른 기기에서 열 주소(`http://192.168.x.x:3000`)가 함께 나옵니다.
   - 방화벽(ufw)을 쓰면 포트를 열어야 합니다: `sudo ufw allow from 192.168.0.0/24 to any port 3000 proto tcp`
 - `FEATURE_NOW_PLAYING=off npm start`: 지금 프로그램·곡 정보를 끕니다(기본 켬). Cloudflare 배포에서는 요청 수를 줄이려고 꺼 두었습니다(`wrangler.jsonc`의 `vars`, doc/12 §8.8).
-- 화면 테마는 재생 바 오른쪽 끝의 버튼에서 라이트·다크·시스템 중에 고릅니다(기본: 시스템).
+- 재생 바 오른쪽 끝의 버튼으로 라이트 모드와 다크 모드를 바꿉니다. 버튼에는 누르면 바뀔 모드가 보입니다. 고른 적이 없으면 OS 설정을 따릅니다.
 
 ## 채널 점검
 

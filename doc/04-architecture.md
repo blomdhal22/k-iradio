@@ -324,6 +324,6 @@ Cloudflare 설정(`wrangler.jsonc`):
 
 ### ADR-16 화면 테마는 `<html data-theme>`와 `<head>` 인라인 스크립트로 정한다 (2026-12-10)
 - **상황**: 테마를 `app.js`(defer)에서 적용하면, 저장된 테마가 OS 설정과 다를 때 새로고침마다 첫 화면이 잠깐 다른 색으로 보인다(깜빡임).
-- **결정**: 시스템(기본)이면 `data-theme`을 두지 않아 CSS의 `prefers-color-scheme`이 정한다. 라이트·다크를 고르면 `<html data-theme="light|dark">`로 고정한다. 저장값은 `<head>`의 짧은 인라인 스크립트가 스타일시트보다 먼저 적용한다. 다크 팔레트는 미디어 쿼리 안(`:root:not([data-theme='light'])`)과 `:root[data-theme='dark']` 두 곳에 같은 값으로 둔다.
+- **결정**: 고른 적이 없으면 `data-theme`을 두지 않아 CSS의 `prefers-color-scheme`이 정한다. 라이트 모드·다크 모드를 고르면 `<html data-theme="light|dark">`로 고정한다. 전환 버튼의 글자·아이콘(누르면 바뀔 모드)도 같은 조건의 CSS로 고르므로 스크립트가 돌기 전부터 맞게 보인다. 저장값은 `<head>`의 짧은 인라인 스크립트가 스타일시트보다 먼저 적용한다. 다크 팔레트는 미디어 쿼리 안(`:root:not([data-theme='light'])`)과 `:root[data-theme='dark']` 두 곳에 같은 값으로 둔다.
 - **대안**: (1) CSS `light-dark()` 함수. 색을 한 번만 적으면 되지만 2024년 이전 브라우저(iOS 17.4 이하 Safari 등)에서는 색이 모두 빠진다. (2) JS가 시스템 설정까지 풀어서 늘 `light`·`dark`를 넣기. OS 설정이 바뀌는 것을 JS가 따라가야 하고, JS가 없으면 다크 모드가 안 된다.
-- **결과**: 시스템을 고른 상태에서 OS 설정이 바뀌면 새로고침 없이 따라간다. 다크 색을 바꿀 때는 `style.css`의 두 곳을 함께 고친다. 저장 키 이름(`radio.theme`)은 `index.html`과 `app.js` 두 곳에 있다.
+- **결과**: 고른 적이 없을 때 OS 설정이 바뀌면 새로고침 없이 따라간다. (처음에는 라이트·다크·시스템 세 가지 메뉴였으나 2026-12-10 사용자 요청으로 두 가지 전환 버튼으로 바꿨다. 예전 저장값 `system`은 고른 적 없음으로 본다.) 다크 색을 바꿀 때는 `style.css`의 두 곳을 함께 고친다. 저장 키 이름(`radio.theme`)은 `index.html`과 `app.js` 두 곳에 있다.

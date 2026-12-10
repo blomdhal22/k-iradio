@@ -30,8 +30,6 @@ const els = {
   toast: document.getElementById('toast'),
   httpNote: document.getElementById('httpNote'),
   themeBtn: document.getElementById('themeBtn'),
-  themeMenu: document.getElementById('themeMenu'),
-  themeItems: document.querySelectorAll('#themeMenu [data-theme-choice]'),
 };
 
 const state = {
@@ -72,76 +70,45 @@ function save(key, value) {
 }
 
 // ---------------------------------------------------------------------------
-// 화면 테마: 라이트 / 다크 / 시스템(기본, OS 설정을 따름).
-// <html data-theme="light|dark">가 있으면 CSS가 그 색으로 고정하고, 없으면 prefers-color-scheme을 따른다.
+// 화면 테마: 라이트 모드 / 다크 모드. 버튼은 "누르면 바뀔 모드"를 보여 준다.
+// 고른 적이 없으면 OS 설정(prefers-color-scheme)을 따르고, 누르면 그 모드를 저장한다.
+// <html data-theme="light|dark">가 있으면 CSS가 그 색으로 고정한다. 버튼 글자·아이콘도 CSS가 고른다.
 // 저장된 값은 첫 화면 깜빡임을 막으려고 index.html <head>의 짧은 스크립트가 먼저 적용한다.
 // ---------------------------------------------------------------------------
 
-const THEMES = ['light', 'dark', 'system'];
-const THEME_NAMES = { light: '라이트', dark: '다크', system: '시스템' };
+const THEME_NAMES = { light: '라이트 모드', dark: '다크 모드' };
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
+// 저장된 모드. 고른 적이 없거나 예전 값('system')이면 null.
 function savedTheme() {
   const theme = load(STORAGE_KEYS.theme);
-  return THEMES.includes(theme) ? theme : 'system';
+  return theme === 'light' || theme === 'dark' ? theme : null;
 }
 
-function applyTheme(theme) {
-  if (theme === 'system') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = theme;
-  els.themeBtn.dataset.choice = theme; // 버튼 아이콘(CSS)
-  els.themeBtn.setAttribute('aria-label', `화면 테마: ${THEME_NAMES[theme]}`);
-  for (const item of els.themeItems) {
-    item.setAttribute('aria-checked', String(item.dataset.themeChoice === theme));
-  }
+// 지금 화면에 보이는 모드
+function shownTheme() {
+  return savedTheme() ?? (darkQuery.matches ? 'dark' : 'light');
 }
 
-// 테마 메뉴(재생 바 오른쪽 버튼). 열면 지금 고른 항목에 포커스를 둔다.
-function setThemeMenu(open, { focusButton = false } = {}) {
-  els.themeMenu.hidden = !open;
-  els.themeBtn.setAttribute('aria-expanded', String(open));
-  if (open) {
-    const items = [...els.themeItems];
-    (items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0]).focus();
-  } else if (focusButton) {
-    els.themeBtn.focus();
-  }
+function applyTheme() {
+  const saved = savedTheme();
+  if (saved) document.documentElement.dataset.theme = saved;
+  else delete document.documentElement.dataset.theme;
+  const next = THEME_NAMES[shownTheme() === 'dark' ? 'light' : 'dark'];
+  els.themeBtn.setAttribute('aria-label', `${next}로 전환`);
+  els.themeBtn.title = `누르면 ${next}로 바뀝니다`;
 }
 
-function bindThemeMenu() {
-  els.themeBtn.addEventListener('click', () => setThemeMenu(els.themeMenu.hidden));
-  for (const item of els.themeItems) {
-    item.addEventListener('click', () => {
-      const theme = item.dataset.themeChoice;
-      save(STORAGE_KEYS.theme, theme);
-      applyTheme(theme);
-      setThemeMenu(false, { focusButton: true });
-    });
-  }
-  // 메뉴 안 키보드: 위·아래 화살표로 이동, Home·End, Esc로 닫기, Tab이면 닫고 다음으로.
-  els.themeMenu.addEventListener('keydown', (event) => {
-    const items = [...els.themeItems];
-    const index = items.indexOf(document.activeElement);
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      const step = event.key === 'ArrowDown' ? 1 : -1;
-      items[(index + step + items.length) % items.length].focus();
-    } else if (event.key === 'Home' || event.key === 'End') {
-      event.preventDefault();
-      items[event.key === 'Home' ? 0 : items.length - 1].focus();
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      setThemeMenu(false, { focusButton: true });
-    } else if (event.key === 'Tab') {
-      setThemeMenu(false);
-    }
+function bindThemeButton() {
+  els.themeBtn.addEventListener('click', () => {
+    save(STORAGE_KEYS.theme, shownTheme() === 'dark' ? 'light' : 'dark');
+    applyTheme();
   });
-  // 메뉴 밖을 누르면 닫는다.
-  document.addEventListener('pointerdown', (event) => {
-    if (!els.themeMenu.hidden && !event.target.closest('.theme')) setThemeMenu(false);
-  });
-  // 다른 탭에서 테마를 바꾸면 이 탭도 따라간다.
+  // 고른 적이 없을 때 OS 설정이 바뀌면 화면(CSS)과 함께 버튼 안내도 바꾼다.
+  darkQuery.addEventListener('change', applyTheme);
+  // 다른 탭에서 바꾸면 이 탭도 따라간다.
   window.addEventListener('storage', (event) => {
-    if (event.key === STORAGE_KEYS.theme) applyTheme(savedTheme());
+    if (event.key === STORAGE_KEYS.theme) applyTheme();
   });
 }
 
@@ -603,7 +570,7 @@ function setupMediaSession() {
 // ---------------------------------------------------------------------------
 
 function bindEvents() {
-  bindThemeMenu();
+  bindThemeButton();
 
   document.addEventListener('visibilitychange', onVisibilityChange);
 
@@ -715,7 +682,7 @@ async function init() {
     if (savedVolume > 0) state.lastVolume = savedVolume;
   }
   applyVolume();
-  applyTheme(savedTheme());
+  applyTheme();
   els.httpNote.hidden = !HTTPS_PAGE;
 
   bindEvents();

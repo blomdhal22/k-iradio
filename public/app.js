@@ -289,13 +289,20 @@ function startPlayback(media, seq) {
   });
 }
 
-// 아이폰·아이패드(iOS·iPadOS)는 페이지가 미디어 음량을 바꿀 수 없다(volume을 넣어도 1로 남는다).
-// 기기 이름 대신 이 동작을 직접 확인해, 그런 브라우저에서는 슬라이더를 숨기고 음소거 버튼만 둔다.
-const CAN_SET_VOLUME = (() => {
-  const probe = document.createElement('audio');
-  probe.volume = 0.5;
-  return probe.volume === 0.5;
-})();
+// 아이폰·아이패드(iOS·iPadOS)는 페이지가 미디어 음량을 바꿀 수 없다. 그런 기기에서는 슬라이더를 숨기고
+// 음소거 버튼만 둔다. 최신 iOS(아이폰 17, 2026-12 확인)는 volume에 넣은 값을 그대로 돌려주면서 소리는
+// 바꾸지 않으므로 값 확인만으로는 알 수 없어, 기기 이름으로 구분한다. 아이패드는 기본으로 자신을 Mac이라고
+// 알리므로 "Mac인데 터치가 된다"로 찾는다. 예전 iOS처럼 값이 1로 남는 브라우저도 함께 잡는다.
+const IS_IOS =
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const CAN_SET_VOLUME =
+  !IS_IOS &&
+  (() => {
+    const probe = document.createElement('audio');
+    probe.volume = 0.5;
+    return probe.volume === 0.5;
+  })();
 if (!CAN_SET_VOLUME) document.documentElement.classList.add('no-volume-control');
 
 // 볼륨과 음소거를 두 미디어 요소와 화면에 반영한다. 볼륨 0도 음소거 아이콘으로 보여 준다.

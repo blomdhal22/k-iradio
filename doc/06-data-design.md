@@ -100,7 +100,7 @@ http 주소도 `http://localhost`에서는 재생된다. 페이지를 https로 �
 | `sbs` | `path` | SBS API 응답 본문 전체 | 오류 |
 | `busanMbc` | `kind`(`AM`·`FM`) | KST 날짜코드로 주소 생성(네트워크 호출 없음) | 없음 |
 | `ebs` | `fallback` | 온에어 페이지에서 `liveotu.ebs.co.kr` URL 추출, `&amp;` 복원 | `fallback` 주소 반환 |
-| `afn` | `station`, `fallbackHost` | XML에서 상태 200인 첫 마운트포인트의 서버와 마운트로 `https://{서버}/{마운트}.{aac\|mp3}` 생성. 마운트가 `AAC`로 끝나면 `.aac` | `https://{fallbackHost}/{station}.mp3` |
+| `afn` | `station` | XML에서 상태 200인 첫 마운트포인트의 서버와 마운트로 `https://{서버}/{마운트}.{aac\|mp3}` 생성. 마운트가 `AAC`로 끝나면 `.aac` | `https://playerservices.streamtheworld.com/api/livestream-redirect/{station}.mp3`(그때 살아 있는 서버로 넘겨 줌. 2026-12-11 고정 서버 방식에서 변경, 11 ISS-15) |
 
 ### 5.1 KBS 코드표
 

@@ -179,7 +179,7 @@ const RESOLVERS = {
 
   // AFN: StreamTheWorld API가 알려 주는 마운트포인트(서버 + 마운트 이름)로 주소를 만든다.
   // 마운트 이름은 방송마다 다르다 (예: AFNP_OSN은 MP3, AFNP_DGUAAC는 AAC).
-  async afn({ station, fallbackHost }) {
+  async afn({ station }) {
     try {
       const xml = await fetchText(
         `https://playerservices.streamtheworld.com/api/livestream?station=${station}&transports=http%2Chls&version=1.10`,
@@ -193,7 +193,9 @@ const RESOLVERS = {
     } catch {
       // 아래 기본 주소 사용
     }
-    return `https://${fallbackHost}/${station}.mp3`;
+    // API를 못 받으면 StreamTheWorld가 그때 살아 있는 서버로 넘겨 주는 주소를 쓴다.
+    // (서버를 고정해 두면 바뀌어 403이 난다: 2026-12-11 14613·14943·21633 모두 403, 11 ISS-15)
+    return `https://playerservices.streamtheworld.com/api/livestream-redirect/${station}.mp3`;
   },
 };
 

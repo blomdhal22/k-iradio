@@ -69,6 +69,11 @@ jobs:
           ORIGIN: https://k-iradio.dhal.kr
           CHECK_LOCATION: ${{ steps.where.outputs.loc }}
       - name: 지난번과 비교해 이슈에 알림
-        run: node scripts/check-report.js check-result.json
+        run: |
+          if [ ! -f check-result.json ]; then
+            echo "::error::점검 결과 파일이 없습니다. 바로 위 '전체 채널 점검' 단계 기록 끝부분을 보세요."
+            exit 1
+          fi
+          node scripts/check-report.js check-result.json
         env:
           GITHUB_TOKEN: ${{ github.token }}

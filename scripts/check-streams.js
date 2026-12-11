@@ -148,7 +148,8 @@ let browser = null;
 function startBrowser() {
   browser ??= (async () => {
     const profile = mkdtempSync(path.join(os.tmpdir(), 'k-iradio-check-'));
-    const flags = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--mute-audio'];
+    // 강제 종료할 때 충돌 보고 프로세스가 프로필에 파일을 쓰지 않게 끈다.
+    const flags = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--disable-crash-reporter', '--disable-breakpad'];
     // GitHub Actions 서버는 Chrome 샌드박스를 못 쓰는 경우가 있다. 빈 페이지에서 fetch만 하므로 꺼도 된다.
     if (process.env.CI) flags.push('--no-sandbox');
     let proc = null;
@@ -159,7 +160,14 @@ function startBrowser() {
         break;
       }
     }
-    const removeProfile = () => rmSync(profile, { recursive: true, force: true });
+    // 지우는 도중 Chrome 쪽 프로세스가 파일을 쓰면 실패할 수 있다. 몇 번 다시 해 보고, 그래도 안 되면 남겨 둔다(점검 결과에는 영향 없음).
+    const removeProfile = () => {
+      try {
+        rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      } catch (err) {
+        console.warn(`(Chrome 임시 폴더를 지우지 못함: ${err.code ?? err.message})`);
+      }
+    };
     if (!proc) {
       removeProfile();
       throw new Error('Chrome 없음');
@@ -170,8 +178,8 @@ function startBrowser() {
       removeProfile();
     };
     process.once('exit', onExit);
-    // 정상 종료(SIGTERM)는 끝나면서 프로필에 파일을 써서 폴더가 남는다. 강제 종료하고, 끝난 뒤(최대 3초) 지우고,
-    // 늦게 쓰는 하위 프로세스가 있을 수 있어 잠시 뒤 한 번 더 지운다.
+    // 정상 종료(SIGTERM)는 끝나면서 프로필에 파일을 써서 폴더가 남는다. 강제 종료하고, 끝난 뒤(최대 3초)
+    // 늦게 쓰는 하위 프로세스를 잠시 기다렸다가 지운다(바로 지우면 ENOTEMPTY가 난다).
     const cleanup = async () => {
       process.off('exit', onExit);
       if (proc.exitCode === null && proc.signalCode === null) {
@@ -179,7 +187,6 @@ function startBrowser() {
         proc.kill('SIGKILL');
         await Promise.race([exited, new Promise((r) => setTimeout(r, 3000))]);
       }
-      removeProfile();
       await new Promise((r) => setTimeout(r, 500));
       removeProfile();
     };
@@ -223,8 +230,13 @@ function startBrowser() {
   return browser;
 }
 
+// 점검 결과와 관계없는 뒷정리라 실패해도 알리기만 한다.
 async function closeBrowser() {
-  if (browser) await (await browser.catch(() => null))?.close();
+  try {
+    if (browser) await (await browser.catch(() => null))?.close();
+  } catch (err) {
+    console.warn(`(Chrome을 닫다가 오류: ${err.message})`);
+  }
 }
 
 async function browserGet(url) {
@@ -379,8 +391,6 @@ for (const r of results) {
   console.log(`${mark} ${r.id.padEnd(22)} ${r.label}  — ${r.note} (${r.ms}ms)`);
 }
 
-await closeBrowser();
-
 const failed = results.filter((r) => !r.ok);
 const warned = results.filter((r) => r.warn);
 const offAir = results.filter((r) => r.off);
@@ -405,4 +415,6 @@ if (jsonFile) {
   );
   console.log(`결과를 ${jsonFile}에 저장했습니다.`);
 }
+// 결과를 다 남긴 뒤에 Chrome을 닫는다.
+await closeBrowser();
 if (failed.length) process.exitCode = 1;

@@ -8,10 +8,12 @@
 //
 // 채널마다 URL을 해석하고, 브라우저처럼 Origin 헤더를 붙여 플레이리스트를 받아 본다.
 // HLS는 하위 플레이리스트와 첫 세그먼트까지 내려가서, 상태 코드와 CORS 허용 여부를 확인한다.
-// Node로 시간 초과가 나면 curl로 한 번 더 받는다(Node에만 응답하지 않는 서버가 있음, doc/11 ISS-02).
+// Node로 시간 초과가 나면 curl, 그래도 안 되면 Chrome으로 받아 본다(브라우저가 아닌 접속을 막는 서버가 있음, doc/11 ISS-02).
 
-import { writeFileSync } from 'node:fs';
-import { execFile } from 'node:child_process';
+import { writeFileSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { execFile, spawn } from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
 import { promisify } from 'node:util';
 import { STATIONS } from '../src/stations.js';
 import { resolveSource, resolveVideoSource, OffAirError } from '../src/resolvers.js';
@@ -34,37 +36,48 @@ function corsOk(res) {
   return allow === '*' || allow === ORIGIN;
 }
 
-// Node(fetch)에만 응답하지 않는 서버가 있다. 안동MBC는 TLS 연결 뒤 응답이 없지만 curl·브라우저는 정상이다(11 ISS-02).
-// 그래서 시간 초과면 curl로 한 번 더 받아 보고, 그 서버는 이번 점검 동안 처음부터 curl로 받는다.
-const curlHosts = new Set();
+// 받는 방법: Node(fetch) → curl → 브라우저(Chrome) 순서. 시간 초과면 다음 방법으로 넘어간다.
+// 브라우저가 아닌 접속을 막거나 접속 일부에 응답하지 않는 방송사 서버가 있다. 안동MBC는 이 PC에서 Node는 늘,
+// curl은 가끔 응답이 없고, 집 NAS를 거친 정기 점검(GitHub 서버의 curl)에서는 늘 응답이 없었다(doc/11 ISS-02).
+// 한 번 넘어간 서버는 이번 점검 동안 그 방법부터 쓴다.
+const VIA_ORDER = ['node', 'curl', 'browser'];
+const hostVia = new Map();
+const timeoutError = (detail) => Object.assign(new Error('시간 초과'), { name: 'TimeoutError', detail });
 
 // cors: 화면이 hls.js로 받는 HLS는 CORS 허용이 필요하다. <audio src>로 바로 재생하는 주소는 필요 없다.
 async function get(url, { cors = true } = {}) {
   const host = new URL(url).host;
-  let res;
-  if (curlHosts.has(host)) {
-    res = await curlGet(url);
-  } else {
+  let via = hostVia.get(host) ?? 'node';
+  const failures = [];
+  for (;;) {
+    let res;
     try {
-      res = await fetch(url, {
-        headers: { origin: ORIGIN },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+      res = via === 'node' ? await nodeGet(url) : via === 'curl' ? await curlGet(url) : await browserGet(url);
     } catch (err) {
       if (err.name !== 'TimeoutError') throw err;
-      res = await curlGet(url);
-      curlHosts.add(host);
+      if (err.detail) failures.push(err.detail);
+      const next = VIA_ORDER[VIA_ORDER.indexOf(via) + 1];
+      if (!next) throw timeoutError(failures.join(', '));
+      via = next;
+      continue;
     }
+    if (via !== 'node') hostVia.set(host, via);
+    if (!res.ok) throw new Error(`${res.status} ${host}`);
+    // 브라우저로 받았으면 브라우저가 이미 CORS를 검사했다.
+    if (cors && res.via !== 'browser' && !corsOk(res)) throw new Error(`CORS 불허 ${host}`);
+    return res;
   }
-  if (!res.ok) throw new Error(`${res.status} ${new URL(url).host}`);
-  if (cors && !corsOk(res)) throw new Error(`CORS 불허 ${new URL(url).host}`);
-  return res;
+}
+
+function nodeGet(url) {
+  return fetch(url, { headers: { origin: ORIGIN }, signal: AbortSignal.timeout(TIMEOUT_MS) });
 }
 
 const execFileAsync = promisify(execFile);
 const CURL_URL_MARK = '\n--curl-url--';
 const CURL_TRIES = 3;
 const CURL_TRY_SECONDS = 5;
+const CURL_BIN = process.env.CURL_BIN || 'curl';
 
 // curl로 받아 fetch 응답처럼 쓸 수 있게 돌려준다. stdout에 [응답 헤더(-i, 리다이렉트마다 하나씩)][본문][표시+최종 주소]가 온다.
 // (헤더를 /dev/stderr로 따로 받으면, Node가 자식 프로세스 출력을 소켓으로 이어서 curl이 열지 못한다.)
@@ -75,14 +88,14 @@ async function curlGet(url) {
   let stdout;
   for (let attempt = 1; !stdout; attempt++) {
     try {
-      ({ stdout } = await execFileAsync('curl', args, { encoding: 'buffer', maxBuffer: 32 << 20 }));
+      ({ stdout } = await execFileAsync(CURL_BIN, args, { encoding: 'buffer', maxBuffer: 32 << 20 }));
     } catch (err) {
       // 끝없는 라디오 스트림(.aac 등)은 시간 초과(종료 코드 28)로 끝나지만 응답 헤더는 받았다.
       if (err.code === 28 && err.stdout?.subarray(0, 5).equals(Buffer.from('HTTP/'))) {
         stdout = err.stdout;
       } else if (err.code === 'ENOENT' || attempt >= CURL_TRIES) {
         const times = attempt > 1 ? `${attempt}번 모두 ` : '';
-        throw Object.assign(new Error('시간 초과'), { name: 'TimeoutError', curl: times + curlFailure(err) });
+        throw timeoutError(err.code === 'ENOENT' ? 'curl 없음' : `curl ${times}${curlFailure(err)}`);
       }
     }
   }
@@ -114,19 +127,147 @@ async function curlGet(url) {
     url: at >= 0 ? rest.subarray(at + CURL_URL_MARK.length).toString().split(' ')[0] : url,
     headers,
     body: null,
-    viaCurl: true,
+    via: 'curl',
     text: async () => body.toString('utf8'),
   };
 }
 
 // curl이 어디서 멈췄는지(점검 결과의 원인 칸에 들어간다)
 function curlFailure(err) {
-  if (err.code === 'ENOENT') return 'curl 없음';
   const tail = err.stdout?.toString('latin1') ?? '';
   const at = tail.lastIndexOf(CURL_URL_MARK);
   const [, connect = '0', tls = '0'] = at >= 0 ? tail.slice(at + CURL_URL_MARK.length).split(' ') : [];
   const phase = Number(connect) === 0 ? '연결 안 됨' : Number(tls) === 0 ? 'TLS 연결 안 됨' : '연결 뒤 응답 없음';
   return err.code === 28 ? phase : `종료 코드 ${err.code}, ${phase}`;
+}
+
+// 브라우저(Chrome)를 필요할 때 한 번 띄워 두고, 빈 페이지에서 fetch로 받는다. 사용자 브라우저와 같은 접속이 된다.
+// Chrome이 없으면 "브라우저 없음"으로 끝난다. CHROME_BIN으로 실행 파일을 지정할 수 있다.
+let browser = null;
+
+function startBrowser() {
+  browser ??= (async () => {
+    const profile = mkdtempSync(path.join(os.tmpdir(), 'k-iradio-check-'));
+    const flags = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--mute-audio'];
+    // GitHub Actions 서버는 Chrome 샌드박스를 못 쓰는 경우가 있다. 빈 페이지에서 fetch만 하므로 꺼도 된다.
+    if (process.env.CI) flags.push('--no-sandbox');
+    let proc = null;
+    for (const bin of process.env.CHROME_BIN ? [process.env.CHROME_BIN] : ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) {
+      const p = spawn(bin, [...flags, 'about:blank'], { stdio: 'ignore' });
+      if (await new Promise((r) => { p.once('spawn', () => r(true)); p.once('error', () => r(false)); })) {
+        proc = p;
+        break;
+      }
+    }
+    const removeProfile = () => rmSync(profile, { recursive: true, force: true });
+    if (!proc) {
+      removeProfile();
+      throw new Error('Chrome 없음');
+    }
+    // 비정상 종료 때 남기지 않게(이때는 기다릴 수 없어 바로 지운다)
+    const onExit = () => {
+      proc.kill('SIGKILL');
+      removeProfile();
+    };
+    process.once('exit', onExit);
+    // 정상 종료(SIGTERM)는 끝나면서 프로필에 파일을 써서 폴더가 남는다. 강제 종료하고, 끝난 뒤(최대 3초) 지우고,
+    // 늦게 쓰는 하위 프로세스가 있을 수 있어 잠시 뒤 한 번 더 지운다.
+    const cleanup = async () => {
+      process.off('exit', onExit);
+      if (proc.exitCode === null && proc.signalCode === null) {
+        const exited = new Promise((r) => proc.once('exit', r));
+        proc.kill('SIGKILL');
+        await Promise.race([exited, new Promise((r) => setTimeout(r, 3000))]);
+      }
+      removeProfile();
+      await new Promise((r) => setTimeout(r, 500));
+      removeProfile();
+    };
+    // Chrome이 고른 포트는 프로필 폴더의 DevToolsActivePort 파일 첫 줄에 적힌다.
+    let port = null;
+    for (let i = 0; i < 100 && !port; i++) {
+      try {
+        port = readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0];
+      } catch {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    }
+    if (!port) throw new Error('Chrome DevTools에 연결하지 못함');
+    const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener('open', resolve, { once: true });
+      ws.addEventListener('error', reject, { once: true });
+    });
+    let id = 0;
+    const pending = new Map();
+    ws.addEventListener('message', (e) => {
+      const msg = JSON.parse(e.data);
+      pending.get(msg.id)?.(msg);
+      pending.delete(msg.id);
+    });
+    const evaluate = (expression) =>
+      new Promise((resolve) => {
+        const i = ++id;
+        pending.set(i, resolve);
+        ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+      });
+    return {
+      evaluate,
+      async close() {
+        ws.close();
+        await cleanup();
+      },
+    };
+  })();
+  return browser;
+}
+
+async function closeBrowser() {
+  if (browser) await (await browser.catch(() => null))?.close();
+}
+
+async function browserGet(url) {
+  let b;
+  try {
+    b = await startBrowser();
+  } catch {
+    throw timeoutError('브라우저 없음');
+  }
+  // 플레이리스트·조각은 본문을 읽고, 오디오 스트림(끝없이 이어짐)은 헤더만 보고 끊는다. 시도마다 5초.
+  const expression = `(async () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ${CURL_TRY_SECONDS * 1000});
+    try {
+      const r = await fetch(${JSON.stringify(url)}, { signal: ctrl.signal, cache: 'no-store' });
+      const type = r.headers.get('content-type') || '';
+      let text = '';
+      if (/^audio\\//i.test(type) && !/mpegurl/i.test(type)) r.body?.cancel();
+      else text = await r.text();
+      return { status: r.status, url: r.url, type, text };
+    } catch (e) {
+      return { error: e.name === 'AbortError' ? 'timeout' : String(e.message || e.name) };
+    } finally {
+      clearTimeout(timer);
+    }
+  })()`;
+  // curl과 같이 짧게 기다리며 몇 번 시도한다(첫 접속이 멈추는 서버가 있다).
+  let r;
+  for (let attempt = 1; attempt <= CURL_TRIES; attempt++) {
+    r = (await b.evaluate(expression)).result?.result?.value;
+    if (r && r.error !== 'timeout') break;
+  }
+  if (!r || r.error === 'timeout') throw timeoutError(`브라우저도 ${CURL_TRIES}번 모두 응답 없음`);
+  if (r.error) throw new Error(`브라우저에서 받기 실패(${r.error})`);
+  return {
+    ok: r.status >= 200 && r.status < 300,
+    status: r.status,
+    url: r.url || url,
+    headers: new Headers(r.type ? { 'content-type': r.type } : {}),
+    body: null,
+    via: 'browser',
+    text: async () => r.text,
+  };
 }
 
 // 플레이리스트에서 주석이 아닌 첫 줄을 절대 URL로
@@ -137,10 +278,10 @@ function firstEntry(playlist, baseUrl) {
 
 async function checkHls(url) {
   let playlistUrl = url;
-  let viaCurl = false;
+  const vias = new Set();
   for (let depth = 0; depth < 3; depth++) {
     const res = await get(playlistUrl);
-    viaCurl ||= Boolean(res.viaCurl);
+    vias.add(res.via);
     const body = await res.text();
     if (!body.startsWith('#EXTM3U')) throw new Error('HLS 플레이리스트가 아님');
 
@@ -153,9 +294,17 @@ async function checkHls(url) {
     }
     const seg = await get(entry);
     await seg.body?.cancel();
-    return viaCurl || seg.viaCurl ? 'HLS (Node는 응답 없음, curl로 확인)' : 'HLS';
+    vias.add(seg.via);
+    return 'HLS' + viaNote(vias);
   }
   throw new Error('플레이리스트가 너무 깊음');
+}
+
+// Node가 아닌 방법으로 받았으면 결과에 적는다.
+function viaNote(vias) {
+  if (vias.has('browser')) return ' (Node·curl은 응답 없음, 브라우저로 확인)';
+  if (vias.has('curl')) return ' (Node는 응답 없음, curl로 확인)';
+  return '';
 }
 
 async function checkDirect(url) {
@@ -163,7 +312,7 @@ async function checkDirect(url) {
   const type = res.headers.get('content-type') ?? '';
   await res.body?.cancel();
   if (!/^audio\/|^application\/octet-stream|mpegurl/i.test(type)) throw new Error(`알 수 없는 형식 ${type}`);
-  return type.split(';')[0] + (res.viaCurl ? ' (curl로 확인)' : '');
+  return type.split(';')[0] + viaNote(new Set([res.via]));
 }
 
 async function check(station, variant) {
@@ -184,7 +333,7 @@ async function check(station, variant) {
     if (TLS_CHAIN_ERRORS.has(err.cause?.code)) {
       return { ok: true, warn: true, id: station.id, variant, label, note: '중간 인증서 누락 (브라우저에서 확인 필요)', ms };
     }
-    const reason = err.name === 'TimeoutError' ? (err.curl ? `시간 초과(curl도 ${err.curl})` : '시간 초과') : err.message;
+    const reason = err.name === 'TimeoutError' ? (err.detail ? `시간 초과(${err.detail})` : '시간 초과') : err.message;
     return { ok: false, id: station.id, variant, label, note: reason, ms };
   }
 }
@@ -229,6 +378,8 @@ for (const r of results) {
   const mark = r.off ? ' OFF ' : r.warn ? 'WARN ' : r.ok ? '  OK ' : 'FAIL ';
   console.log(`${mark} ${r.id.padEnd(22)} ${r.label}  — ${r.note} (${r.ms}ms)`);
 }
+
+await closeBrowser();
 
 const failed = results.filter((r) => !r.ok);
 const warned = results.filter((r) => r.warn);

@@ -83,3 +83,4 @@
 | 1.16 | 2026-12-11 | 자체 도메인 `k-iradio.dhal.kr`(가비아 등록, DNS는 Cloudflare): `wrangler.jsonc` `routes`, 04 §1·§8·ADR-18, 05, 10 TC-CF-11, 11 R-22, 12 §8.1·§8.4·§8.9·§9.1, README. 정기 점검의 CORS 기준 주소를 실제 사이트로(`stream-check.yml` `ORIGIN`). 12 §8.1 저장소를 공개로 정정 |
 | 1.17 | 2026-12-11 | 점검 이슈 #1 검토: 실패 54개 중 47개는 해외 접속 제한(한국에서 정상), 7개는 알려진 문제. BBS 대구 새 주소(http 전용, "새 탭" 29개): 11 ISS-06 해결, ISS-03·04·07 재조사 결과, 04 §1.1·ADR-11, 05, 09, 10 TC-UI-31·TC-STR-06, 12 §8.4, README |
 | 1.18 | 2026-12-11 | 정기 점검을 집 NAS(Tailscale 출구)를 거쳐 한국 IP로: `stream-check.yml`(Tailscale·점검 위치), `check-streams.js` `location`, `check-report.js`(위치 바뀜이면 기준 다시, 경유 실패면 비교 안 함), 04 ADR-19, 10 TC-STR-08·09, 11 R-20·R-23, 12 §9.1·§9.4, README |
+| 1.19 | 2026-12-11 | 안동MBC 점검 실패는 점검 도구(Node)만의 문제로 확인: `check-streams.js`가 시간 초과면 curl로 다시 받음. 11 ISS-02 해결로 옮기고 원인 정정, 10 점검 결과, 12 §9.1 |

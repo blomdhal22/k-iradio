@@ -8,8 +8,11 @@
 //
 // 채널마다 URL을 해석하고, 브라우저처럼 Origin 헤더를 붙여 플레이리스트를 받아 본다.
 // HLS는 하위 플레이리스트와 첫 세그먼트까지 내려가서, 상태 코드와 CORS 허용 여부를 확인한다.
+// Node로 시간 초과가 나면 curl로 한 번 더 받는다(Node에만 응답하지 않는 서버가 있음, doc/11 ISS-02).
 
 import { writeFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { STATIONS } from '../src/stations.js';
 import { resolveSource, resolveVideoSource, OffAirError } from '../src/resolvers.js';
 
@@ -31,14 +34,81 @@ function corsOk(res) {
   return allow === '*' || allow === ORIGIN;
 }
 
+// Node(fetch)에만 응답하지 않는 서버가 있다. 안동MBC는 TLS 연결 뒤 응답이 없지만 curl·브라우저는 정상이다(11 ISS-02).
+// 그래서 시간 초과면 curl로 한 번 더 받아 보고, 그 서버는 이번 점검 동안 처음부터 curl로 받는다.
+const curlHosts = new Set();
+
 async function get(url) {
-  const res = await fetch(url, {
-    headers: { origin: ORIGIN },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
+  const host = new URL(url).host;
+  let res;
+  if (curlHosts.has(host)) {
+    res = await curlGet(url);
+  } else {
+    try {
+      res = await fetch(url, {
+        headers: { origin: ORIGIN },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (err) {
+      if (err.name !== 'TimeoutError') throw err;
+      res = await curlGet(url);
+      curlHosts.add(host);
+    }
+  }
   if (!res.ok) throw new Error(`${res.status} ${new URL(url).host}`);
   if (!corsOk(res)) throw new Error(`CORS 불허 ${new URL(url).host}`);
   return res;
+}
+
+const execFileAsync = promisify(execFile);
+const CURL_URL_MARK = '\n--curl-url--';
+
+// curl로 받아 fetch 응답처럼 쓸 수 있게 돌려준다. stdout에 [응답 헤더(-i, 리다이렉트마다 하나씩)][본문][표시+최종 주소]가 온다.
+// (헤더를 /dev/stderr로 따로 받으면, Node가 자식 프로세스 출력을 소켓으로 이어서 curl이 열지 못한다.)
+// curl이 없거나 응답 헤더도 못 받으면 원래처럼 시간 초과로 본다.
+async function curlGet(url) {
+  const args = ['-s', '-i', '-L', '--max-time', String(TIMEOUT_MS / 1000), '-H', `Origin: ${ORIGIN}`, '-w', `${CURL_URL_MARK}%{url_effective}`, url];
+  let stdout;
+  try {
+    ({ stdout } = await execFileAsync('curl', args, { encoding: 'buffer', maxBuffer: 32 << 20 }));
+  } catch (err) {
+    // 끝없는 라디오 스트림(.aac 등)은 시간 초과(종료 코드 28)로 끝나지만 응답 헤더는 받았다.
+    if (err.code !== 28 || !err.stdout?.subarray(0, 5).equals(Buffer.from('HTTP/'))) {
+      throw Object.assign(new Error('시간 초과'), { name: 'TimeoutError' });
+    }
+    stdout = err.stdout;
+  }
+  // 헤더 덩어리를 차례로 떼어 내고 마지막 것을 쓴다.
+  let rest = stdout;
+  let head = '';
+  while (rest.subarray(0, 5).equals(Buffer.from('HTTP/'))) {
+    const end = rest.indexOf('\r\n\r\n');
+    if (end < 0) break;
+    head = rest.subarray(0, end).toString('latin1');
+    rest = rest.subarray(end + 4);
+  }
+  const [statusLine = '', ...headerLines] = head.split('\r\n');
+  const status = Number(statusLine.split(' ')[1]) || 0;
+  const headers = new Headers();
+  for (const line of headerLines) {
+    const i = line.indexOf(':');
+    try {
+      if (i > 0) headers.append(line.slice(0, i).trim(), line.slice(i + 1).trim());
+    } catch {
+      // 이상한 헤더는 건너뛴다.
+    }
+  }
+  const at = rest.lastIndexOf(CURL_URL_MARK);
+  const body = at >= 0 ? rest.subarray(0, at) : rest;
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    url: at >= 0 ? rest.subarray(at + CURL_URL_MARK.length).toString() : url,
+    headers,
+    body: null,
+    viaCurl: true,
+    text: async () => body.toString('utf8'),
+  };
 }
 
 // 플레이리스트에서 주석이 아닌 첫 줄을 절대 URL로
@@ -49,8 +119,10 @@ function firstEntry(playlist, baseUrl) {
 
 async function checkHls(url) {
   let playlistUrl = url;
+  let viaCurl = false;
   for (let depth = 0; depth < 3; depth++) {
     const res = await get(playlistUrl);
+    viaCurl ||= Boolean(res.viaCurl);
     const body = await res.text();
     if (!body.startsWith('#EXTM3U')) throw new Error('HLS 플레이리스트가 아님');
 
@@ -63,7 +135,7 @@ async function checkHls(url) {
     }
     const seg = await get(entry);
     await seg.body?.cancel();
-    return 'HLS';
+    return viaCurl || seg.viaCurl ? 'HLS (Node는 응답 없음, curl로 확인)' : 'HLS';
   }
   throw new Error('플레이리스트가 너무 깊음');
 }
@@ -73,7 +145,7 @@ async function checkDirect(url) {
   const type = res.headers.get('content-type') ?? '';
   await res.body?.cancel();
   if (!/^audio\/|^application\/octet-stream|mpegurl/i.test(type)) throw new Error(`알 수 없는 형식 ${type}`);
-  return type.split(';')[0];
+  return type.split(';')[0] + (res.viaCurl ? ' (curl로 확인)' : '');
 }
 
 async function check(station, variant) {

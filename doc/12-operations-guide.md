@@ -301,7 +301,7 @@ npm run check:api -- https://k-iradio.dhal.kr
 |---|---|
 | 어디서 | 집 NAS를 거쳐 한국 IP로(Tailscale, §9.4). 설정이 없거나 경유에 실패하면 GitHub 서버(미국) |
 | 언제 | 매일 06:17(한국 시간). GitHub 저장소 → Actions → "스트림 점검" → **Run workflow**로 바로 돌릴 수도 있다 |
-| 무엇을 | `node scripts/check-streams.js --retry --json …`로 전체 채널 점검(약 1분). CORS는 실제 사이트 주소(`ORIGIN=https://k-iradio.dhal.kr`) 기준 |
+| 무엇을 | `node scripts/check-streams.js --retry --json …`로 전체 채널 점검(약 1분). Node로 시간 초과가 나면 curl로 한 번 더 받는다(11 ISS-02). CORS는 실제 사이트 주소(`ORIGIN=https://k-iradio.dhal.kr`) 기준 |
 | 알림 | 이슈 하나("스트림 점검 현황", 라벨 `stream-check`)에 지난번과 **달라진 것**만 댓글로 남긴다. 새로 실패하면 저장소 주인을 호출(@)해 GitHub 앱·메일로 알림이 간다. 복구는 호출 없이 댓글만. 달라진 것이 없으면 본문의 현황 표만 바꾼다 |
 | 이슈를 닫으면 | 다음에 새 실패가 생길 때 봇이 다시 연다 |
 | 처음 한 번 | 기준만 정한다(지금 실패 목록을 기준으로 두고 알리지 않음) |

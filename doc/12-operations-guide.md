@@ -150,7 +150,7 @@ wrangler(배포 도구)는 `npm update wrangler`로 올린다. 올린 뒤 `npm r
 
 ### 8.1 구성
 
-- GitHub 저장소 `blomdhal22/k-iradio`(비공개)의 `main`에 push하면 Cloudflare Workers Builds가 받아서 배포한다. 배포 주소는 `https://k-iradio.{서브도메인}.workers.dev`다.
+- GitHub 저장소 `blomdhal22/k-iradio`(공개)의 `main`에 push하면 Cloudflare Workers Builds가 받아서 배포한다. 배포 주소는 `https://k-iradio.dhal.kr`이고, `https://k-iradio.{서브도메인}.workers.dev`도 열린다(§8.9).
 - `public/`의 파일은 Cloudflare가 바로 준다. `/api/*`만 Worker(`src/worker.js`)가 처리한다. 설정은 `wrangler.jsonc`(04 §8).
 - 이 PC의 git은 원격 주소가 `git@github-blomdhal22:`이면 개인 계정 키와 개인 커밋 신원을 쓴다(`~/.ssh/config`의 `Host github-blomdhal22`, `~/.gitconfig`의 `includeIf`). 회사 저장소에는 영향이 없다.
 
@@ -171,7 +171,7 @@ npm run cf:check                   # 배포 설정 검증(실제 배포 안 함,
 대시보드 메뉴 이름은 바뀔 수 있다. 아래는 2026-12 기준 흐름이다.
 
 1. https://dash.cloudflare.com/sign-up 에서 가입하고 이메일을 인증한다. 무료 요금제(Workers Free)면 된다.
-2. **Workers & Pages** 오른쪽 **Account details → Subdomain**이 주소의 `{서브도메인}`이다. 기본값에 계정 이름이 들어가므로, 주소에 드러나는 것이 싫으면 옆의 연필 아이콘으로 바꾼다. 계정의 모든 Worker 주소에 붙고, 나중에 바꾸면 주소가 모두 바뀌므로 Worker를 만들기 전에 정한다. 서브도메인 없이 쓰려면 도메인을 사서 연결해야 한다.
+2. **Workers & Pages** 오른쪽 **Account details → Subdomain**이 주소의 `{서브도메인}`이다. 기본값에 계정 이름이 들어가므로, 주소에 드러나는 것이 싫으면 옆의 연필 아이콘으로 바꾼다. 계정의 모든 Worker 주소에 붙고, 나중에 바꾸면 주소가 모두 바뀌므로 Worker를 만들기 전에 정한다. 서브도메인 없이 쓰려면 도메인을 사서 연결해야 한다(§8.9).
 3. **Workers & Pages → Create → Import a repository**에서 GitHub를 연결한다. GitHub 앱 설치 화면에서는 개인 계정(blomdhal22)을 고르고 **Only select repositories → k-iradio**만 허용한다.
 4. 프로젝트 설정:
 
@@ -206,7 +206,7 @@ npm run cf:check                   # 배포 설정 검증(실제 배포 안 함,
 ### 8.4 배포 후 확인 (TC-CF-08)
 
 ```bash
-APP=https://k-iradio.{서브도메인}.workers.dev
+APP=https://k-iradio.dhal.kr
 npm run check:api -- $APP          # ① 전체 채널. 첫 줄에 Cloudflare 데이터센터 코드(ICN=서울, NRT=도쿄, LAX=로스앤젤레스 등)
 curl -s $APP/cdn-cgi/trace | grep -E '^(colo|loc)='   # 지금 접속이 간 데이터센터(colo)와 접속 위치(loc)
 for i in $(seq 13); do curl -s -o /dev/null "$APP/api/stream/kbs-2fm?bora=1&fresh=1"; done   # ④ IP 제한
@@ -272,6 +272,27 @@ C의 `#ifdef`처럼 실행 환경마다 기능을 켜고 끈다(04 ADR-15). 값�
 
 - 꺼져 있으면 화면은 방송 정보를 묻지 않고, 직접 `/api/nowplaying/{id}`를 불러도 방송사에 묻지 않고 404를 준다.
 
+### 8.9 자체 도메인 (2026-12-11 추가)
+
+주소는 `https://k-iradio.dhal.kr`이다. 도메인 `dhal.kr`은 가비아에서 등록했고(만료 2027-12-11), DNS는 Cloudflare가 맡는다(04 ADR-18). 메뉴 이름은 2026-12 기준이다.
+
+처음 한 번:
+
+1. **Cloudflare에 도메인 추가**: 대시보드 → **Add a domain** → `dhal.kr` → **Free** 요금제. **Review your DNS records** 화면(0 records)에서는 레코드를 추가하지 않고 **Continue to activation**을 누른다. www·루트 레코드가 필요하다는 안내는 무시한다(`k-iradio` 레코드는 배포 때 자동으로 생긴다). 다음 화면에 나오는 네임서버 2개(`…ns.cloudflare.com`)를 적어 둔다.
+2. **가비아에서 네임서버 변경**: My가비아 → 도메인 → `dhal.kr` 관리 → 네임서버 설정에서 1차·2차를 Cloudflare 네임서버 2개로 바꾸고 적용한다(본인 인증을 요구할 수 있다). 가비아에서 DNSSEC을 켰다면 먼저 끈다(등록 시점에는 미서명).
+3. **반영 확인**: `dig +short NS dhal.kr`에 Cloudflare 네임서버가 나오고, Cloudflare의 도메인 화면이 **Active**가 되면 끝이다(몇 분에서 하루). 도메인 화면의 **Check nameservers**로 확인을 앞당길 수 있다.
+4. **Worker 연결**: `wrangler.jsonc`의 `routes`가 든 커밋을 push한다. 배포 때 DNS 레코드와 인증서가 만들어지고, Worker → Settings → **Domains & Routes**에 `k-iradio.dhal.kr`이 Custom domain으로 보인다. 도메인이 Active가 되기 전에 push하면 배포가 실패할 수 있다(그 전 배포는 그대로 유지된다).
+
+확인(10 TC-CF-11):
+
+```bash
+curl -sI https://k-iradio.dhal.kr | head -1     # HTTP/2 200
+npm run check:api -- https://k-iradio.dhal.kr
+```
+
+- 정기 점검 봇도 이 주소를 `Origin`으로 써서 CORS를 확인한다(`stream-check.yml`의 `ORIGIN`).
+- **갱신**: 가비아에서 자동 연장을 켜 둔다. 만료되면 자체 주소만 끊기고 workers.dev 주소는 그대로 열린다(11 R-22).
+
 ## 9. 정기 점검 봇 (GitHub Actions, 2026-12-10 추가)
 
 ### 9.1 동작
@@ -279,7 +300,7 @@ C의 `#ifdef`처럼 실행 환경마다 기능을 켜고 끈다(04 ADR-15). 값�
 | 항목 | 내용 |
 |---|---|
 | 언제 | 매일 06:17(한국 시간). GitHub 저장소 → Actions → "스트림 점검" → **Run workflow**로 바로 돌릴 수도 있다 |
-| 무엇을 | `node scripts/check-streams.js --retry --json …`로 전체 채널 점검(약 1분) |
+| 무엇을 | `node scripts/check-streams.js --retry --json …`로 전체 채널 점검(약 1분). CORS는 실제 사이트 주소(`ORIGIN=https://k-iradio.dhal.kr`) 기준 |
 | 알림 | 이슈 하나("스트림 점검 현황", 라벨 `stream-check`)에 지난번과 **달라진 것**만 댓글로 남긴다. 새로 실패하면 저장소 주인을 호출(@)해 GitHub 앱·메일로 알림이 간다. 복구는 호출 없이 댓글만. 달라진 것이 없으면 본문의 현황 표만 바꾼다 |
 | 이슈를 닫으면 | 다음에 새 실패가 생길 때 봇이 다시 연다 |
 | 처음 한 번 | 기준만 정한다(지금 실패 목록을 기준으로 두고 알리지 않음) |

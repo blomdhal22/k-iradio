@@ -29,8 +29,11 @@ jobs:
         with:
           node-version: 22
       # 실패가 있어도(종료 코드 1) 다음 단계에서 알려야 하므로 여기서는 멈추지 않는다.
+      # ORIGIN: 실제 사이트 주소로 CORS를 확인한다.
       - name: 전체 채널 점검
         run: node scripts/check-streams.js --retry --json check-result.json || true
+        env:
+          ORIGIN: https://k-iradio.dhal.kr
       - name: 지난번과 비교해 이슈에 알림
         run: node scripts/check-report.js check-result.json
         env:

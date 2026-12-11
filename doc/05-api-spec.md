@@ -2,7 +2,7 @@
 
 > 문서 번호 DOC-05 · 버전 1.0 · 작성일 2026-12-09
 
-기본 주소: `http://localhost:3000`(Node 서버), `https://k-iradio.{서브도메인}.workers.dev`(Cloudflare Worker).
+기본 주소: `http://localhost:3000`(Node 서버), `https://k-iradio.dhal.kr`(Cloudflare Worker. `k-iradio.{서브도메인}.workers.dev`도 같다).
 두 곳의 API는 같은 코드(`src/api.js`)라 동작이 같다. 다른 점은 §2의 IP별 `fresh=1` 제한과 §4·§5의 정적 파일 제공 방식뿐이다.
 모든 API 응답은 `application/json; charset=utf-8`이고 `cache-control: no-store`다.
 `GET`과 `HEAD`만 받는다. 그 외 메서드는 `405`와 `allow: GET, HEAD` 헤더를 돌려준다.

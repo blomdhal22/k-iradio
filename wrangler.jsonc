@@ -18,6 +18,12 @@
   "workers_dev": true,
   "preview_urls": true,
 
+  // 자체 도메인: https://k-iradio.dhal.kr
+  // 배포할 때 Cloudflare가 DNS 레코드와 인증서를 만들어 연결한다. dhal.kr이 이 계정에 Active여야 한다(doc/12 §8.9).
+  "routes": [
+    { "pattern": "k-iradio.dhal.kr", "custom_domain": true }
+  ],
+
   // wrangler dev·deploy 전에 실행: hls.js를 public/vendor/로 복사한다.
   "build": {
     "command": "npm run build"

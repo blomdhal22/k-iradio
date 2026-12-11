@@ -9,7 +9,7 @@
 
 서버는 두 가지로 실행할 수 있고, API 처리 코드(`src/api.js`)는 둘이 같다(ADR-10).
 - **이 PC의 Node 서버**: `npm start` → http://localhost:3000 (아래 그림)
-- **Cloudflare Worker**: GitHub에 push하면 자동 배포 → `https://k-iradio.{서브도메인}.workers.dev` (§1.1, ADR-09)
+- **Cloudflare Worker**: GitHub에 push하면 자동 배포 → `https://k-iradio.dhal.kr` (workers.dev 주소도 열림, §1.1, ADR-09, ADR-18)
 
 ```mermaid
 flowchart LR
@@ -68,7 +68,7 @@ flowchart LR
 
 | 항목 | Node 서버 | Cloudflare Worker |
 |---|---|---|
-| 주소 | http://localhost:3000 (HTTP) | `https://k-iradio.{서브도메인}.workers.dev` (HTTPS) |
+| 주소 | http://localhost:3000 (HTTP) | `https://k-iradio.dhal.kr` (HTTPS). `k-iradio.{서브도메인}.workers.dev`도 열림 |
 | 정적 파일 | `server.js`가 `public/`에서 읽어 줌. hls.js는 `node_modules`에서 | Cloudflare가 `public/`을 바로 줌. hls.js는 빌드 때 `public/vendor/`로 복사 |
 | API | `server.js` → `src/api.js` | `src/worker.js` → `src/api.js` |
 | 주소 캐시 | 프로세스 메모리 | isolate 메모리 → KV (06 §7) |
@@ -245,6 +245,7 @@ Cloudflare 설정(`wrangler.jsonc`):
 | `observability.enabled` | `true` | Workers Logs |
 | `vars.FEATURE_NOW_PLAYING` | `off` | 배포에서 방송 정보를 끈다(ADR-15) |
 | `workers_dev`, `preview_urls` | `true` | workers.dev 주소와 미리보기 주소. 배포할 때마다 이 값으로 맞춰진다 |
+| `routes` | `k-iradio.dhal.kr`, `custom_domain: true` | 자체 도메인. 배포할 때 DNS 레코드와 인증서가 자동으로 생긴다(ADR-18) |
 
 ## 9. 결정 기록 (ADR)
 
@@ -340,3 +341,10 @@ Cloudflare 설정(`wrangler.jsonc`):
 - **결정**: `.github/workflows/stream-check.yml`이 매일 06:17(KST)에 전체 점검을 하고, `scripts/check-report.js`가 이슈 하나("스트림 점검 현황")에 지난번과 달라진 것(새로 실패·복구)만 댓글로 남긴다. 지난번 실패 목록은 이슈 본문 끝 HTML 주석에 JSON(base64)으로 둔다. 실패는 20초 뒤 한 번 더 점검해 일시적인 끊김을 거른다. 고치는 일은 저장소 주인이 이슈에 `@claude …`라고 쓸 때만 Claude GitHub Action(`claude.yml`)이 맡고, 병합은 사람이 한다.
 - **대안**: (1) 내 PC에서 점검(한국이라 정확하지만 PC가 켜져 있어야 함). (2) 결과 파일을 저장소에 커밋(매일 커밋이 생기고 main push마다 배포가 돌아감). (3) 실패할 때마다 AI가 자동으로 PR(해외 서버라 잘못된 PR과 사용량이 생김).
 - **결과**: 점검 서버가 미국이라 해외 접속을 막는 채널은 늘 실패로 보이지만, 기준과의 차이만 알리므로 알림이 시끄럽지 않다. 한국에서만 생기는 변화(예: 국내 전용 주소가 바뀜)는 놓칠 수 있다. 공개 저장소에 60일 활동이 없으면 정기 실행이 멈춘다(12 §9.1).
+
+
+### ADR-18 자체 도메인 `k-iradio.dhal.kr`: 가비아에서 등록하고 DNS는 Cloudflare가 맡는다 (2026-12-11)
+- **상황**: `workers.dev` 주소는 길고 계정 서브도메인이 드러난다. Worker에 자체 도메인을 붙이려면 그 도메인의 DNS를 Cloudflare가 맡아야 한다.
+- **결정**: `dhal.kr`을 가비아에서 등록하고(Cloudflare Registrar는 `.kr`을 팔지 않는다) 네임서버를 Cloudflare로 바꾼다. Worker에는 `wrangler.jsonc`의 `routes`에 `k-iradio.dhal.kr`을 Custom Domain으로 둔다. `workers.dev` 주소는 그대로 둔다.
+- **대안**: (1) 대시보드에서만 연결(설정 파일과 실제가 달라진다). (2) Cloudflare Registrar에서 `.com` 구입(원가, 네임서버 변경이 필요 없지만 `.kr`이 아니다). (3) 도메인 루트 `dhal.kr`에 연결(도메인을 다른 용도로 쓸 수 없게 된다).
+- **결과**: DNS 레코드와 인증서는 배포 때 Cloudflare가 만든다. 도메인을 갱신하지 않으면 자체 주소가 끊긴다(만료 2027-12-11, 11 R-22). 그때도 `workers.dev` 주소는 열린다.

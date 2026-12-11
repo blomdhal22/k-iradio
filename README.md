@@ -2,6 +2,8 @@
 
 국내 라디오 방송(KBS, MBC, SBS·지역민방, EBS, CBS, TBN, 종교방송 등 171개 채널, 9개 권역)을 한 페이지에서 골라 듣는 웹 라디오입니다. 이 PC에서 Node 서버로 실행하거나, Cloudflare Workers에 배포해 HTTPS 주소로 쓸 수 있습니다.
 
+배포 주소: https://k-iradio.dhal.kr
+
 ## 실행
 
 ```bash
@@ -33,7 +35,7 @@ ORIGIN=http://192.168.0.154:3000 npm run check   # 다른 기기에서 접속할
 
 ```bash
 npm run check:api                                    # http://localhost:3000
-npm run check:api -- https://k-iradio.{서브도메인}.workers.dev
+npm run check:api -- https://k-iradio.dhal.kr
 ```
 
 ## Cloudflare 배포

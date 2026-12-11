@@ -80,3 +80,4 @@
 | 1.13 | 2026-12-10 | 아이폰·아이패드 구분을 기기 이름으로(최신 iOS는 volume 값만 바뀌고 소리는 그대로): 07 §2, 10 TC-UI-35 |
 | 1.14 | 2026-12-10 | 정기 점검 봇(GitHub Actions 매일 점검 → 달라진 것만 이슈로 알림, `@claude` 요청 시 수정): 02 FR-24, 04 ADR-17, 09, 10 TC-STR-03~07, 11 R-20·R-21, 12 §3·§9, README |
 | 1.15 | 2026-12-10 | 이름을 k-iradio로 통일(package.json, 12 §1, 이 문서), 04 §2 디렉터리 구조를 지금 파일에 맞춤(.github/workflows, check-api·check-report) |
+| 1.16 | 2026-12-11 | 자체 도메인 `k-iradio.dhal.kr`(가비아 등록, DNS는 Cloudflare): `wrangler.jsonc` `routes`, 04 §1·§8·ADR-18, 05, 10 TC-CF-11, 11 R-22, 12 §8.1·§8.4·§8.9·§9.1, README. 정기 점검의 CORS 기준 주소를 실제 사이트로(`stream-check.yml` `ORIGIN`). 12 §8.1 저장소를 공개로 정정 |

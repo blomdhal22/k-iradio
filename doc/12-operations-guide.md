@@ -409,3 +409,30 @@ GitHub Actions 서버 ──Tailscale(임시 기기 tag:ci)──▶ 집 Synolog
 - **보안**: 점검 서버는 임시 기기(tag:ci)로 붙고 작업이 끝나면 자동으로 지워진다. 정책상 인터넷 출구만 쓴다. 실행 기록은 공개라 집 IP가 찍히는 명령(`tailscale status`, `cdn-cgi/trace` 전체 출력 등)을 워크플로에 넣지 않는다. NAS IP도 Secret으로 둬서 기록에 가려진다.
 - **트래픽**: 하루 한 번 플레이리스트와 첫 조각만 받으므로 수십 MB 수준이다.
 
+## 10. 검색 노출 (2026-12-11 추가)
+
+페이지에는 검색엔진이 읽을 정보가 들어 있다(04 ADR-20): 제목·설명(`public/index.html`), 대표 주소(canonical), `public/robots.txt`, `public/sitemap.xml`. 검색엔진에 사이트를 알리는 등록은 계정이 필요해 사람이 한다.
+
+### 10.1 Google Search Console
+1. https://search.google.com/search-console 에서 **속성 추가** → **도메인** 유형에 `dhal.kr` 입력(하위 주소 전체가 포함된다).
+2. 화면에 나온 TXT 레코드 값(`google-site-verification=…`)을 복사한다.
+3. Cloudflare 대시보드 → `dhal.kr` → **DNS → Records → Add record**: 유형 `TXT`, 이름 `@`, 내용에 붙여넣기 → Save.
+4. Search Console로 돌아와 **확인**. 바로 안 되면 몇 분 뒤 다시 누른다.
+5. 왼쪽 **Sitemaps**에 `https://k-iradio.dhal.kr/sitemap.xml` 제출.
+6. 위쪽 검색창(URL 검사)에 `https://k-iradio.dhal.kr/` → **색인 생성 요청**.
+
+### 10.2 네이버 서치어드바이저 (선택)
+국내 검색은 네이버 비중이 커서 함께 등록하면 좋다.
+1. https://searchadvisor.naver.com → 웹마스터 도구 → 사이트 등록에 `https://k-iradio.dhal.kr`.
+2. 소유 확인에서 **HTML 파일** 방식을 고르고 받은 파일을 `public/`에 넣어 배포한 뒤 확인(또는 HTML 태그 방식이면 `index.html` `<head>`에 넣는다).
+3. 요청 → 사이트맵 제출에 `https://k-iradio.dhal.kr/sitemap.xml`.
+
+### 10.3 운영
+| 할 일 | 방법 |
+|---|---|
+| 채널 수·방송사가 크게 바뀜 | `index.html`의 설명(`description`, `og:description`, JSON-LD)에 적힌 "171개"를 고친다 |
+| 페이지가 바뀌었음을 알림 | `sitemap.xml`의 `lastmod` 날짜를 고친다(필수 아님) |
+| 노출 확인 | Search Console의 **실적**(검색어별 노출·클릭), **페이지**(색인 여부) |
+| robots.txt | Cloudflare가 자체 안내문(content signals)을 앞에 붙여 내보낸다. 우리 규칙과 `Sitemap:` 줄은 그 뒤에 그대로 있다 |
+
+- 색인까지 며칠~몇 주 걸린다. `k-iradio`처럼 이름으로는 금방 나오지만, "한국 인터넷 라디오" 같은 일반 검색어 순위는 경쟁 사이트와 외부 링크에 달려 있다.

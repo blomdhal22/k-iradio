@@ -1,0 +1,9 @@
+# 검색엔진 안내(doc/12 §10). 화면이 채널 목록을 받아 그리도록 /api/stations는 열어 두고,
+# 방송사 서버에 요청이 가는 API는 수집하지 않게 한다.
+User-agent: *
+Allow: /
+Disallow: /api/stream/
+Disallow: /api/listen/
+Disallow: /api/nowplaying/
+
+Sitemap: https://k-iradio.dhal.kr/sitemap.xml

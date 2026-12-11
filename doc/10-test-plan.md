@@ -115,7 +115,7 @@
 | TC-UI-17 | FR-10 | 끊긴 채널 클릭(2026-12-10부터 원주MBC 표준FM. KNN 러브FM은 복구됨) | 1회 재시도(`fresh=1`) 후 "이 채널은 지금 재생할 수 없습니다" | 통과(2026-12-10 원주MBC, 로컬 Worker: 주소 요청 2번 `?`·`?fresh=1`) |
 | TC-UI-18 | FR-05 | 제주 권역에서 제주MBC 표준FM 클릭 | 재생(중간 인증서 누락 서버도 Chrome은 재생) | 통과 |
 | TC-UI-19 | FR-03 | 페이지 새로고침 | 제주 탭이 선택된 상태 | 통과 |
-| TC-UI-20 | FR-11 | 재생 중 초기화 | "채널을 선택해 주세요", 동작 버튼 숨김, 선택 표시 없음, 탭 제목 "라디오" | 통과 |
+| TC-UI-20 | FR-11 | 재생 중 초기화 | "채널을 선택해 주세요", 동작 버튼 숨김, 선택 표시 없음, 탭 제목이 기본 제목(07 §3) | 통과(2026-12-11 제목을 바꾼 뒤 다시 확인: 재생 "KBS 1라디오 \| k-iradio" → 초기화 기본 제목) |
 | TC-UI-21 | 전체 | 위 시나리오 동안 페이지 예외 수집 | JS 예외 0건 | 통과 |
 | TC-UI-22 | FR-15 | 영상 없는 시간에 CBS 표준FM·KBS 1FM 재생 후 "보이는 라디오로 전환" | 알림 "…보이는 라디오…", 라디오가 끊기지 않고 계속 재생, 버튼 문구 그대로 | 통과(2026-12-09 14시) |
 | TC-UI-23 | FR-16 | 영상 없는 시간에 MBC 보이는 라디오 클릭 | 상태 줄 "지금은 보이는 라디오 방송 시간이 아닙니다" | 통과(2026-12-10 11시, 새 API. 다음 영상 편성이 14시 FM4U인 시간. 12-09 14시의 통과는 옛 API가 500을 낸 결과라 무효) |
@@ -149,6 +149,7 @@
 | TC-CF-09 | FR-05, FR-21 | 서버가 KBS 지역국 주소를 받지 못할 때: 브라우저 시험에서 `/api/stream/kbs-1fm-busan`·`kbs-1radio-jeju` 응답을 502 + `direct`로 바꿔 놓고 재생(제주는 KBS 직접 조회도 실패시킴). 배포 후에는 배포 주소에서 KBS 지역 채널 재생 | 부산 KBS 1FM은 브라우저가 KBS API를 직접 불러 재생. 다른 채널에 들렀다 돌아오면 서버를 거치지 않음. 제주는 "스트림 주소를 가져오지 못했습니다". 서버가 주소를 주는 KBS 1FM은 브라우저가 KBS를 부르지 않음 | 통과. 로컬 Worker 6/6, 배포 주소 5/5(2026-12-10 두 번째 배포: 부산 KBS 1FM·제주 KBS 1라디오·대전 KBS 2라디오가 `/api/stream` 502 → KBS 직접 조회 200 → 재생, 다시 고르면 서버 요청 없음) |
 | TC-CF-10 | FR-20, NFR-09 | 배포 후: `/api/stations`의 `features`, 배포 주소에서 KBS 1FM 재생 중 요청 | `features.nowPlaying=false`, 재생 중 `/api/nowplaying` 요청 없음(404), 재생 바 테마 메뉴 동작, "새 탭" 채널 28개·`/api/listen` 302 | 통과(2026-12-10, 커밋 72fb737. HTTPS 화면 16/16, 테마 15/15) |
 | TC-CF-11 | FR-21 | 자체 도메인 연결 후(12 §8.9): `curl -sI https://k-iradio.dhal.kr`, `npm run check:api -- https://k-iradio.dhal.kr`, 브라우저로 열어 재생. workers.dev 주소도 열기 | 200, 인증서 경고 없음, 채널 결과가 workers.dev와 같음, workers.dev 주소도 동작 | 통과(2026-12-11, 커밋 b6e5dc1. 네임서버 반영 13:34, push 후 13:40에 열림. HTTP/2 200, 인증서 Let's Encrypt 자동 발급. `check:api` 두 주소 모두 200 130·영상 없음 1·direct 40(LAX)·실패 0. HTTPS 화면 시험 16/16. 사전 점검: Origin을 새 주소로 둔 `npm run check`가 workers.dev 기준과 같음, CORS 불허 0) |
+| TC-CF-12 | — | 검색 노출 준비(12 §10): `curl https://k-iradio.dhal.kr/robots.txt`, `/sitemap.xml`, 헤드리스 Chrome으로 첫 화면의 제목·h1·canonical·JSON-LD 확인 | robots.txt에 `Sitemap:` 줄, sitemap.xml 200(XML), canonical이 `https://k-iradio.dhal.kr/`, JSON-LD가 읽힘, 스크립트 오류 없음 | 로컬 통과(2026-12-11: 제목·h1·canonical·JSON-LD(WebSite)·설명 100자, 오류 0). 배포 뒤 다시 확인 |
 
 ## 7. 수동 확인 (TC-MAN)
 

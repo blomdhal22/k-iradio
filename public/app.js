@@ -1,6 +1,8 @@
 'use strict';
 
 // theme 키는 index.html <head>의 스크립트도 읽는다(이름을 바꾸면 함께 바꾼다).
+// 멈춘 상태의 탭 제목. index.html의 <title>(검색 결과에도 쓰임)을 그대로 쓴다.
+const SITE_TITLE = document.title;
 const STORAGE_KEYS = { region: 'radio.region', volume: 'radio.volume', theme: 'radio.theme' };
 
 // HTTPS로 연 페이지(Cloudflare 배포)에서는 브라우저가 http:// 스트림을 막는다(혼합 콘텐츠).
@@ -176,7 +178,7 @@ function updateControls() {
   els.toggleBtn.setAttribute('aria-label', active ? '정지' : '재생');
 
   els.nowTitle.textContent = station ? station.name : '채널을 선택해 주세요';
-  document.title = station && state.phase !== 'idle' ? `${station.name} | 라디오` : '라디오';
+  document.title = station && state.phase !== 'idle' ? `${station.name} | k-iradio` : SITE_TITLE;
 
   els.actions.hidden = !station;
   els.copyBtn.disabled = !state.url;

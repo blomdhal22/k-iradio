@@ -63,21 +63,28 @@ async function get(url, { cors = true } = {}) {
 
 const execFileAsync = promisify(execFile);
 const CURL_URL_MARK = '\n--curl-url--';
+const CURL_TRIES = 3;
+const CURL_TRY_SECONDS = 5;
 
 // curl로 받아 fetch 응답처럼 쓸 수 있게 돌려준다. stdout에 [응답 헤더(-i, 리다이렉트마다 하나씩)][본문][표시+최종 주소]가 온다.
 // (헤더를 /dev/stderr로 따로 받으면, Node가 자식 프로세스 출력을 소켓으로 이어서 curl이 열지 못한다.)
 // curl이 없거나 응답 헤더도 못 받으면 원래처럼 시간 초과로 본다.
 async function curlGet(url) {
-  const args = ['-s', '-i', '-L', '--max-time', String(TIMEOUT_MS / 1000), '-H', `Origin: ${ORIGIN}`, '-w', `${CURL_URL_MARK}%{url_effective}`, url];
+  // 안동MBC 서버는 접속 몇 개 중 하나를 연결만 받고 응답하지 않는다(curl로 10번에 1번꼴). 짧게 기다리며 몇 번 시도한다.
+  const args = ['-s', '-i', '-L', '--max-time', String(CURL_TRY_SECONDS), '-H', `Origin: ${ORIGIN}`, '-w', `${CURL_URL_MARK}%{url_effective} %{time_connect} %{time_appconnect}`, url];
   let stdout;
-  try {
-    ({ stdout } = await execFileAsync('curl', args, { encoding: 'buffer', maxBuffer: 32 << 20 }));
-  } catch (err) {
-    // 끝없는 라디오 스트림(.aac 등)은 시간 초과(종료 코드 28)로 끝나지만 응답 헤더는 받았다.
-    if (err.code !== 28 || !err.stdout?.subarray(0, 5).equals(Buffer.from('HTTP/'))) {
-      throw Object.assign(new Error('시간 초과'), { name: 'TimeoutError' });
+  for (let attempt = 1; !stdout; attempt++) {
+    try {
+      ({ stdout } = await execFileAsync('curl', args, { encoding: 'buffer', maxBuffer: 32 << 20 }));
+    } catch (err) {
+      // 끝없는 라디오 스트림(.aac 등)은 시간 초과(종료 코드 28)로 끝나지만 응답 헤더는 받았다.
+      if (err.code === 28 && err.stdout?.subarray(0, 5).equals(Buffer.from('HTTP/'))) {
+        stdout = err.stdout;
+      } else if (err.code === 'ENOENT' || attempt >= CURL_TRIES) {
+        const times = attempt > 1 ? `${attempt}번 모두 ` : '';
+        throw Object.assign(new Error('시간 초과'), { name: 'TimeoutError', curl: times + curlFailure(err) });
+      }
     }
-    stdout = err.stdout;
   }
   // 헤더 덩어리를 차례로 떼어 내고 마지막 것을 쓴다.
   let rest = stdout;
@@ -104,12 +111,22 @@ async function curlGet(url) {
   return {
     ok: status >= 200 && status < 300,
     status,
-    url: at >= 0 ? rest.subarray(at + CURL_URL_MARK.length).toString() : url,
+    url: at >= 0 ? rest.subarray(at + CURL_URL_MARK.length).toString().split(' ')[0] : url,
     headers,
     body: null,
     viaCurl: true,
     text: async () => body.toString('utf8'),
   };
+}
+
+// curl이 어디서 멈췄는지(점검 결과의 원인 칸에 들어간다)
+function curlFailure(err) {
+  if (err.code === 'ENOENT') return 'curl 없음';
+  const tail = err.stdout?.toString('latin1') ?? '';
+  const at = tail.lastIndexOf(CURL_URL_MARK);
+  const [, connect = '0', tls = '0'] = at >= 0 ? tail.slice(at + CURL_URL_MARK.length).split(' ') : [];
+  const phase = Number(connect) === 0 ? '연결 안 됨' : Number(tls) === 0 ? 'TLS 연결 안 됨' : '연결 뒤 응답 없음';
+  return err.code === 28 ? phase : `종료 코드 ${err.code}, ${phase}`;
 }
 
 // 플레이리스트에서 주석이 아닌 첫 줄을 절대 URL로
@@ -167,7 +184,7 @@ async function check(station, variant) {
     if (TLS_CHAIN_ERRORS.has(err.cause?.code)) {
       return { ok: true, warn: true, id: station.id, variant, label, note: '중간 인증서 누락 (브라우저에서 확인 필요)', ms };
     }
-    const reason = err.name === 'TimeoutError' ? '시간 초과' : err.message;
+    const reason = err.name === 'TimeoutError' ? (err.curl ? `시간 초과(curl도 ${err.curl})` : '시간 초과') : err.message;
     return { ok: false, id: station.id, variant, label, note: reason, ms };
   }
 }

@@ -61,7 +61,7 @@ GET /api/stations
 | `stations[].hasBora` | boolean | 보이는 라디오 지원 여부 |
 | `stations[].video` | boolean | 기본 소스가 영상 스트림인지 여부 |
 | `stations[].hasNowPlaying` | boolean | 지금 프로그램·곡 정보를 주는 채널인지 여부(§3). 방송 정보를 끈 서버(Cloudflare 배포)에서는 모두 `false`라 화면이 묻지 않는다 |
-| `stations[].httpOnly` | boolean | 방송사가 `http://` 주소만 주는 채널(29개). HTTPS 페이지에서는 브라우저가 막으므로 화면이 새 탭에서 `/api/listen/{id}`를 연다(§2.1, 07 §4) |
+| `stations[].httpOnly` | boolean | 방송사가 `http://` 주소만 주는 채널(28개). HTTPS 페이지에서는 브라우저가 막으므로 화면이 새 탭에서 `/api/listen/{id}`를 연다(§2.1, 07 §4) |
 | `features.nowPlaying` | boolean | 이 서버에서 방송 정보(§3)가 켜져 있는지. 기능 스위치 `FEATURE_NOW_PLAYING`(04 ADR-15). 로컬 Node 기본 `true`, Cloudflare 배포 `false` |
 
 ## 2. 스트림 주소

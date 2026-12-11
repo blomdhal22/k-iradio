@@ -38,7 +38,8 @@ function corsOk(res) {
 // 그래서 시간 초과면 curl로 한 번 더 받아 보고, 그 서버는 이번 점검 동안 처음부터 curl로 받는다.
 const curlHosts = new Set();
 
-async function get(url) {
+// cors: 화면이 hls.js로 받는 HLS는 CORS 허용이 필요하다. <audio src>로 바로 재생하는 주소는 필요 없다.
+async function get(url, { cors = true } = {}) {
   const host = new URL(url).host;
   let res;
   if (curlHosts.has(host)) {
@@ -56,7 +57,7 @@ async function get(url) {
     }
   }
   if (!res.ok) throw new Error(`${res.status} ${new URL(url).host}`);
-  if (!corsOk(res)) throw new Error(`CORS 불허 ${new URL(url).host}`);
+  if (cors && !corsOk(res)) throw new Error(`CORS 불허 ${new URL(url).host}`);
   return res;
 }
 
@@ -141,7 +142,7 @@ async function checkHls(url) {
 }
 
 async function checkDirect(url) {
-  const res = await get(url);
+  const res = await get(url, { cors: false });
   const type = res.headers.get('content-type') ?? '';
   await res.body?.cancel();
   if (!/^audio\/|^application\/octet-stream|mpegurl/i.test(type)) throw new Error(`알 수 없는 형식 ${type}`);

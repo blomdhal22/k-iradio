@@ -56,7 +56,7 @@
 
 - 채널 171개(9개 권역), 보이는 라디오 지원 채널 8개, 영상 전용 채널 1개
 - 실행: `npm install && npm start` → http://localhost:3000
-- 배포: GitHub `main`에 push → Cloudflare Workers, https://k-iradio.dhal.kr (2026-12-11). HTTPS 페이지 안에서 재생되는 채널 142개, http 전용 29개는 새 탭
+- 배포: GitHub `main`에 push → Cloudflare Workers, https://k-iradio.dhal.kr (2026-12-11). HTTPS 페이지 안에서 재생되는 채널 143개, http 전용 28개는 새 탭
 - 스트림 점검(`npm run check`): 179건 중 성공 167, 경고 2, 실패 10(방송사 쪽 원인)
 - 브라우저 시나리오 21개 통과(헤드리스 Chrome)
 
@@ -84,3 +84,4 @@
 | 1.17 | 2026-12-11 | 점검 이슈 #1 검토: 실패 54개 중 47개는 해외 접속 제한(한국에서 정상), 7개는 알려진 문제. BBS 대구 새 주소(http 전용, "새 탭" 29개): 11 ISS-06 해결, ISS-03·04·07 재조사 결과, 04 §1.1·ADR-11, 05, 09, 10 TC-UI-31·TC-STR-06, 12 §8.4, README |
 | 1.18 | 2026-12-11 | 정기 점검을 집 NAS(Tailscale 출구)를 거쳐 한국 IP로: `stream-check.yml`(Tailscale·점검 위치), `check-streams.js` `location`, `check-report.js`(위치 바뀜이면 기준 다시, 경유 실패면 비교 안 함), 04 ADR-19, 10 TC-STR-08·09, 11 R-20·R-23, 12 §9.1·§9.4, README |
 | 1.19 | 2026-12-11 | 안동MBC 점검 실패는 점검 도구(Node)만의 문제로 확인: `check-streams.js`가 시간 초과면 curl로 다시 받음. 11 ISS-02 해결로 옮기고 원인 정정, 10 점검 결과, 12 §9.1 |
+| 1.20 | 2026-12-11 | 광주MBC는 방송사 실시간 서비스 일시 중단(11 ISS-03). 글로벌광주방송을 공식 플레이어 주소(https)로: "새 탭" 다시 28개(04·05·09·10·12·README), 11 ISS-07. 점검 도구는 `<audio>`로 바로 재생하는 주소에 CORS를 요구하지 않음 |

@@ -337,7 +337,7 @@ const FOREIGN_STATIONS = [
   { id: 'tbs-efm', name: 'TBS eFM', regions: ['seoul'], source: 'https://cdnefm.tbs.seoul.kr/tbs/_definst_/tbs_efm_web_360.smil/playlist.m3u8' },
   { id: 'arirang', name: 'Arirang Radio', regions: ALL, source: 'https://amdlive-ch03-ctnd-com.akamaized.net/arirang_3ch/smil:arirang_3ch.smil/playlist.m3u8' },
   { id: 'befm', name: '부산영어방송', regions: ['busan'], source: 'https://live.cdn.smilecdn.com/befm905_live/live/playlist.m3u8' },
-  { id: 'ggn', name: '글로벌광주방송', regions: ['gwangju'], source: 'http://media.ggn.or.kr:8080/live' },
+  { id: 'ggn', name: '글로벌광주방송', regions: ['gwangju'], source: 'https://media.ggn.or.kr/live' },
   { id: 'afn-humphreys', name: 'AFN FM Humphreys', regions: ['seoul'], source: afn('AFNP_OSN', '14613.live.streamtheworld.com') },
   { id: 'afn-daegu', name: 'AFN FM Daegu', regions: ['daegu'], source: afn('AFNP_DGU', '14943.live.streamtheworld.com') },
   { id: 'afn-kunsan', name: 'AFN FM Kunsan', regions: ['jeonbuk'], source: afn('AFNP_KSN', '21633.live.streamtheworld.com') },

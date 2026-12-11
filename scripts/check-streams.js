@@ -153,6 +153,8 @@ if (jsonFile) {
       {
         checkedAt: new Date().toISOString(),
         origin: ORIGIN,
+        // 점검한 곳의 나라 코드(KR, US …). 정기 점검이 넣어 준다(stream-check.yml). 로컬에서는 비워 둔다.
+        location: process.env.CHECK_LOCATION || null,
         filter: filter ?? null,
         results: results.map((r) => ({ key: `${r.id}:${r.variant}`, id: r.id, variant: r.variant, label: r.label, status: status(r), note: r.note })),
       },

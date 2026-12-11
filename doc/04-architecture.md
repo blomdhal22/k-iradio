@@ -348,3 +348,9 @@ Cloudflare 설정(`wrangler.jsonc`):
 - **결정**: `dhal.kr`을 가비아에서 등록하고(Cloudflare Registrar는 `.kr`을 팔지 않는다) 네임서버를 Cloudflare로 바꾼다. Worker에는 `wrangler.jsonc`의 `routes`에 `k-iradio.dhal.kr`을 Custom Domain으로 둔다. `workers.dev` 주소는 그대로 둔다.
 - **대안**: (1) 대시보드에서만 연결(설정 파일과 실제가 달라진다). (2) Cloudflare Registrar에서 `.com` 구입(원가, 네임서버 변경이 필요 없지만 `.kr`이 아니다). (3) 도메인 루트 `dhal.kr`에 연결(도메인을 다른 용도로 쓸 수 없게 된다).
 - **결과**: DNS 레코드와 인증서는 배포 때 Cloudflare가 만든다. 도메인을 갱신하지 않으면 자체 주소가 끊긴다(만료 2027-12-11, 11 R-22). 그때도 `workers.dev` 주소는 열린다.
+
+### ADR-19 정기 점검은 집 NAS를 Tailscale 출구로 삼아 한국 IP로 돌린다 (2026-12-11)
+- **상황**: GitHub Actions 서버는 미국에 있어 해외 접속을 막는 채널 47개(KBS 지역국 40개 등)가 늘 실패로 나온다(이슈 #1, 2026-12-10). 이 채널들을 예외로 두면 진짜 고장도 놓친다.
+- **결정**: 점검 작업을 Tailscale 망에 임시 기기(`tag:ci`)로 붙이고, 인터넷 출구를 집 Synology NAS로 바꾼 뒤 점검한다(`tailscale/github-action@v4`, `tailscale set --exit-node`). 점검 위치(나라 코드)를 결과에 남기고, 한국을 거치지 못한 날은 비교하지 않는다(`check-report.js`). 정책 파일로 `tag:ci`는 인터넷 출구만 쓰게 막는다.
+- **대안**: (1) 해외 제한 채널 예외 목록(진짜 고장을 놓친다). (2) 이 PC나 NAS에서 점검해 이슈에 올리기(GitHub 토큰을 집에 두고 실행 기록이 흩어진다). (3) NAS를 GitHub 자체 실행기로 등록(공개 저장소에서는 남의 PR 코드가 집에서 돌 위험이 있어 GitHub가 권하지 않음). (4) 상용 VPN 서울 서버(유료, VPN 대역을 막는 방송사가 있음). (5) 한국 클라우드 VM(데이터센터 IP, 관리 부담).
+- **결과**: 가정용 한국 IP라 방송사 차단 가능성이 가장 낮고, 실행 기록과 알림은 GitHub에 그대로 모인다. NAS가 꺼지거나 Tailscale이 끊기면 그날은 미국에서 점검하고 알린다(11 R-23). 실행 기록이 공개라 집 IP가 찍히지 않게 나라 코드만 출력한다.

@@ -299,6 +299,7 @@ npm run check:api -- https://k-iradio.dhal.kr
 
 | 항목 | 내용 |
 |---|---|
+| 어디서 | 집 NAS를 거쳐 한국 IP로(Tailscale, §9.4). 설정이 없거나 경유에 실패하면 GitHub 서버(미국) |
 | 언제 | 매일 06:17(한국 시간). GitHub 저장소 → Actions → "스트림 점검" → **Run workflow**로 바로 돌릴 수도 있다 |
 | 무엇을 | `node scripts/check-streams.js --retry --json …`로 전체 채널 점검(약 1분). CORS는 실제 사이트 주소(`ORIGIN=https://k-iradio.dhal.kr`) 기준 |
 | 알림 | 이슈 하나("스트림 점검 현황", 라벨 `stream-check`)에 지난번과 **달라진 것**만 댓글로 남긴다. 새로 실패하면 저장소 주인을 호출(@)해 GitHub 앱·메일로 알림이 간다. 복구는 호출 없이 댓글만. 달라진 것이 없으면 본문의 현황 표만 바꾼다 |
@@ -307,7 +308,7 @@ npm run check:api -- https://k-iradio.dhal.kr
 | 비용 | 공개 저장소라 GitHub Actions 실행 비용 없음 |
 | 파일 | `.github/workflows/stream-check.yml`, `scripts/check-report.js`(비교·이슈 갱신) |
 
-- **점검 서버는 미국에 있다.** KBS 지역국처럼 해외 접속을 막는 채널은 늘 실패로 나온다. 그래서 실패 목록 전체가 아니라 달라진 것만 알린다. 이슈의 "지금 실패" 표에 있다고 한국에서 안 들리는 것은 아니다.
+- **점검 서버는 미국에 있다**(한국 경유 §9.4를 설정하지 않았을 때). KBS 지역국처럼 해외 접속을 막는 채널은 늘 실패로 나온다. 그래서 실패 목록 전체가 아니라 달라진 것만 알린다. 이슈의 "지금 실패" 표에 있다고 한국에서 안 들리는 것은 아니다.
 - **60일 규칙**: 공개 저장소에 60일 동안 커밋 등 활동이 없으면 GitHub가 정기 실행을 멈추고 메일로 알린다. Actions 탭에서 다시 켠다.
 - 비교 로직만 로컬에서 시험하기:
 
@@ -331,3 +332,80 @@ npm run check:api -- https://k-iradio.dhal.kr
 - Claude는 브랜치에 커밋하고 댓글로 결과와 PR 링크를 남긴다. **병합은 직접 한다**(main에 올리면 바로 배포된다).
 - 저장소 주인의 댓글에만 반응한다(공개 저장소라 다른 사람의 댓글로 실행되지 않게 `if`로 막음). 이슈 본문이나 봇 댓글로는 시작하지 않는다.
 - Claude 실행 환경도 미국 서버라, 해외 접속을 막는 채널은 거기서 확인할 수 없다. 그런 수정은 병합 전에 로컬(`npm run check -- {id}`)에서 확인한다.
+
+### 9.4 한국 경유: 집 NAS를 Tailscale 출구로 (2026-12-11 추가)
+
+GitHub 서버(미국) 대신 집 인터넷(한국 IP)으로 점검해, 해외 접속을 막는 채널(KBS 지역국 등)도 실제로 확인한다(04 ADR-19).
+
+```
+GitHub Actions 서버 ──Tailscale(임시 기기 tag:ci)──▶ 집 Synology NAS(출구 노드) ──▶ 방송사
+```
+
+- 저장소 Secrets에 `TS_*` 값이 없으면 지금처럼 미국에서 점검한다.
+- 경유에 실패한 날(NAS 꺼짐 등)은 미국에서 점검하되 **비교하지 않는다**. 첫날만 저장소 주인을 호출해 알리고, 이슈 본문 맨 위에 경고를 둔다. 다시 되면 "집 NAS 경유가 다시 됩니다" 댓글.
+- 점검 위치가 바뀌면(미국 → 한국) 실패 목록이 크게 달라지므로 기준을 다시 정하고, 한국 기준 실패 목록을 댓글로 남긴다.
+
+처음 한 번(메뉴 이름은 2026-12 기준, 출처: Tailscale 문서 kb/1131·kb/1276·exit-nodes):
+
+**A. Tailscale 가입**: https://login.tailscale.com/start (개인 무료).
+
+**B. NAS에 설치하고 출구 노드로**
+1. 제어판 → 정보 센터에서 CPU 종류를 보고, https://pkgs.tailscale.com/stable/#spks 에서 DSM 7용 SPK를 받는다(Tailscale 문서에 패키지 센터 판은 더 이상 지원하지 않는다고 나온다).
+2. 패키지 센터 → **수동 설치** → 받은 SPK. 설치 후 Tailscale 앱을 열어 로그인한다.
+3. 제어판 → **작업 스케줄러** → 생성 → 트리거된 작업 → 사용자 정의 스크립트. 일반 탭: 사용자 `root`, 이벤트 `부트업`. 작업 설정 탭의 스크립트:
+
+   ```sh
+   # 출구 노드는 TUN과 IPv4 포워딩이 필요하다(DSM 7은 TUN이 기본으로 막혀 있음).
+   # IPv6 포워딩은 켜지 않는다(켜면 NAS의 IPv6 자동 설정이 꺼질 수 있고, 점검은 IPv4로 충분하다).
+   /var/packages/Tailscale/target/bin/tailscale configure-host; synosystemctl restart pkgctl-Tailscale.service
+   sysctl -w net.ipv4.ip_forward=1
+   sleep 15
+   /var/packages/Tailscale/target/bin/tailscale set --advertise-exit-node
+   ```
+
+   저장한 뒤 목록에서 이 작업을 골라 **실행**한다(또는 NAS 재부팅). Tailscale 패키지를 업데이트한 뒤에도 한 번 실행한다.
+4. DSM 방화벽을 쓰면 원본 IP `100.64.0.0/255.192.0.0`을 허용한다(제어판 → 보안 → 방화벽).
+
+**C. Tailscale 관리 콘솔**(https://login.tailscale.com/admin)
+1. **Machines** → NAS 줄의 ⋯ → **Edit route settings** → **Use as exit node** 체크.
+2. 같은 메뉴 → **Disable key expiry**. 끄지 않으면 기본 180일 뒤 NAS가 로그아웃되어 경유가 끊긴다.
+3. NAS의 Tailscale IP(`100.x.y.z`)를 적어 둔다.
+4. **Access controls**(정책 파일): `tagOwners`를 넣고, 모두 허용 규칙을 아래 두 줄로 바꾼다. 기본 정책은 모든 기기가 서로 닿을 수 있어서, 점검 서버가 NAS 관리 화면에도 닿게 된다.
+
+   ```json
+   {
+     "tagOwners": { "tag:ci": ["autogroup:admin"] },
+     "grants": [
+       // 내 기기끼리는 지금처럼 모두 허용
+       { "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] },
+       // 점검 서버(tag:ci)는 출구를 거쳐 인터넷만. NAS·집 내부망에는 닿지 못한다
+       { "src": ["tag:ci"], "dst": ["autogroup:internet"], "ip": ["*"] }
+     ]
+   }
+   ```
+
+   (`ssh` 등 다른 항목은 그대로 둬도 된다.)
+5. **Settings → Trust credentials** → 새로 만들기(OAuth): 권한 **Keys → Auth Keys: Write**, 태그 `tag:ci`. 나오는 Client ID와 Secret을 복사한다(Secret은 한 번만 보인다).
+
+**D. GitHub 저장소 Secrets**: Settings → Secrets and variables → Actions → **New repository secret**
+
+| 이름 | 값 |
+|---|---|
+| `TS_OAUTH_CLIENT_ID` | C-5의 Client ID |
+| `TS_OAUTH_SECRET` | C-5의 Secret |
+| `TS_EXIT_NODE` | C-3의 NAS Tailscale IP |
+
+**E. 확인(10 TC-STR-08)**: Actions → "스트림 점검" → **Run workflow**. 실행 기록의 "점검 위치 확인" 단계에 `점검 위치: KR`, 이슈에 "점검 위치가 미국(GitHub 서버)에서 한국(집 NAS 경유)로 바뀌어 기준을 다시 정했습니다" 댓글이 나오면 된다. 실패 수가 로컬 `npm run check`와 비슷해야 한다.
+
+운영:
+
+| 상황 | 할 일 |
+|---|---|
+| "집 NAS를 거치지 못했습니다" 알림 | NAS 전원, Tailscale 앱 로그인 상태, Machines에서 NAS가 Connected이고 Exit Node 승인됐는지 본다. 원인을 고치면 Run workflow로 바로 확인 |
+| `tailscale/github-action` 단계가 tag 오류 | 정책 파일의 `tagOwners`에 `tag:ci`, Trust credential의 태그가 `tag:ci`인지 |
+| "점검 위치"가 KR이 아님(연결은 됨) | NAS의 출구 노드 승인, IP 포워딩(B-3 스크립트 실행 여부), 정책의 `autogroup:internet` 줄 |
+| 한국 경유를 끄기 | Secrets의 `TS_OAUTH_CLIENT_ID`를 지운다. 다음 점검부터 미국에서 돌고 기준을 다시 정한다 |
+
+- **보안**: 점검 서버는 임시 기기(tag:ci)로 붙고 작업이 끝나면 자동으로 지워진다. 정책상 인터넷 출구만 쓴다. 실행 기록은 공개라 집 IP가 찍히는 명령(`tailscale status`, `cdn-cgi/trace` 전체 출력 등)을 워크플로에 넣지 않는다. NAS IP도 Secret으로 둬서 기록에 가려진다.
+- **트래픽**: 하루 한 번 플레이리스트와 첫 조각만 받으므로 수십 MB 수준이다.
+

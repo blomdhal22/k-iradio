@@ -145,7 +145,7 @@
 | TC-CF-08 | FR-21, NFR-09 | 첫 배포 후(12 §8.4): ① 전체 채널 주소 요청 ② CBS 프로그램 정보·보이는 라디오와 Workers Logs의 CPU 시간 ③ 두 번째 배포 뒤 KV 네임스페이스가 하나인지 ④ `fresh=1` 13번 ⑤ 브랜치 push로 미리보기 주소 생성 ⑥ HTTPS 화면(TC-UI-31~33) | ① 방송사가 Cloudflare 접속을 막지 않음 ② 1102 오류 없음, CPU 10ms 이하 ③ 하나 ④ 한도 경고 ⑤ 미리보기 주소에서 동작 ⑥ 통과 | 부분 실시(2026-12-10 첫 배포, 데이터센터 LAX, 접속 위치는 한국): ① 첫 배포 **실패**: 200 131개, KBS 지역국 40개 502(KBS 본사 6개는 200) → 11 ISS-14, 04 ADR-14로 조치. 두 번째 배포: 200 130, 영상 없음 1, `DIRECT` 40, 실패 0, `http://` 28개 일치, 화면 재생은 TC-CF-09 통과 ② CBS 프로그램 정보 200(1102 없음). KBS 주소 요청 1건은 CPU 1ms, 전체 0.89초(Workers Logs 요청 이벤트의 `cpuTimeMs`·`wallTimeMs`). CBS의 CPU 시간은 확인 남음 ③ 통과: 첫 배포에서 `k-iradio-stream-cache`가 자동으로 만들어져 연결됐고, 배포 세 번 뒤에도 네임스페이스는 하나(Workers KV 목록). 첫날 사용량 읽기 198·쓰기 19(무료 한도 하루 10만·1,000) ④ 13번 모두 200(제한에 걸려도 200이라 응답으로는 구분 안 됨). 로그 확인 남음 ⑤ 미리보기 주소가 꺼져 있었음 → `wrangler.jsonc`에 `preview_urls: true`를 넣고 다시 확인 ⑥ 통과(12/12) |
 | TC-CF-09 | FR-05, FR-21 | 서버가 KBS 지역국 주소를 받지 못할 때: 브라우저 시험에서 `/api/stream/kbs-1fm-busan`·`kbs-1radio-jeju` 응답을 502 + `direct`로 바꿔 놓고 재생(제주는 KBS 직접 조회도 실패시킴). 배포 후에는 배포 주소에서 KBS 지역 채널 재생 | 부산 KBS 1FM은 브라우저가 KBS API를 직접 불러 재생. 다른 채널에 들렀다 돌아오면 서버를 거치지 않음. 제주는 "스트림 주소를 가져오지 못했습니다". 서버가 주소를 주는 KBS 1FM은 브라우저가 KBS를 부르지 않음 | 통과. 로컬 Worker 6/6, 배포 주소 5/5(2026-12-10 두 번째 배포: 부산 KBS 1FM·제주 KBS 1라디오·대전 KBS 2라디오가 `/api/stream` 502 → KBS 직접 조회 200 → 재생, 다시 고르면 서버 요청 없음) |
 | TC-CF-10 | FR-20, NFR-09 | 배포 후: `/api/stations`의 `features`, 배포 주소에서 KBS 1FM 재생 중 요청 | `features.nowPlaying=false`, 재생 중 `/api/nowplaying` 요청 없음(404), 재생 바 테마 메뉴 동작, "새 탭" 채널 28개·`/api/listen` 302 | 통과(2026-12-10, 커밋 72fb737. HTTPS 화면 16/16, 테마 15/15) |
-| TC-CF-11 | FR-21 | 자체 도메인 연결 후(12 §8.9): `curl -sI https://k-iradio.dhal.kr`, `npm run check:api -- https://k-iradio.dhal.kr`, 브라우저로 열어 재생. workers.dev 주소도 열기 | 200, 인증서 경고 없음, 채널 결과가 workers.dev와 같음, workers.dev 주소도 동작 | 미실시(2026-12-11 사전 점검: Origin을 `https://k-iradio.dhal.kr`로 둔 `npm run check`가 workers.dev 기준과 같음, CORS 불허 0) |
+| TC-CF-11 | FR-21 | 자체 도메인 연결 후(12 §8.9): `curl -sI https://k-iradio.dhal.kr`, `npm run check:api -- https://k-iradio.dhal.kr`, 브라우저로 열어 재생. workers.dev 주소도 열기 | 200, 인증서 경고 없음, 채널 결과가 workers.dev와 같음, workers.dev 주소도 동작 | 통과(2026-12-11, 커밋 b6e5dc1. 네임서버 반영 13:34, push 후 13:40에 열림. HTTP/2 200, 인증서 Let's Encrypt 자동 발급. `check:api` 두 주소 모두 200 130·영상 없음 1·direct 40(LAX)·실패 0. HTTPS 화면 시험 16/16. 사전 점검: Origin을 새 주소로 둔 `npm run check`가 workers.dev 기준과 같음, CORS 불허 0) |
 
 ## 7. 수동 확인 (TC-MAN)
 
@@ -187,5 +187,5 @@
 | 스트림 점검(2026-12-10) | 성공 169 / 경고 2 / 영상 없는 시간 3 / 실패 7 (181건) |
 | API 테스트 | 24개 중 23개 통과, 1개 미실시(TC-API-12) |
 | 브라우저 시나리오 | 35개 중 33개 통과, 2개 미실시(TC-UI-24, TC-UI-28) |
-| Cloudflare | 11개 중 9개 통과, 1개 부분 실시(TC-CF-08: 대시보드에서 볼 CBS CPU 시간·로그와 미리보기 주소 남음), 1개 미실시(TC-CF-11 자체 도메인) |
+| Cloudflare | 11개 중 10개 통과, 1개 부분 실시(TC-CF-08: 대시보드에서 볼 CBS CPU 시간·로그와 미리보기 주소 남음) |
 | 수동 확인 | 9개 중 1개 통과, 8개 미실시 |

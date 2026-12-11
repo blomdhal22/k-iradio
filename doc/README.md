@@ -56,7 +56,7 @@
 
 - 채널 171개(9개 권역), 보이는 라디오 지원 채널 8개, 영상 전용 채널 1개
 - 실행: `npm install && npm start` → http://localhost:3000
-- 배포: GitHub `main`에 push → Cloudflare Workers(2026-12-10 로컬 Worker 확인, 배포 전). HTTPS에서 재생되는 채널 143개, http 전용 28개는 안내만
+- 배포: GitHub `main`에 push → Cloudflare Workers, https://k-iradio.dhal.kr (2026-12-11). HTTPS 페이지 안에서 재생되는 채널 142개, http 전용 29개는 새 탭
 - 스트림 점검(`npm run check`): 179건 중 성공 167, 경고 2, 실패 10(방송사 쪽 원인)
 - 브라우저 시나리오 21개 통과(헤드리스 Chrome)
 
@@ -81,3 +81,4 @@
 | 1.14 | 2026-12-10 | 정기 점검 봇(GitHub Actions 매일 점검 → 달라진 것만 이슈로 알림, `@claude` 요청 시 수정): 02 FR-24, 04 ADR-17, 09, 10 TC-STR-03~07, 11 R-20·R-21, 12 §3·§9, README |
 | 1.15 | 2026-12-10 | 이름을 k-iradio로 통일(package.json, 12 §1, 이 문서), 04 §2 디렉터리 구조를 지금 파일에 맞춤(.github/workflows, check-api·check-report) |
 | 1.16 | 2026-12-11 | 자체 도메인 `k-iradio.dhal.kr`(가비아 등록, DNS는 Cloudflare): `wrangler.jsonc` `routes`, 04 §1·§8·ADR-18, 05, 10 TC-CF-11, 11 R-22, 12 §8.1·§8.4·§8.9·§9.1, README. 정기 점검의 CORS 기준 주소를 실제 사이트로(`stream-check.yml` `ORIGIN`). 12 §8.1 저장소를 공개로 정정 |
+| 1.17 | 2026-12-11 | 점검 이슈 #1 검토: 실패 54개 중 47개는 해외 접속 제한(한국에서 정상), 7개는 알려진 문제. BBS 대구 새 주소(http 전용, "새 탭" 29개): 11 ISS-06 해결, ISS-03·04·07 재조사 결과, 04 §1.1·ADR-11, 05, 09, 10 TC-UI-31·TC-STR-06, 12 §8.4, README |

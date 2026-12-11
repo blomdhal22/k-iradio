@@ -102,7 +102,7 @@
 - [ ] MBC 주소 API가 Worker에서도 동작한다 — TC-CF-03
 - [ ] 주소가 KV에 만료 시각과 함께 저장된다 — TC-CF-04
 - [ ] `fresh=1` 제한(채널 1분, IP 1분 10번)이 동작한다 — TC-API-19, TC-CF-05
-- [ ] HTTPS 페이지에서 http 전용 채널 28개가 "새 탭"으로 표시되고, 누르면 새 탭에서 열린다 — TC-UI-31~33, TC-API-24
+- [ ] HTTPS 페이지에서 http 전용 채널 29개가 "새 탭"으로 표시되고, 누르면 새 탭에서 열린다 — TC-UI-31~33, TC-API-24
 - [ ] 기존 브라우저 시나리오가 로컬 Worker에서도 통과한다 — TC-CF-06
 - [ ] `npm run cf:check`가 통과한다 — TC-CF-07
 - [ ] GitHub 저장소에 push하고 Cloudflare Workers Builds에 연결했다 — 12 §8

@@ -364,7 +364,7 @@ const RELIGION_STATIONS = [
   // BBS 불교방송
   { id: 'bbs-seoul', name: 'BBS 서울불교방송', regions: ['seoul'], source: 'https://bbslive.clouducs.com/bbsradio-mlive/radio.stream/playlist.m3u8' },
   { id: 'bbs-busan', name: 'BBS 부산불교방송', regions: ['busan'], source: 'http://live.cdn.smilecdn.com:1935/bbsfm_live/live.sdp/playlist.m3u8' },
-  { id: 'bbs-daegu', name: 'BBS 대구불교방송', regions: ['daegu'], source: 'https://bbslive.goldenday.kr:446/hls/dgbbs.m3u8' },
+  { id: 'bbs-daegu', name: 'BBS 대구불교방송', regions: ['daegu'], source: 'http://live.cdn.smilecdn.com:1935/dgbbs_live/live/playlist.m3u8' },
   { id: 'bbs-gwangju', name: 'BBS 광주불교방송', regions: ['gwangju'], source: 'http://live.cdn.smilecdn.com:1935/kjbbs1_live/live/playlist.m3u8' },
   { id: 'bbs-jeju', name: 'BBS 제주불교방송', regions: ['jeju'], source: 'http://kdbmobile.clouducs.com:1935/jeju/jeju.stream_aac/playlist.m3u8' },
   // CPBC 가톨릭평화방송

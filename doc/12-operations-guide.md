@@ -219,7 +219,7 @@ for i in $(seq 13); do curl -s -o /dev/null "$APP/api/stream/kbs-2fm?bora=1&fres
 | ③ | KV 자동 생성 | **Storage & Databases → KV**(제목 Workers KV). 두 번째 배포 뒤에도 네임스페이스가 하나. 오른쪽 Usage에 그날의 읽기·쓰기 횟수가 나온다 | 하나(R-18). 2026-12-10 배포 세 번 뒤 하나, 읽기 198·쓰기 19 |
 | ④ | `fresh=1` IP 제한 | Observability에서 `[fresh] IP별 한도 초과` | 3번 안팎(제한은 데이터센터별 근사치) |
 | ⑤ | 미리보기 | 브랜치 push 뒤 GitHub 커밋 상태나 대시보드의 미리보기 주소 | 동작 |
-| ⑥ | 화면 | 배포 주소를 브라우저로 열기 | "새 탭" 배지 28개, 누르면 새 탭에서 열림, https 채널 재생(TC-UI-31~33) |
+| ⑥ | 화면 | 배포 주소를 브라우저로 열기 | "새 탭" 배지 29개, 누르면 새 탭에서 열림, https 채널 재생(TC-UI-31~33) |
 | ⑦ | KBS 지역 채널 | 배포 주소에서 부산 KBS 1FM 등 KBS 지역 채널 재생 | 재생. 개발자 도구 Network에 `cfpwwwapi.kbs.co.kr` 요청이 보이면 브라우저 직접 조회로 받은 것(TC-CF-09) |
 
 결과는 10 §6 TC-CF-08에 적는다.

@@ -51,7 +51,7 @@ const state = {
   nowPlaying: null, // { stationId, program, song, bora } (/api/nowplaying)
   features: {}, // /api/stations의 features
   muted: false, // 음소거. 새로고침하면 풀린다(볼륨 값만 기억한다).
-  lastVolume: 0.8, // 0이 아닌 마지막 볼륨. 볼륨 0에서 음소거를 풀 때 되돌릴 값
+  lastVolume: 1, // 0이 아닌 마지막 볼륨(슬라이더 위치). 볼륨 0에서 음소거를 풀 때 되돌릴 값
 };
 
 // ---------------------------------------------------------------------------
@@ -368,14 +368,23 @@ const CAN_SET_VOLUME =
   })();
 if (!CAN_SET_VOLUME) document.documentElement.classList.add('no-volume-control');
 
+// 볼륨 슬라이더(0~100%)는 이 페이지의 소리를 기기 음량 안에서 줄인다. 100%가 방송 원래 크기이고 그보다 키울 수는 없다.
+// media.volume은 소리 크기에 곱하는 배율인데 귀는 로그로 느끼므로, 위치를 제곱해 배율로 쓴다(50% ≈ -12dB ≈ 절반 크기).
+const VOLUME_CURVE = 2;
+const volumeGain = (position) => position ** VOLUME_CURVE;
+const volumePosition = (gain) => Math.round(gain ** (1 / VOLUME_CURVE) * 100) / 100;
+
 // 볼륨과 음소거를 두 미디어 요소와 화면에 반영한다. 볼륨 0도 음소거 아이콘으로 보여 준다.
 function applyVolume() {
   const volume = Number(els.volume.value);
   const silent = state.muted || volume === 0;
   for (const media of [els.audio, els.video]) {
-    media.volume = volume;
+    media.volume = volumeGain(volume);
     media.muted = state.muted;
   }
+  const percent = `${Math.round(volume * 100)}%`;
+  els.volume.setAttribute('aria-valuetext', percent);
+  els.volume.title = `볼륨 ${percent}${state.muted ? ' (음소거)' : ''}`;
   els.muteBtn.classList.toggle('is-muted', silent);
   els.muteBtn.setAttribute('aria-pressed', String(silent));
   els.muteBtn.title = silent ? '음소거 해제' : '음소거';
@@ -750,8 +759,9 @@ function bindEvents() {
 
   // 보이는 라디오 영상의 자체 컨트롤로 소리를 바꾸면 위쪽 볼륨 칸도 맞춘다.
   els.video.addEventListener('volumechange', () => {
-    const { muted, volume } = els.video;
-    if (muted === state.muted && volume === Number(els.volume.value)) return; // applyVolume이 바꾼 것
+    const { muted } = els.video;
+    const volume = volumePosition(els.video.volume);
+    if (muted === state.muted && Math.abs(els.video.volume - volumeGain(Number(els.volume.value))) < 1e-6) return; // applyVolume이 바꾼 것
     state.muted = muted;
     els.volume.value = String(volume);
     if (volume > 0) state.lastVolume = volume;

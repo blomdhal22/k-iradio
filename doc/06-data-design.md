@@ -219,9 +219,11 @@ KST(UTC+9) 기준 오늘 날짜 `yymmdd`의 각 숫자를 아래 문자로 바�
 | `mbcBora` | 없음 | `mbc-bora` | 지금 영상이 나가는 프로그램 `제목 (채널)` | 없음 |
 | `sbs` | `channel`(`S07`·`S08`·`S19`) | `sbs-powerfm`, `sbs-lovefm`, `sbs-gorealra` | 프로그램, 진행자(`DJ ` 접두어 제거), 시각 | 60초 |
 | `cbs` | `channel`(`fm`·`musicfm`·`joy4u`) | `cbs-sfm`, `cbs-mfm`, `cbs-joy4u` | 하루 편성표에서 프로그램 | KST 날짜 단위(`cbsBora`와 공유) |
+| `mbcLocal` | `format`(`cms`·`pohang`·`chuncheon`·`gangneung`), `url`(`{date}`·`{weekday}` 자리) | 지역 MBC 8곳 16개(제주·여수·대전·광주·목포·포항·강원영동·춘천, `MBC_LOCALS`의 `schedule`) | 홈페이지 편성표 HTML(`src/mbclocal.js`). 끝 시각은 다음 프로그램의 시작. 5분 이하 토막(매시 뉴스)은 앞 프로그램에 붙이고, 같은 제목(`1,2부`·`3,4부`는 뗌)은 합친다. 마지막 항목은 최대 2시간. 05:00 전에는 전날 편성표 | 1시간(빈 목록 10분) |
 
 - 결과 형식: `{ program: { title, host, start, end, secondsLeft } | null, song: string | null }`
 - `secondsLeft`(끝날 때까지 남은 초)는 제공자가 아니라 `getNowPlaying`이 `start`·`end`로 계산한다(`secondsLeft()`). 화면은 이 시간이 지나면 다음 프로그램을 묻는다(04 ADR-21).
 - 곡 정보는 `mbc` 제공자만 준다(`hasSongInfo`). 곡 정보 스위치가 꺼져 있으면 곡 API를 부르지 않는다.
-- `meta`가 없는 채널(지역 MBC·민방, EBS, CBS 지역국, TBN, 종교·외국어 방송 등)은 둘 다 `null`이고, 화면은 줄을 숨긴다.
+- 진행자 이름이 제목에 이미 있으면(`2시의 데이트 안영미입니다` · 안영미) `host`를 뺀다.
+- `meta`가 없는 채널(편성표가 이미지·PDF인 지역 MBC 7곳과 원주, 민방, EBS, CBS 지역국, TBN, 종교·외국어 방송 등)은 둘 다 `null`이고, 화면은 줄을 숨긴다(03 §2.2).
 - 새 방송사를 넣으려면 `PROVIDERS`에 함수를 추가하고 `stations.js`의 채널에 `meta`를 단다.

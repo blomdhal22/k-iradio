@@ -11,6 +11,7 @@
 
 import { TtlCache } from './cache.js';
 import { fetchText, kstParts, cbsTodaySchedule, mbcCurrentBora } from './resolvers.js';
+import { mbcLocalProgram } from './mbclocal.js';
 
 const responseCache = new Map(); // ttlMs → TtlCache
 
@@ -102,6 +103,12 @@ const PROVIDERS = {
     };
   },
 
+  // 지역 MBC: 홈페이지 편성표. format·url은 mbclocal.js 참고
+  async mbcLocal({ format, url }) {
+    const program = await mbcLocalProgram(format, url);
+    return program ? { program } : {};
+  },
+
   // MBC 보이는 라디오: 지금 영상이 나가는 프로그램
   async mbcBora() {
     const now = await mbcCurrentBora();
@@ -145,7 +152,11 @@ export async function getNowPlaying(meta, { withSong = true } = {}) {
   if (!provider) return { program: null, song: null };
   const { program = null, song = null } = await provider({ ...meta, withSong });
   return {
-    program: program && { ...program, secondsLeft: secondsLeft(program) },
+    program: program && {
+      ...program,
+      host: program.host && program.title?.includes(program.host) ? null : program.host, // 제목에 이미 있으면 뺀다
+      secondsLeft: secondsLeft(program),
+    },
     song: withSong ? song : null,
   };
 }

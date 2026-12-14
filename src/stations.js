@@ -94,6 +94,7 @@ function kbsStations() {
 // ---------------------------------------------------------------------------
 // MBC: 본사는 API로 토큰 URL을 받고, 부산MBC는 날짜코드로 URL을 만든다.
 // 나머지 지역 MBC는 고정 URL이다.
+// schedule: 지금 프로그램을 찾을 편성표(src/mbclocal.js). 편성표가 이미지·PDF인 곳은 없다.
 // ---------------------------------------------------------------------------
 const MBC_LOCALS = [
   {
@@ -125,21 +126,41 @@ const MBC_LOCALS = [
     city: 'pohang', name: '포항MBC', region: 'daegu',
     sfm: 'http://stream.yubinet.com:1935/live/_definst_/Radio_Am/playlist.m3u8',
     fm4u: 'http://stream.yubinet.com:1935/live/_definst_/Radio_Fm/playlist.m3u8',
+    schedule: {
+      format: 'pohang',
+      sfm: 'https://www.phmbc.co.kr/www/support/scheduler/scheduler_fm?date={date}',
+      fm4u: 'https://www.phmbc.co.kr/www/support/scheduler/scheduler_fm4u?date={date}',
+    },
   },
   {
     city: 'gwangju', name: '광주MBC', region: 'gwangju',
     sfm: 'https://media.kjmbc.co.kr/hls/amlive/GWANGJU-MBC-AM/playlist.m3u8',
     fm4u: 'https://media.kjmbc.co.kr/hls/fmlive/GWANGJU-MBC-FM/playlist.m3u8',
+    schedule: {
+      format: 'cms',
+      sfm: 'https://kjmbc.co.kr/Timetable/FM/{date}',
+      fm4u: 'https://kjmbc.co.kr/Timetable/FM4U/{date}',
+    },
   },
   {
     city: 'mokpo', name: '목포MBC', region: 'gwangju',
     sfm: 'https://vod.mpmbc.co.kr/live/encoder-am/playlist.m3u8',
     fm4u: 'https://vod.mpmbc.co.kr/live/encoder-fm/playlist.m3u8',
+    schedule: {
+      format: 'cms',
+      sfm: 'https://www.mpmbc.co.kr/FirstFM/FM/{date}',
+      fm4u: 'https://www.mpmbc.co.kr/2ndFM/FM4U/{date}',
+    },
   },
   {
     city: 'yeosu', name: '여수MBC', region: 'gwangju',
     sfm: `https://5c3639aa99149.streamlock.net/${encodeURIComponent('표준FM')}/${encodeURIComponent('표준FM')}/playlist.m3u8`,
     fm4u: 'https://5c3639aa99149.streamlock.net/FM4U/FM4U/playlist.m3u8',
+    schedule: {
+      format: 'cms',
+      sfm: 'https://ysmbc.co.kr/FMTimetable/FM/{date}',
+      fm4u: 'https://ysmbc.co.kr/FM4UTimetable/FM4U/{date}',
+    },
   },
   {
     city: 'jeonju', name: '전주MBC', region: 'jeonbuk',
@@ -150,6 +171,11 @@ const MBC_LOCALS = [
     city: 'daejeon', name: '대전MBC', region: 'daejeon',
     sfm: 'https://ns1.tjmbc.co.kr/live_am/live_am.stream/playlist.m3u8',
     fm4u: 'https://ns1.tjmbc.co.kr/live_fm/live_fm.stream/playlist.m3u8',
+    schedule: {
+      format: 'cms',
+      sfm: 'https://tjmbc.co.kr/StandardFM/FM/{date}',
+      fm4u: 'https://tjmbc.co.kr/StandardFM/FM4U/{date}',
+    },
   },
   {
     city: 'cheongju', name: 'MBC충북', region: 'chungbuk',
@@ -160,6 +186,11 @@ const MBC_LOCALS = [
     city: 'chuncheon', name: '춘천MBC', region: 'gangwon',
     sfm: 'https://stream.chmbc.co.kr/radio1/fm1_aac/playlist.m3u8',
     fm4u: 'https://stream.chmbc.co.kr/live_radio2/fm1/playlist.m3u8',
+    schedule: {
+      format: 'chuncheon',
+      sfm: 'https://chmbc.co.kr/guide2/channel/radio2/date/{date}',
+      fm4u: 'https://chmbc.co.kr/guide2/channel/radio/date/{date}',
+    },
   },
   {
     city: 'wonju', name: '원주MBC', region: 'gangwon',
@@ -170,11 +201,21 @@ const MBC_LOCALS = [
     city: 'gangneung', name: 'MBC강원영동', region: 'gangwon',
     sfm: 'http://123.254.72.24:1935/amlive/livestream/playlist.m3u8',
     fm4u: 'http://123.254.72.24:1935/fmlive/livestream/playlist.m3u8',
+    schedule: {
+      format: 'gangneung',
+      sfm: 'https://www.mbceg.co.kr/schedule/cp_depart?g=am&d={weekday}&a=g',
+      fm4u: 'https://www.mbceg.co.kr/schedule/cp_depart?g=fm&d={weekday}&a=g',
+    },
   },
   {
     city: 'jeju', name: '제주MBC', region: 'jeju',
     sfm: 'https://onairfm.jejumbc.com/hls/onairfmjejumbc/index.m3u8',
     fm4u: 'https://onairsfm.jejumbc.com/hls/onairsfmjejumbc/1_2/index.m3u8',
+    schedule: {
+      format: 'cms',
+      sfm: 'https://jejumbc.com/FMTimetable/FM/{date}',
+      fm4u: 'https://jejumbc.com/FMTimetable/FM4U/{date}',
+    },
   },
 ];
 
@@ -185,6 +226,9 @@ const MBC_DESC = {
   chm: '24시간 논스톱 음악',
   bora: '표준FM·FM4U 영상',
 };
+
+const localMeta = ({ schedule }, channel) =>
+  schedule ? { meta: { provider: 'mbcLocal', format: schedule.format, url: schedule[channel] } } : {};
 
 function mbcStations() {
   const list = [
@@ -212,11 +256,11 @@ function mbcStations() {
     list.push(
       {
         id: `mbc-sfm-${local.city}`, name: `${local.name} 표준FM`, desc: MBC_DESC.sfm,
-        group: G.MBC, regions: [local.region], source: local.sfm,
+        group: G.MBC, regions: [local.region], source: local.sfm, ...localMeta(local, 'sfm'),
       },
       {
         id: `mbc-fm4u-${local.city}`, name: `${local.name} FM4U`, desc: MBC_DESC.fm4u,
-        group: G.MBC, regions: [local.region], source: local.fm4u,
+        group: G.MBC, regions: [local.region], source: local.fm4u, ...localMeta(local, 'fm4u'),
       },
     );
   }

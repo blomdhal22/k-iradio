@@ -65,6 +65,7 @@ npm run cf:check   # 배포 설정 검증(실제 배포 안 함)
 | `src/stations.js` | 채널 데이터입니다. `source`가 문자열이면 고정 URL이고, 객체면 해석기를 거칩니다. |
 | `src/resolvers.js` | KBS·MBC·SBS·EBS·AFN의 토큰 URL을 받아 오고, 부산MBC의 날짜코드 URL을 만듭니다. |
 | `src/nowplaying.js` | KBS·MBC·SBS·CBS의 지금 프로그램 이름(과 진행자)을, MBC는 방금 나온 곡도 가져옵니다. |
+| `src/mbclocal.js` | 지역 MBC 8곳의 홈페이지 편성표를 읽어 지금 프로그램을 찾습니다. |
 | `src/cache.js` | 토큰 URL을 재사용하는 메모리 캐시입니다. 보관 시간은 주소의 만료 시각에 맞춰 최대 12시간입니다(`src/resolvers.js`의 `cacheTtlMs`). `fresh=1`이 와도 받은 지 1분이 안 된 주소는 그대로 줍니다. |
 | `public/` | 화면(HTML·CSS·JS)입니다. HLS는 hls.js로, MP3·AAC는 `<audio>`로 바로 재생합니다. |
 | `scripts/check-streams.js` | 위의 채널 점검 스크립트입니다. |

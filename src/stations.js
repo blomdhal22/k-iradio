@@ -539,8 +539,14 @@ function parseFreq(text) {
   return { band: m[1], value: m[2], area: m[3] };
 }
 
+// AM은 FM이 없는 채널만 둔다(04 ADR-25).
 function withFreq(stations) {
-  return stations.map((s) => (FREQ[s.id] ? { ...s, freq: FREQ[s.id].map(parseFreq) } : s));
+  return stations.map((s) => {
+    if (!FREQ[s.id]) return s;
+    const freq = FREQ[s.id].map(parseFreq);
+    if (freq.some((f) => f.band === 'AM') && freq.some((f) => f.band === 'FM')) throw new Error(`freq.js: FM이 있는 채널에 AM '${s.id}'`);
+    return { ...s, freq };
+  });
 }
 
 export function findStation(id) {

@@ -159,11 +159,27 @@ async function handleListen(id, env) {
   }
 }
 
+// 보이는 라디오가 지금 나오는지: true | false. 보이는 라디오가 없는 채널이거나 확인하지 못하면 null.
+// 전환 버튼을 누를 때와 같은 확인(30초 재사용)이라, 곧이어 버튼을 누르면 방송사에 다시 묻지 않는다.
+async function boraOnAir(station) {
+  if (!station.bora) return null;
+  try {
+    await videoUrl(station.bora, `${station.id}:bora`, false);
+    return true;
+  } catch (err) {
+    return err instanceof OffAirError ? false : null;
+  }
+}
+
 async function handleNowPlaying(id, features) {
   const station = findStation(id);
   if (!station) return json(404, { error: '없는 채널입니다.' });
   try {
-    return json(200, await getNowPlaying(station.meta, { withSong: features.song }));
+    const [info, bora] = await Promise.all([
+      getNowPlaying(station.meta, { withSong: features.song }),
+      boraOnAir(station),
+    ]);
+    return json(200, { ...info, bora });
   } catch (err) {
     console.error(`[nowplaying] ${id}: ${err.message}`);
     return json(502, { error: '방송 정보를 가져오지 못했습니다.' });

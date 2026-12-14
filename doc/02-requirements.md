@@ -34,7 +34,7 @@
 |---|---|---|
 | FR-13 | 현재 스트림 URL을 클립보드에 복사한다. | 필수 |
 | FR-14 | 현재 스트림을 새 탭에서 연다. | 필수 |
-| FR-15 | 보이는 라디오를 지원하는 채널에서 영상과 일반 라디오를 오갈 수 있다. 지원하지 않는 채널에서는 버튼을 숨긴다. | 필수 |
+| FR-15 | 보이는 라디오를 지원하는 채널에서 영상과 일반 라디오를 오갈 수 있다. 지원하지 않는 채널에서는 버튼을 숨긴다. 재생 중에는 지금 영상이 나오는지를 전환 버튼에 표시한다(방송 정보와 같은 때 확인, FR-20). | 필수 |
 | FR-16 | 영상 전용 채널(MBC 보이는 라디오)은 영상으로 재생한다. | 필수 |
 | FR-20 | 재생 중에는 지금 방송 중인 프로그램 이름(과 진행자)을, 방송사가 곡 정보를 주면 방금 나온 곡을 채널명 아래에 보여 준다. 프로그램 이름은 재생을 시작할 때와 프로그램이 끝날 때 새로 받고, 곡 정보는 30초마다 갱신한다. 정보를 주지 않는 채널은 표시하지 않는다. 탭이 보이지 않는 동안은 갱신을 멈추고, 다시 보이면 바로 갱신한다. 기능 스위치 `FEATURE_NOW_PLAYING`(프로그램 이름)·`FEATURE_SONG_INFO`(곡 정보)로 끌 수 있다(로컬 Node는 둘 다 기본 켬, Cloudflare 배포는 프로그램 이름만 켬, 04 ADR-15·ADR-21). | 선택 |
 
@@ -91,7 +91,7 @@
 | FR-12 | 07 §6 | `public/app.js` `setupMediaSession` | TC-MAN-03 |
 | FR-13 | 07 §4 | `public/app.js` `copyText` | TC-UI-14 |
 | FR-14 | 07 §4 | `public/app.js` `openBtn` | TC-MAN-04 |
-| FR-15 | 06 §6, 07 §4 | `src/stations.js` `bora`, `src/resolvers.js` `resolveVideoSource`·`cbsBora`·`mbcBora`, `public/app.js` `boraBtn` | TC-UI-12, TC-UI-13, TC-UI-22, TC-UI-24, TC-UI-27, TC-API-06, TC-API-07, TC-API-14 |
+| FR-15 | 06 §6, 07 §2·§4, 05 §3, 04 ADR-22 | `src/stations.js` `bora`, `src/resolvers.js` `resolveVideoSource`·`cbsBora`·`mbcBora`, `src/api.js` `boraOnAir`, `public/app.js` `boraBtn`·`renderBoraButton` | TC-UI-12, TC-UI-13, TC-UI-22, TC-UI-24, TC-UI-27, TC-UI-38, TC-API-06, TC-API-07, TC-API-14, TC-API-26 |
 | FR-16 | 06 §6 | `src/stations.js` `video`, `src/resolvers.js` `mbcBora`·`mbcCurrentBora` | TC-STR-01, TC-UI-23, TC-UI-27 |
 | FR-17 | 06 §5 | `src/resolvers.js` | TC-API-03, TC-API-04, TC-STR-01 |
 | FR-18 | 05 | `src/api.js`, `server.js`, `src/worker.js` | TC-API-01~09, TC-API-12, TC-API-21, TC-CF-02 |

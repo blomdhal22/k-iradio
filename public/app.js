@@ -46,7 +46,8 @@ const state = {
   media: null, // 지금 쓰는 <audio> 또는 <video>
   phase: 'idle', // idle | loading | playing | stopped | error
   onFatal: null, // 재생 중 복구할 수 없는 오류가 났을 때 부를 함수
-  nowPlaying: null, // { stationId, program, song } 지금 프로그램·곡 정보
+  nowPlaying: null, // { stationId, program, song, bora } 지금 프로그램·곡 정보, 보이는 라디오가 나오는지
+  features: {}, // 서버의 기능 스위치(/api/stations의 features)
   muted: false, // 음소거. 새로고침하면 풀린다(볼륨 값만 기억한다).
   lastVolume: 0.8, // 0이 아닌 마지막 볼륨. 볼륨 0에서 음소거를 풀 때 되돌릴 값
 };
@@ -184,7 +185,7 @@ function updateControls() {
   els.copyBtn.disabled = !state.url;
   els.openBtn.disabled = !state.url;
   els.boraBtn.hidden = !station?.hasBora;
-  els.boraBtn.textContent = state.bora ? '일반 라디오로 전환' : '보이는 라디오로 전환';
+  renderBoraButton();
 
   for (const btn of els.channelList.querySelectorAll('.channel')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.id === station?.id));
@@ -484,6 +485,8 @@ async function tune(station, bora = false, { retried = false, url: knownUrl } = 
 // 지금 프로그램·곡 정보: 재생을 시작할 때 묻고, 그다음은 프로그램이 끝날 때 다음 프로그램을 묻는다.
 // 서버가 프로그램이 끝날 때까지 남은 초(program.secondsLeft)를 함께 주므로 정해진 간격으로 묻지 않는다.
 // 곡 정보를 주는 채널(hasSong, 곡 정보 스위치를 켠 서버에서만)은 곡이 자주 바뀌어 30초마다 묻는다.
+// 보이는 라디오 채널은 같은 응답의 bora로 지금 영상이 나오는지 받아 전환 버튼에 표시한다. 영상은 보통
+// 프로그램 단위로 켜지고 꺼지므로 따로 묻지 않는다. 프로그램 정보가 없는 채널(iFM)은 재생을 시작할 때만 묻는다.
 // 탭이 안 보이는 동안(다른 탭, 창 최소화, 화면 잠금)은 묻지 않고, 다시 보이면 바로 새로 받는다.
 // ---------------------------------------------------------------------------
 
@@ -492,8 +495,14 @@ const PROGRAM_STALE_RETRY_MS = 60_000; // 끝난 프로그램이 아직 나오�
 const PROGRAM_UNKNOWN_RETRY_MS = 10 * 60_000; // 끝 시각을 모르거나 요청이 실패하면 10분 뒤 다시
 const SONG_INTERVAL_MS = 30_000;
 
+// 방송 정보를 물을 채널인지: 프로그램 정보가 있거나, 방송 정보를 켠 서버의 보이는 라디오 채널
+const wantsNowPlaying = (station) =>
+  Boolean(station?.hasNowPlaying || (station?.hasBora && state.features.nowPlaying));
+
 // 다음에 물을 때까지 기다릴 시간(ms). info는 방금 받은 응답(실패했으면 null).
+// null이면 다음 차례를 잡지 않는다(탭이 다시 보일 때만 묻는다).
 function nextNowPlayingDelay(station, info) {
+  if (!station.hasNowPlaying) return null; // 보이는 라디오 여부만 묻는 채널
   const left = info?.program?.secondsLeft;
   let delay;
   if (typeof left !== 'number') delay = PROGRAM_UNKNOWN_RETRY_MS;
@@ -516,6 +525,18 @@ function renderNowPlaying() {
   els.nowSong.hidden = !song;
 }
 
+// 보이는 라디오 전환 버튼: 지금 영상이 나오는지 알면 표시한다(나옴: 강조색과 점, 안 나옴: 흐리게).
+// 안 나온다고 표시돼도 누를 수 있다. 누르면 다시 확인하고, 그래도 없으면 알림만 보여 준다.
+function renderBoraButton() {
+  const { station, nowPlaying } = state;
+  const onAir = nowPlaying && nowPlaying.stationId === station?.id ? nowPlaying.bora : null;
+  const known = !state.bora && typeof onAir === 'boolean';
+  els.boraBtn.textContent = state.bora ? '일반 라디오로 전환' : known && !onAir ? '보이는 라디오 없는 시간' : '보이는 라디오로 전환';
+  els.boraBtn.classList.toggle('is-on-air', known && onAir);
+  els.boraBtn.classList.toggle('is-off-air', known && !onAir);
+  els.boraBtn.title = !known ? '' : onAir ? '지금 보이는 라디오가 방송 중입니다' : '지금은 보이는 라디오 방송 시간이 아닙니다. 누르면 다시 확인합니다';
+}
+
 function stopNowPlaying() {
   clearTimeout(nowPlayingTimer);
   nowPlayingTimer = null;
@@ -523,6 +544,7 @@ function stopNowPlaying() {
   if (state.nowPlaying) {
     state.nowPlaying = null;
     renderNowPlaying();
+    renderBoraButton();
     updateMediaSession();
   }
 }
@@ -534,7 +556,7 @@ function startNowPlaying() {
   const { station, seq } = state;
   // 같은 채널(보이는 라디오 전환, 재시도)이면 보이던 정보를 그대로 두고 새로 받는다.
   if (state.nowPlaying && state.nowPlaying.stationId !== station?.id) stopNowPlaying();
-  if (!station?.hasNowPlaying) return;
+  if (!wantsNowPlaying(station)) return;
 
   const poll = async () => {
     nowPlayingTimer = null;
@@ -549,12 +571,14 @@ function startNowPlaying() {
     if (info) {
       state.nowPlaying = { stationId: station.id, ...info };
       renderNowPlaying();
+      renderBoraButton();
       updateMediaSession();
     }
     // 탭이 안 보이면 다음 차례를 잡지 않는다. 다시 보이면 onVisibilityChange가 이어서 부른다.
-    if (!document.hidden) {
+    const delay = nextNowPlayingDelay(station, info);
+    if (!document.hidden && delay !== null) {
       clearTimeout(nowPlayingTimer); // 타이머는 언제나 하나만 둔다.
-      nowPlayingTimer = setTimeout(poll, nextNowPlayingDelay(station, info));
+      nowPlayingTimer = setTimeout(poll, delay);
     }
   };
   nowPlayingPoll = poll;
@@ -703,7 +727,12 @@ function bindEvents() {
       const url = await fetchStreamUrl(station, true);
       if (seq === state.seq) tune(station, true, { url });
     } catch (err) {
-      if (seq === state.seq) showToast(err.offAir ? err.message : '보이는 라디오 주소를 가져오지 못했습니다', 4000);
+      if (seq !== state.seq) return;
+      showToast(err.offAir ? err.message : '보이는 라디오 주소를 가져오지 못했습니다', 4000);
+      if (err.offAir && state.nowPlaying?.stationId === station.id) {
+        state.nowPlaying.bora = false; // 확인한 결과를 버튼 표시에도 반영한다.
+        renderBoraButton();
+      }
     } finally {
       els.boraBtn.disabled = false;
     }
@@ -750,6 +779,7 @@ async function init() {
     const data = await res.json();
     state.regions = data.regions;
     state.stations = data.stations;
+    state.features = data.features ?? {};
   } catch (err) {
     const box = document.createElement('p');
     box.className = 'error-box';

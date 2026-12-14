@@ -339,6 +339,28 @@ footer {
   cursor: default;
 }
 
+/* 보이는 라디오 전환 버튼: 지금 영상이 나오는지(방송 정보와 함께 받는다, 07 §2) */
+.actions .is-on-air {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.actions .is-on-air::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+}
+
+.actions .is-off-air {
+  border-style: dashed;
+  color: var(--muted);
+}
+
 .actions .ghost {
   margin-left: auto;
   border-color: transparent;

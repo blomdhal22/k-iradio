@@ -11,7 +11,7 @@ import { REGIONS } from './regions.js';
 import { STATIONS, findStation } from './stations.js';
 import { resolveSource, resolveVideoSource, isDynamic, cacheTtlMs, OffAirError } from './resolvers.js';
 import { TtlCache } from './cache.js';
-import { getNowPlaying } from './nowplaying.js';
+import { getNowPlaying, hasSongInfo } from './nowplaying.js';
 
 // fresh=1(주소를 새로 받아 달라는 요청)이 와도, 그 채널 주소를 받은 지 1분이 안 됐으면 방금 받은 주소를 준다.
 // 재생 실패 뒤 한 번 다시 시도하는 원래 용도에는 지장이 없고, 같은 요청을 되풀이해서
@@ -24,12 +24,16 @@ export const VIDEO_CACHE_MS = 30_000;
 const videoCache = new TtlCache(VIDEO_CACHE_MS); // 키 → { url } | { offAir: 메시지 }
 
 // 기능 스위치: C의 #ifdef처럼 실행 환경(배포)마다 기능을 켜고 끈다. 값은 on(기본) | off.
-//   FEATURE_NOW_PLAYING  지금 프로그램·곡 정보(/api/nowplaying). 재생 중 30초마다 요청이 생겨
+//   FEATURE_NOW_PLAYING  지금 프로그램 이름(/api/nowplaying). 화면은 재생을 시작할 때와 프로그램이 끝날 때만
+//                        묻는다(1시간 듣는 동안 1~2건).
+//   FEATURE_SONG_INFO    방금 나온 곡(MBC 본사). 곡은 몇 분마다 바뀌어 재생 중 30초마다 요청이 생기고,
 //                        Worker 하루 요청 한도의 대부분을 차지하므로 Cloudflare 배포에서는 끈다.
+//                        FEATURE_NOW_PLAYING이 꺼져 있으면 함께 꺼진다.
 // Node 서버는 환경 변수, Worker는 wrangler.jsonc의 vars에서 읽는다(get(name) → 문자열 | undefined).
 export function readFeatures(get) {
   const isOn = (name) => !/^(off|false|0)$/i.test(String(get(name) ?? '').trim());
-  return { nowPlaying: isOn('FEATURE_NOW_PLAYING') };
+  const nowPlaying = isOn('FEATURE_NOW_PLAYING');
+  return { nowPlaying, song: nowPlaying && isOn('FEATURE_SONG_INFO') };
 }
 const ALL_FEATURES = readFeatures(() => undefined);
 
@@ -44,11 +48,23 @@ const stationList = STATIONS.map(({ id, name, desc, group, regions, source, bora
   hasBora: Boolean(bora),
   video: Boolean(video),
   hasNowPlaying: Boolean(meta),
+  hasSong: hasSongInfo(meta),
   // 방송사가 http:// 주소만 주는 채널. HTTPS 페이지에서는 브라우저가 막는다(혼합 콘텐츠).
   httpOnly: typeof source === 'string' && source.startsWith('http://'),
 }));
-// 방송 정보를 끈 환경: 화면은 hasNowPlaying이 false인 채널에 방송 정보를 묻지 않는다.
-const stationListWithoutNowPlaying = stationList.map((s) => ({ ...s, hasNowPlaying: false }));
+// 기능 스위치를 목록에 반영한다. 화면은 hasNowPlaying이 false인 채널에 방송 정보를 묻지 않고,
+// hasSong이 false인 채널은 곡이 바뀌기를 기다리며 자주 묻지 않는다.
+const stationListByFeatures = new Map(); // 'nowPlaying:song' → 목록
+function stationListFor({ nowPlaying, song }) {
+  const key = `${nowPlaying}:${song}`;
+  if (!stationListByFeatures.has(key)) {
+    stationListByFeatures.set(
+      key,
+      stationList.map((s) => ({ ...s, hasNowPlaying: nowPlaying && s.hasNowPlaying, hasSong: song && s.hasSong })),
+    );
+  }
+  return stationListByFeatures.get(key);
+}
 
 function json(status, body) {
   return new Response(JSON.stringify(body), {
@@ -143,11 +159,11 @@ async function handleListen(id, env) {
   }
 }
 
-async function handleNowPlaying(id) {
+async function handleNowPlaying(id, features) {
   const station = findStation(id);
   if (!station) return json(404, { error: '없는 채널입니다.' });
   try {
-    return json(200, await getNowPlaying(station.meta));
+    return json(200, await getNowPlaying(station.meta, { withSong: features.song }));
   } catch (err) {
     console.error(`[nowplaying] ${id}: ${err.message}`);
     return json(502, { error: '방송 정보를 가져오지 못했습니다.' });
@@ -163,8 +179,7 @@ export async function handleApi(request, { store, allowFresh = async () => true,
   }
 
   if (pathname === '/api/stations') {
-    const stations = features.nowPlaying ? stationList : stationListWithoutNowPlaying;
-    return json(200, { regions: REGIONS, stations, features });
+    return json(200, { regions: REGIONS, stations: stationListFor(features), features });
   }
 
   const streamMatch = pathname.match(/^\/api\/stream\/([\w-]+)$/);
@@ -177,7 +192,7 @@ export async function handleApi(request, { store, allowFresh = async () => true,
   if (nowMatch) {
     // 꺼져 있으면 방송사에 묻지 않고, 그런 API가 없는 것처럼 답한다.
     if (!features.nowPlaying) return json(404, { error: '이 서버는 방송 정보를 제공하지 않습니다.' });
-    return handleNowPlaying(nowMatch[1]);
+    return handleNowPlaying(nowMatch[1], features);
   }
 
   return json(404, { error: '없는 API입니다.' });

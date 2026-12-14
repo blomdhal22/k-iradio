@@ -214,12 +214,14 @@ KST(UTC+9) 기준 오늘 날짜 `yymmdd`의 각 숫자를 아래 문자로 바�
 
 | 제공자 | 옵션 | 쓰는 채널 | 가져오는 것 | 캐시 |
 |---|---|---|---|---|
-| `kbs` | `code`(21~26), `local`(본사 `00`, 지역국은 주소 코드 앞부분) | KBS 46개 전부 | 프로그램, 진행자, 시각 | 60초 |
+| `kbs` | `code`(21~26, `wink11`, `I92`), `local`(본사 `00`, 지역국은 주소 코드 앞부분) | KBS 48개 전부 | 프로그램, 진행자, 시각 | 60초 |
 | `mbc` | `channel`(`STFM`·`FM4U`·`CHAM`) | `mbc-sfm`, `mbc-fm4u`, `mbc-chm` | 주간 편성표에서 KST 요일·시각으로 프로그램을 찾는다(끝 시각이 시작보다 작으면 자정까지). 곡 API에서 방금 나온 곡(10분 이내) | 편성표 1시간, 곡 20초 |
 | `mbcBora` | 없음 | `mbc-bora` | 지금 영상이 나가는 프로그램 `제목 (채널)` | 없음 |
 | `sbs` | `channel`(`S07`·`S08`·`S19`) | `sbs-powerfm`, `sbs-lovefm`, `sbs-gorealra` | 프로그램, 진행자(`DJ ` 접두어 제거), 시각 | 60초 |
 | `cbs` | `channel`(`fm`·`musicfm`·`joy4u`) | `cbs-sfm`, `cbs-mfm`, `cbs-joy4u` | 하루 편성표에서 프로그램 | KST 날짜 단위(`cbsBora`와 공유) |
 
-- 결과 형식: `{ program: { title, host, start, end } | null, song: string | null }`
+- 결과 형식: `{ program: { title, host, start, end, secondsLeft } | null, song: string | null }`
+- `secondsLeft`(끝날 때까지 남은 초)는 제공자가 아니라 `getNowPlaying`이 `start`·`end`로 계산한다(`secondsLeft()`). 화면은 이 시간이 지나면 다음 프로그램을 묻는다(04 ADR-21).
+- 곡 정보는 `mbc` 제공자만 준다(`hasSongInfo`). 곡 정보 스위치가 꺼져 있으면 곡 API를 부르지 않는다.
 - `meta`가 없는 채널(지역 MBC·민방, EBS, CBS 지역국, TBN, 종교·외국어 방송 등)은 둘 다 `null`이고, 화면은 줄을 숨긴다.
 - 새 방송사를 넣으려면 `PROVIDERS`에 함수를 추가하고 `stations.js`의 채널에 `meta`를 단다.

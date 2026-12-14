@@ -481,11 +481,27 @@ async function tune(station, bora = false, { retried = false, url: knownUrl } = 
 }
 
 // ---------------------------------------------------------------------------
-// 지금 프로그램·곡 정보: 재생하는 동안 30초마다 서버에 묻는다.
+// 지금 프로그램·곡 정보: 재생을 시작할 때 묻고, 그다음은 프로그램이 끝날 때 다음 프로그램을 묻는다.
+// 서버가 프로그램이 끝날 때까지 남은 초(program.secondsLeft)를 함께 주므로 정해진 간격으로 묻지 않는다.
+// 곡 정보를 주는 채널(hasSong, 곡 정보 스위치를 켠 서버에서만)은 곡이 자주 바뀌어 30초마다 묻는다.
 // 탭이 안 보이는 동안(다른 탭, 창 최소화, 화면 잠금)은 묻지 않고, 다시 보이면 바로 새로 받는다.
 // ---------------------------------------------------------------------------
 
-const NOW_PLAYING_INTERVAL_MS = 30_000;
+const PROGRAM_END_MARGIN_MS = 5_000; // 방송사 쪽 전환이 조금 늦을 수 있어 끝 시각에서 몇 초 지나서 묻는다.
+const PROGRAM_STALE_RETRY_MS = 60_000; // 끝난 프로그램이 아직 나오면 1분 뒤 다시
+const PROGRAM_UNKNOWN_RETRY_MS = 10 * 60_000; // 끝 시각을 모르거나 요청이 실패하면 10분 뒤 다시
+const SONG_INTERVAL_MS = 30_000;
+
+// 다음에 물을 때까지 기다릴 시간(ms). info는 방금 받은 응답(실패했으면 null).
+function nextNowPlayingDelay(station, info) {
+  const left = info?.program?.secondsLeft;
+  let delay;
+  if (typeof left !== 'number') delay = PROGRAM_UNKNOWN_RETRY_MS;
+  else if (left <= 0) delay = PROGRAM_STALE_RETRY_MS;
+  else delay = left * 1000 + PROGRAM_END_MARGIN_MS;
+  return station.hasSong ? Math.min(delay, SONG_INTERVAL_MS) : delay;
+}
+
 let nowPlayingTimer = null;
 let nowPlayingPoll = null; // 지금 채널의 갱신 함수. 탭이 다시 보이면 이어서 부른다.
 
@@ -522,20 +538,23 @@ function startNowPlaying() {
 
   const poll = async () => {
     nowPlayingTimer = null;
+    let info = null;
     try {
       const res = await fetch(`/api/nowplaying/${encodeURIComponent(station.id)}`);
-      if (res.ok && seq === state.seq) {
-        state.nowPlaying = { stationId: station.id, ...(await res.json()) };
-        renderNowPlaying();
-        updateMediaSession();
-      }
+      if (res.ok) info = await res.json();
     } catch {
-      // 다음 차례에 다시 묻는다.
+      // 실패하면 보이던 정보를 두고 나중에 다시 묻는다.
+    }
+    if (seq !== state.seq) return; // 그새 다른 채널로 바뀌었거나 멈췄다.
+    if (info) {
+      state.nowPlaying = { stationId: station.id, ...info };
+      renderNowPlaying();
+      updateMediaSession();
     }
     // 탭이 안 보이면 다음 차례를 잡지 않는다. 다시 보이면 onVisibilityChange가 이어서 부른다.
-    if (seq === state.seq && !document.hidden) {
+    if (!document.hidden) {
       clearTimeout(nowPlayingTimer); // 타이머는 언제나 하나만 둔다.
-      nowPlayingTimer = setTimeout(poll, NOW_PLAYING_INTERVAL_MS);
+      nowPlayingTimer = setTimeout(poll, nextNowPlayingDelay(station, info));
     }
   };
   nowPlayingPoll = poll;

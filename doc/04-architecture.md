@@ -219,7 +219,8 @@ Cloudflare Worker도 흐름이 같다. 캐시를 isolate 메모리에서 먼저 
 |---|---|---|
 | `PORT` | `3000` | 서버 포트 |
 | `HOST` | `127.0.0.1` | 바인딩 주소 |
-| `FEATURE_NOW_PLAYING` | `on` | 지금 프로그램·곡 정보. `off`(또는 `false`, `0`)이면 끈다(ADR-15). Worker는 `wrangler.jsonc`의 `vars`에서 읽고, 배포 값은 `off` |
+| `FEATURE_NOW_PLAYING` | `on` | 지금 프로그램 이름. `off`(또는 `false`, `0`)이면 끈다(ADR-15). Worker는 `wrangler.jsonc`의 `vars`에서 읽고, 배포 값은 `on`(2026-12-14부터, ADR-21) |
+| `FEATURE_SONG_INFO` | `on` | 방금 나온 곡(MBC 본사). `FEATURE_NOW_PLAYING`이 꺼져 있으면 함께 꺼진다. 배포 값은 `off`(ADR-21) |
 
 코드 안의 상수:
 
@@ -231,6 +232,7 @@ Cloudflare Worker도 흐름이 같다. 캐시를 isolate 메모리에서 먼저 
 | `src/api.js` | `FRESH_MIN_INTERVAL_MS` | 60초. 이보다 최근에 받은 주소는 `fresh=1`이어도 그대로 줌 |
 | `src/api.js` | `VIDEO_CACHE_MS` | 30초. 영상 주소와 "영상 없음" 결과 재사용 |
 | `src/worker.js` | `KV_MIN_TTL_MS` | 60초. KV가 받는 최소 만료 시간. 이보다 짧으면 메모리에만 둠 |
+| `public/app.js` | `PROGRAM_END_MARGIN_MS`, `PROGRAM_STALE_RETRY_MS`, `PROGRAM_UNKNOWN_RETRY_MS`, `SONG_INTERVAL_MS` | 5초, 1분, 10분, 30초. 방송 정보를 다시 묻는 시점(ADR-21) |
 
 Cloudflare 설정(`wrangler.jsonc`):
 
@@ -243,7 +245,8 @@ Cloudflare 설정(`wrangler.jsonc`):
 | `kv_namespaces` | `STREAM_CACHE` (id 없음) | 첫 배포 때 Cloudflare가 만들어 연결(자동 프로비저닝) |
 | `ratelimits` | `FRESH_LIMITER`, 60초에 10번 | `fresh=1` IP별 제한 |
 | `observability.enabled` | `true` | Workers Logs |
-| `vars.FEATURE_NOW_PLAYING` | `off` | 배포에서 방송 정보를 끈다(ADR-15) |
+| `vars.FEATURE_NOW_PLAYING` | `on` | 배포에서도 프로그램 이름을 보인다(ADR-21. 2026-12-10~14에는 `off`, ADR-15) |
+| `vars.FEATURE_SONG_INFO` | `off` | 배포에서 곡 정보를 끈다(ADR-21) |
 | `workers_dev`, `preview_urls` | `true` | workers.dev 주소와 미리보기 주소. 배포할 때마다 이 값으로 맞춰진다 |
 | `routes` | `k-iradio.dhal.kr`, `custom_domain: true` | 자체 도메인. 배포할 때 DNS 레코드와 인증서가 자동으로 생긴다(ADR-18) |
 
@@ -329,6 +332,7 @@ Cloudflare 설정(`wrangler.jsonc`):
 - **결정**: C의 `#ifdef`처럼 실행 환경마다 기능을 켜고 끄는 스위치를 둔다. `FEATURE_NOW_PLAYING`(`on` 기본 | `off`)을 Node는 환경 변수에서, Worker는 `wrangler.jsonc`의 `vars`에서 읽는다(`src/api.js` `readFeatures`). 끄면 `/api/stations`가 모든 채널의 `hasNowPlaying`을 `false`로 주어 화면이 묻지 않고, `/api/nowplaying`은 방송사에 묻지 않고 404로 답한다. 목록에 `features`를 넣어 켜진 기능을 알린다. Cloudflare 배포는 `off`, 로컬 Node는 `on`이다.
 - **대안**: (1) 빌드 때 상수로 바꿔 넣기(wrangler `define`). 코드가 아예 빠지는 진짜 `#ifdef`에 가깝지만 Worker 번들에만 적용되고 Node 서버와 정적 파일(화면)에는 적용되지 않는다. (2) 요청 간격 늘리기. 요청이 줄 뿐 0이 되지 않는다. (3) 화면 코드에서 끄기. 배포마다 화면 파일을 따로 만들어야 한다.
 - **결과**: 배포에서는 Worker 요청이 페이지를 열 때 1건, 채널을 고를 때 1건 정도라 듣는 시간과 상관없이 하루 수만 번의 채널 선택까지 한도 안이다. 다시 켜려면 값만 바꿔 push한다. 엄밀히는 컴파일 때 코드를 빼는 `#ifdef`가 아니라 시작할 때 읽는 설정값이라, 같은 코드가 Node와 Worker에서 다르게 동작한다.
+- **개정**(2026-12-14): 방송 정보를 프로그램 이름과 곡 정보로 나누고, 프로그램 이름은 프로그램이 끝날 때만 묻게 바꿔 배포에서 다시 켰다. 배포에서 꺼 두는 것은 곡 정보뿐이다(ADR-21).
 
 ### ADR-16 화면 테마는 `<html data-theme>`와 `<head>` 인라인 스크립트로 정한다 (2026-12-10)
 - **상황**: 테마를 `app.js`(defer)에서 적용하면, 저장된 테마가 OS 설정과 다를 때 새로고침마다 첫 화면이 잠깐 다른 색으로 보인다(깜빡임).
@@ -360,3 +364,9 @@ Cloudflare 설정(`wrangler.jsonc`):
 - **결정**: `index.html`에 검색어가 들어간 제목·설명, `canonical`(대표 주소 `https://k-iradio.dhal.kr/`), Open Graph, JSON-LD(`WebSite`), 화면에 보이지 않는 `h1`을 넣는다. `public/robots.txt`(방송사 서버로 요청이 가는 `/api/stream`·`/api/listen`·`/api/nowplaying`은 수집 제외)와 `public/sitemap.xml`을 둔다. Google Search Console·네이버 서치어드바이저 등록은 계정이 필요해 사람이 한다(12 §10).
 - **대안**: (1) 채널마다 페이지를 만들어 "KBS 1FM 듣기" 같은 검색어로도 걸리게 하기(페이지·주소 설계가 커서 나중에). (2) workers.dev 주소를 자체 도메인으로 넘기기(canonical로 충분).
 - **결과**: 검색엔진이 대표 주소 하나만 색인한다. 탭 제목도 `{채널명} | k-iradio`로 바뀐다(07 §3). 일반 검색어 순위는 경쟁 사이트와 외부 링크에 달려 있어 보장되지 않는다.
+
+### ADR-21 프로그램 이름은 프로그램이 끝날 때 묻고, 배포에서는 곡 정보만 끈다 (2026-12-14)
+- **상황**: ADR-15로 배포에서는 방송 정보를 통째로 껐다. 그런데 프로그램은 보통 1시간 이상 이어지고, 방송사 API가 시작·끝 시각을 함께 준다(KBS·MBC·SBS·CBS 모두 `HH:MM`). 30초마다 묻던 것은 몇 분마다 바뀌는 곡 정보 때문이었다. KBS 온에어 페이지는 처음 열 때 한 번 받고 5분마다 다시 받는다(채널 설정 `meta_refresh_sec` 300, 2026-12-14 확인).
+- **결정**: 서버가 프로그램이 끝날 때까지 남은 초(`program.secondsLeft`, 서버 시계로 KST 계산)를 함께 준다. 화면은 재생을 시작할 때 한 번 묻고, 남은 시간 + 5초 뒤에 다음 프로그램을 묻는다. 그때 끝난 프로그램이 또 오면(`secondsLeft` 0) 1분 뒤, 끝 시각을 모르거나 요청이 실패하면 10분 뒤 다시 묻는다. 탭이 다시 보이면 한 번 묻는다. 곡 정보는 스위치 `FEATURE_SONG_INFO`로 따로 두고, 켜진 서버에서 곡 정보를 주는 채널(`hasSong`, MBC 본사 3채널)만 30초마다 묻는다. 배포는 `FEATURE_NOW_PLAYING=on`, `FEATURE_SONG_INFO=off`다.
+- **대안**: (1) KBS처럼 5분마다 묻기. 단순하지만 1시간에 12건이고, 바뀐 뒤 최대 5분 늦게 보인다. (2) 남은 시간을 화면이 계산하기. 사용자 기기 시계가 틀리면 어긋난다. (3) 방송사 API를 브라우저가 직접 부르기. KBS·SBS는 CORS를 허용하지만 MBC·CBS는 막혀 있어 방송사마다 길이 갈린다.
+- **결과**: 요청은 재생 시작 1건과 프로그램이 바뀔 때 1~2건이다(서버가 방송사 응답을 60초 캐시하므로 바뀐 직후 이전 프로그램이 오면 1분 뒤 한 번 더). 1시간 듣는 데 2~3건으로, 30초 방식(120건)의 약 1/50이다. 편성표에 없는 짧은 코너(뉴스·날씨 등)는 따로 보이지 않는다. 방송사가 끝 시각을 틀리게 주면 그만큼 늦거나 일찍 바뀐다. 다른 방송사에 방송 정보를 붙여도 묻는 시점은 이 규칙을 그대로 따른다.

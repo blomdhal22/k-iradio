@@ -101,7 +101,8 @@ server.listen(PORT, HOST, () => {
   const anyHost = HOST === '0.0.0.0' || HOST === '::';
   const shownHost = HOST === '127.0.0.1' || anyHost ? 'localhost' : HOST;
   console.log(`라디오 서버 실행 중: http://${shownHost}:${PORT}  (채널 ${STATIONS.length}개)`);
-  console.log(`  방송 정보(FEATURE_NOW_PLAYING): ${features.nowPlaying ? '켬' : '끔'}`);
+  console.log(`  프로그램 이름(FEATURE_NOW_PLAYING): ${features.nowPlaying ? '켬' : '끔'}`);
+  console.log(`  곡 정보(FEATURE_SONG_INFO): ${features.song ? '켬' : '끔'}`);
   if (anyHost) {
     for (const ip of lanAddresses()) console.log(`  같은 네트워크에서: http://${ip}:${PORT}`);
   }

@@ -92,3 +92,4 @@
 | 1.25 | 2026-12-11 | AFN 기본 주소를 고정 서버에서 StreamTheWorld 넘겨주기 주소로(고정 서버 3곳 모두 403). 06, 11 ISS-15. 10 TC-STR-10에 정기 점검 결과(안동MBC 복구) |
 | 1.26 | 2026-12-14 | 네이버 서치어드바이저 소유 확인 태그(`index.html`), 12 §10.2 |
 | 1.27 | 2026-12-14 | KBS 온에어 페이지와 대조: KBS WORLD 다국어·English 추가(173개), 지역 "음악FM"을 KBS 표기 "1FM"으로, 채널 카드에 설명 줄(클래식FM·해피FM·쿨FM 등). 05·06·07·10(TC-API-01, TC-UI-36)·12·README·index.html |
+| 1.28 | 2026-12-14 | 방송 정보: 프로그램 이름은 재생 시작과 프로그램이 끝날 때만 묻고(서버가 `secondsLeft` 제공) 배포에서도 켬, 곡 정보는 스위치 `FEATURE_SONG_INFO`로 나눠 배포에서 끔(04 ADR-21, ADR-15 개정). 02 FR-20·NFR-09, 05 `hasSong`·`features.song`·`secondsLeft`, 06 §10, 07 §2·§4, 09, 10 TC-API-25·TC-UI-37·TC-CF-13, 11 R-14·R-16, 12 §1·§2·§8.8, README |

@@ -34,6 +34,7 @@ GET /api/stations
       "hasBora": true,
       "video": false,
       "hasNowPlaying": true,
+      "hasSong": false,
       "httpOnly": false
     },
     {
@@ -44,10 +45,11 @@ GET /api/stations
       "hasBora": false,
       "video": false,
       "hasNowPlaying": false,
+      "hasSong": false,
       "httpOnly": false
     }
   ],
-  "features": { "nowPlaying": true }
+  "features": { "nowPlaying": true, "song": true }
 }
 ```
 
@@ -62,9 +64,11 @@ GET /api/stations
 | `stations[].regions` | string[] | 표시할 권역 id. `["*"]`는 모든 권역 |
 | `stations[].hasBora` | boolean | 보이는 라디오 지원 여부 |
 | `stations[].video` | boolean | 기본 소스가 영상 스트림인지 여부 |
-| `stations[].hasNowPlaying` | boolean | 지금 프로그램·곡 정보를 주는 채널인지 여부(§3). 방송 정보를 끈 서버(Cloudflare 배포)에서는 모두 `false`라 화면이 묻지 않는다 |
+| `stations[].hasNowPlaying` | boolean | 지금 프로그램·곡 정보를 주는 채널인지 여부(§3). 방송 정보를 끈 서버(`FEATURE_NOW_PLAYING=off`)에서는 모두 `false`라 화면이 묻지 않는다 |
+| `stations[].hasSong` | boolean | 곡 정보를 주는 채널인지 여부(MBC 본사 3채널). 화면은 이 채널만 30초마다 묻는다. 곡 정보를 끈 서버(`FEATURE_SONG_INFO=off`, Cloudflare 배포)에서는 모두 `false` |
 | `stations[].httpOnly` | boolean | 방송사가 `http://` 주소만 주는 채널(28개). HTTPS 페이지에서는 브라우저가 막으므로 화면이 새 탭에서 `/api/listen/{id}`를 연다(§2.1, 07 §4) |
-| `features.nowPlaying` | boolean | 이 서버에서 방송 정보(§3)가 켜져 있는지. 기능 스위치 `FEATURE_NOW_PLAYING`(04 ADR-15). 로컬 Node 기본 `true`, Cloudflare 배포 `false` |
+| `features.nowPlaying` | boolean | 이 서버에서 방송 정보(§3)가 켜져 있는지. 기능 스위치 `FEATURE_NOW_PLAYING`(04 ADR-15). 로컬 Node 기본 `true`, Cloudflare 배포 `true`(2026-12-14부터) |
+| `features.song` | boolean | 곡 정보가 켜져 있는지. 기능 스위치 `FEATURE_SONG_INFO`(04 ADR-21). 로컬 Node 기본 `true`, Cloudflare 배포 `false` |
 
 ## 2. 스트림 주소
 
@@ -152,18 +156,19 @@ GET /api/nowplaying/{id}
 
 | 상태 | 본문 | 경우 |
 |---|---|---|
-| 200 | `{ "program": { "title", "host", "start", "end" } \| null, "song": string \| null }` | 성공. 정보가 없는 채널은 둘 다 `null` |
+| 200 | `{ "program": { "title", "host", "start", "end", "secondsLeft" } \| null, "song": string \| null }` | 성공. 정보가 없는 채널은 둘 다 `null` |
 | 404 | `{ "error": "없는 채널입니다." }` | 없는 id |
 | 404 | `{ "error": "이 서버는 방송 정보를 제공하지 않습니다." }` | 방송 정보를 끈 서버(`FEATURE_NOW_PLAYING=off`, Cloudflare 배포). 방송사에 묻지 않는다 |
 | 502 | `{ "error": "방송 정보를 가져오지 못했습니다." }` | 방송사 API 오류. 서버 콘솔에 `[nowplaying] {id}: {원인}` |
 
 - `host`는 진행자(모르면 `null`), `start`·`end`는 `HH:MM`(KST).
-- `song`은 방금 나온 곡 `제목 - 가수`. MBC 본사 표준FM·FM4U만 준다. 등록된 지 10분이 넘은 곡은 지금 곡이 아니라고 보고 `null`.
-- 방송사 응답은 짧게 캐시한다(프로그램 60초, MBC 곡 20초, MBC 주간 편성표 1시간, CBS 편성표는 하루). 화면은 30초마다 다시 묻는다.
+- `secondsLeft`는 프로그램이 끝날 때까지 남은 초(서버 시계 기준). 이미 끝났으면 `0`, 끝 시각을 모르면 `null`. 자정을 넘기는 프로그램(`23:00`~`01:00`, 끝 `25:00`)도 계산한다.
+- `song`은 방금 나온 곡 `제목 - 가수`. MBC 본사 표준FM·FM4U만 준다. 등록된 지 10분이 넘은 곡은 지금 곡이 아니라고 보고 `null`. 곡 정보를 끈 서버(`FEATURE_SONG_INFO=off`, Cloudflare 배포)는 늘 `null`이고 MBC 곡 API를 부르지 않는다.
+- 방송사 응답은 짧게 캐시한다(프로그램 60초, MBC 곡 20초, MBC 주간 편성표 1시간, CBS 편성표는 하루). 화면은 재생을 시작할 때와 `secondsLeft` + 5초 뒤(프로그램이 바뀔 때) 다시 묻고, 곡 정보 채널(`hasSong`)은 30초마다 묻는다(07 §4, 04 ADR-21).
 
 ```
 $ curl -s localhost:3000/api/nowplaying/mbc-sfm
-{"program":{"title":"손태진의 트로트라디오","host":null,"start":"14:20","end":"16:00"},"song":"99881234 - 나영"}
+{"program":{"title":"손태진의 트로트라디오","host":null,"start":"14:20","end":"16:00","secondsLeft":3540},"song":"99881234 - 나영"}
 
 $ curl -s localhost:3000/api/nowplaying/ytn
 {"program":null,"song":null}

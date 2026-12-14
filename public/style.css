@@ -178,24 +178,21 @@ footer {
   text-overflow: ellipsis;
 }
 
+/* 둘째·셋째 줄은 비어 있어도 한 줄 자리를 둔다(재생 영역 높이 고정). */
 .now-program,
-.now-song {
+.now-meta {
+  min-height: 1.5em;
   font-size: 13px;
+  line-height: 1.5;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+/* 채널 설명과 곡은 흐리게 */
+.now-program.is-desc,
 .now-song {
   color: var(--muted);
-}
-
-.now-meta {
-  min-height: 1.4em;
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .now-status {

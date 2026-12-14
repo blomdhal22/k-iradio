@@ -18,7 +18,6 @@ const els = {
   toggleBtn: document.getElementById('toggleBtn'),
   nowTitle: document.getElementById('nowTitle'),
   nowProgram: document.getElementById('nowProgram'),
-  nowSong: document.getElementById('nowSong'),
   nowStatus: document.getElementById('nowStatus'),
   nowMeta: document.querySelector('.now-meta'),
   nowFreq: document.getElementById('nowFreq'),
@@ -218,6 +217,7 @@ function updateControls() {
   els.toggleBtn.setAttribute('aria-label', active ? '정지' : '재생');
 
   els.nowTitle.textContent = station ? station.name : '채널을 선택해 주세요';
+  renderNowPlaying(); // 채널이 바뀌면 둘째 줄(설명)도 바뀐다
   renderFreq();
   document.title = station && state.phase !== 'idle' ? `${station.name} | k-iradio` : SITE_TITLE;
 
@@ -570,15 +570,28 @@ function nextNowPlayingDelay(station, info) {
 let nowPlayingTimer = null;
 let nowPlayingPoll = null; // 지금 채널의 갱신 함수. 탭이 다시 보이면 이어서 부른다.
 
+// 둘째 줄은 늘 자리를 둔다(재생 영역 높이 고정, 04 ADR-29). 프로그램(· ♪ 곡) → 채널 설명(흐리게) → 빈 줄.
 function renderNowPlaying() {
-  const { program, song } = state.nowPlaying ?? {};
+  const { station, nowPlaying } = state;
+  const { program, song } = nowPlaying && nowPlaying.stationId === station?.id ? nowPlaying : {};
   const programText = program ? [program.title, program.host].filter(Boolean).join(' · ') : '';
-  els.nowProgram.textContent = programText;
-  els.nowProgram.title = program?.start && program?.end ? `${programText} (${program.start}~${program.end})` : programText;
-  els.nowProgram.hidden = !programText;
-  els.nowSong.textContent = song ? `♪ ${song}` : '';
-  els.nowSong.title = song ?? '';
-  els.nowSong.hidden = !song;
+  const line = els.nowProgram;
+  const fallback = !programText && !song;
+  line.classList.toggle('is-desc', fallback);
+  if (fallback) {
+    line.textContent = station?.desc ?? '';
+    line.title = '';
+    return;
+  }
+  line.replaceChildren(programText);
+  if (song) {
+    const songEl = document.createElement('span');
+    songEl.className = 'now-song';
+    songEl.textContent = `${programText ? ' · ' : ''}♪ ${song}`;
+    line.append(songEl);
+  }
+  const time = program?.start && program?.end ? ` (${program.start}~${program.end})` : '';
+  line.title = [programText && programText + time, song && `♪ ${song}`].filter(Boolean).join('\n');
 }
 
 let boraChecking = false; // 전환 버튼을 눌러 영상 주소를 받는 중

@@ -11,7 +11,7 @@
 //   meta     (선택) 지금 프로그램·곡 정보를 가져올 곳. nowplaying.js의 { provider, ...옵션 }
 //   freq     (자동) freq.js의 송출 주파수. [{ band: 'FM' | 'AM', value, area, region? }]. region은 전국 채널만
 
-import { FREQ } from './freq.js';
+import { AREA_REGION, FREQ } from './freq.js';
 import { REGIONS } from './regions.js';
 
 const ALL = ['*'];
@@ -540,7 +540,7 @@ function parseFreq(text) {
   return { band: m[1], value: m[2], area: m[3] };
 }
 
-// 배열은 그대로, 전국 채널의 권역별 객체는 항목마다 region을 붙여 편다. AM은 FM이 없는 채널만 둔다(04 ADR-25).
+// 배열은 그대로(FM은 채널 권역 안의 지역만), 전국 채널의 권역별 객체는 항목마다 region을 붙여 편다. AM은 FM이 없는 채널만 둔다(04 ADR-25).
 function withFreq(stations) {
   const regionIds = new Set(REGIONS.map((r) => r.id));
   return stations.map((s) => {
@@ -549,6 +549,13 @@ function withFreq(stations) {
     let freq;
     if (Array.isArray(data)) {
       freq = data.map(parseFreq);
+      if (!s.regions.includes('*')) {
+        for (const f of freq.filter((f) => f.band === 'FM')) {
+          const region = AREA_REGION.get(f.area);
+          if (!region) throw new Error(`freq.js: AREA_REGION에 없는 지역 '${f.area}' (${s.id})`);
+          if (!s.regions.includes(region)) throw new Error(`freq.js: 권역 밖 주파수 '${f.area}' (${s.id})`);
+        }
+      }
     } else {
       if (!s.regions.includes('*')) throw new Error(`freq.js: 권역별 주파수는 전국 채널만 '${s.id}'`);
       freq = Object.entries(data).flatMap(([region, list]) => {

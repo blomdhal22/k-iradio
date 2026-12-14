@@ -37,7 +37,7 @@
 | FR-15 | 보이는 라디오를 지원하는 채널에서 영상과 일반 라디오를 오갈 수 있다. 전환 버튼은 음소거 왼쪽의 아이콘이고, 지원하지 않는 채널에서는 비활성(흐림)으로 둔다. 재생 중에는 지금 영상이 나오는지를 전환 버튼의 색과 비활성으로 표시한다(방송 정보와 같은 때 확인, FR-20). | 필수 |
 | FR-16 | 영상 전용 채널(MBC 보이는 라디오)은 영상으로 재생한다. | 필수 |
 | FR-20 | 재생 중에는 지금 방송 중인 프로그램 이름(과 진행자)을, 방송사가 곡 정보를 주면 방금 나온 곡을 채널명 아래에 보여 준다. 프로그램 이름은 재생을 시작할 때와 프로그램이 끝날 때 새로 받고, 곡 정보는 30초마다 갱신한다. 정보를 주지 않는 채널이나 정보를 받기 전에는 그 자리에 채널 설명을 보여, 채널을 바꿔도 재생 영역 높이가 바뀌지 않게 한다(04 ADR-29). 탭이 보이지 않는 동안은 갱신을 멈추고, 다시 보이면 바로 갱신한다. 기능 스위치 `FEATURE_NOW_PLAYING`(프로그램 이름)·`FEATURE_SONG_INFO`(곡 정보)로 끌 수 있다(로컬 Node는 둘 다 기본 켬, Cloudflare 배포는 프로그램 이름만 켬, 04 ADR-15·ADR-21). | 선택 |
-| FR-25 | 재생 바의 상태 뒤에 채널의 송출 주파수를 흐린 글씨로 보여 준다(채널 목록에는 넣지 않는다). 2개까지는 모두, 3개 이상은 대표 하나와 개수(`외 N`)로 보이고, 한 줄에 안 들어가면 더 짧게 줄이다가 그래도 안 되면 숨긴다. 누르면 지역별 전체 목록을 알림으로, 마우스를 올리면 툴팁으로 보인다. 오류일 때는 숨긴다. 출처에서 확인한 값만 적고, 인터넷 전용 채널은 표시하지 않는다(04 ADR-25). | 선택 |
+| FR-25 | 재생 바의 상태 뒤에 채널의 송출 주파수를 흐린 글씨로 보여 준다(채널 목록에는 넣지 않는다). 2개까지는 모두, 3개 이상은 대표 하나와 개수(`외 N`)로 보이고, 한 줄에 안 들어가면 더 짧게 줄이다가 그래도 안 되면 숨긴다. 누르면 지역별 전체 목록을 알림으로, 마우스를 올리면 툴팁으로 보인다. 오류일 때는 숨긴다. 출처에서 확인한 값만 적고, 인터넷 전용 채널은 표시하지 않는다(04 ADR-25). 전국 채널이 아니면 채널이 속한 권역의 주파수만 적는다(04 ADR-30). | 선택 |
 
 ### 서버와 점검 도구
 
@@ -102,7 +102,7 @@
 | FR-22 | 04 ADR-11, 05 §1, 07 §2·§3·§4 | `src/api.js` `httpOnly`, `public/app.js` `HTTPS_PAGE`·`renderChannels`·`tune` | TC-UI-31~33, TC-UI-48, TC-CF-02 |
 | FR-23 | 07 §2·§4·§7, 04 ADR-16, 06 §8 | `public/index.html` `<head>` 스크립트·`#themeBtn`, `public/style.css` `data-theme`, `public/app.js` `applyTheme` | TC-UI-34 |
 | FR-24 | 04 ADR-17, 12 §3·§9 | `.github/workflows/stream-check.yml`·`claude.yml`, `scripts/check-streams.js` `--retry`·`--json`, `scripts/check-report.js` | TC-STR-03~07 |
-| FR-25 | 04 ADR-25, 05 §1, 06 §2, 07 §2·§7 | `src/freq.js`, `src/stations.js` `withFreq`, `public/app.js` `renderFreq`·`freqTexts` | TC-API-31, TC-UI-44, TC-UI-45 |
+| FR-25 | 04 ADR-25·ADR-30, 05 §1, 06 §2, 07 §2·§7 | `src/freq.js` `AREA_REGION`, `src/stations.js` `withFreq`, `public/app.js` `renderFreq`·`freqTexts` | TC-API-31, TC-API-32, TC-UI-44, TC-UI-45, TC-UI-52 |
 | NFR-01 | 04 §4 | `package.json` | TC-MAN-05 |
 | NFR-02 | 04 §7 | `server.js` `handleStatic`, `HOST` | TC-API-10, TC-API-11, TC-API-13 |
 | NFR-03 | 06 §7 | `src/cache.js`, `src/resolvers.js` `TIMEOUT_MS`·`cacheTtlMs`, `src/worker.js` `kvStore` | TC-API-05, TC-API-18, TC-API-20, TC-CF-04 |

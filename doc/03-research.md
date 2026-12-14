@@ -80,6 +80,12 @@ SBS 라디오 페이지(`https://www.sbs.co.kr/radio`)의 채널은 파워FM·�
 | JTV 매직FM | 월~금·토·일 세 칸짜리 고정 HTML 표. 날짜별 자료 주소는 비어 있다 | 쓰지 않음 |
 | G1 프레쉬FM | 손으로 만든 주간 HTML 표(`rowspan`, 주석 처리된 옛 줄). 날짜와 무관 | 쓰지 않음 |
 
+### 2.4 EBS 라디오 (2026-12-14 조사)
+
+- **채널**: EBS 라디오 페이지(`https://5dang.ebs.co.kr/radio/home`)의 채널은 `EBS FM`과 `반디 외국어 전문` 2개다. 페이지 소스에 남은 옛 채널(외국어2 `bandibook`, 책 읽어주는 라디오 `fmbook`)의 스트림은 404다.
+- **EBS FM 스트림은 영상뿐이다.** 온에어 페이지의 `liveotu.ebs.co.kr/fm/fm.smil/playlist.m3u8`(서명 주소)는 1280×720 2Mbps, 720×400 1Mbps, 640×360 0.5Mbps 영상이고, 대체 주소 `ebsonair.ebs.co.kr/fmradiofamilypc/familypc1m`도 640×360 영상이다. 소리 전용 주소는 찾지 못했다. EBS 페이지의 "보이는 라디오" 팝업(`/radio/bandi/radiovision`)도 같은 주소를 쓴다.
+- **편성**: `GET https://5dang.ebs.co.kr/onair/scheduleNew.json?channelCodeString={RADIO|IRADIO}&mode=newlist` → `nowProgram`(제목, `start`·`end`, 진행자 `chrctNm`)과 그날 전체 `program`(`onairDate`, `start`·`end`, `title`). 날짜 인자는 없고 오늘(05:00 시작) 목록만 준다. EBS FM은 `정파1`~`정파3`(02:01~04:46)이 있고, 반디는 18분 강좌 + 2분 `라디오 캠페인` 단위이며 01:00에 끝난다.
+
 ## 3. 실행 환경
 
 | 항목 | 확인 결과 |

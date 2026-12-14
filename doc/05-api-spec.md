@@ -40,11 +40,12 @@ GET /api/stations
     {
       "id": "ebs-fm",
       "name": "EBS FM",
+      "desc": "어학·교육·교양",
       "group": "EBS",
       "regions": ["*"],
-      "hasBora": false,
+      "hasBora": true,
       "video": false,
-      "hasNowPlaying": false,
+      "hasNowPlaying": true,
       "hasSong": false,
       "httpOnly": false
     }

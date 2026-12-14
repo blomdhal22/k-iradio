@@ -126,6 +126,7 @@ stateDiagram-v2
 
 - 보이는 라디오이거나 `video: true` 채널이면 `<video>`, 아니면 `<audio>`를 쓴다.
 - hls.js의 미디어 오류는 한 번 `recoverMediaError()`로 복구를 시도한다.
+- 영상 스트림(화질 단계에 높이가 있음)을 `<audio>`로 들을 때는 `autoLevelCapping = 0`으로 가장 낮은 화질만 받는다. EBS FM은 소리 전용 주소가 없어 이 경우다(2Mbps → 0.5Mbps, 04 ADR-24). 네이티브 HLS(iOS Safari)에서는 고를 수 없다.
 
 ## 6. OS 미디어 컨트롤
 

@@ -11,17 +11,17 @@ import { fetchText } from './resolvers.js';
 const DAY_MIN = 24 * 60;
 const SHORT_MIN = 5; // 이 길이(분) 이하 토막(매시 뉴스 등)은 프로그램으로 치지 않는다.
 const LAST_MAX_MIN = 120; // 끝 시각이 없는 마지막 항목의 최대 길이. 새벽이 빠진 편성표(춘천)가 있다.
-const OFF_AIR = /정파$/; // 방송을 쉬는 시간. 앞 프로그램의 끝으로만 쓴다.
+const OFF_AIR = /정파\d*$/; // 방송을 쉬는 시간. 앞 프로그램의 끝으로만 쓴다.
 
 const decodeEntities = (s) =>
   s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 
-// 같은 프로그램의 '1,2부'·'(3부)'를 하나로 보도록 부 표시를 뗀다.
+// 같은 프로그램의 '1,2부'·'(3부)'를 하나로 보도록 부 표시를 뗀다('(1부)(재)' → '(재)').
 const cleanTitle = (s) =>
   decodeEntities(s)
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/\s*\(?\d+(,\d+)*부\)?$/, '');
+    .replace(/\s*\(?\d+(,\d+)*부\)?(?=(\(재\))?$)/, '');
 
 const json = (text) => JSON.parse(text.trim());
 const hhmm = (s) => `${s.slice(0, 2)}:${s.slice(2, 4)}`; // '1430' → '14:30'
@@ -100,6 +100,14 @@ const FORMATS = {
     parse: (html) =>
       [...html.matchAll(/<td class="time">\s*(\d{2}:\d{2})\s*<\/td>[\s\S]*?<td class="program">([^<]*)<\/td>/g)]
         .map(([, time, title]) => ({ time, title })),
+  },
+  // EBS FM·반디. 오늘만 JSON, 05:00~28:46, 끝 시각 있음. 다른 날 목록이면 버린다.
+  ebs: {
+    dayStart: 5 * 60,
+    parse: (text, { date }) =>
+      json(text).program
+        .filter((x) => x.onairDate === date.replaceAll('-', ''))
+        .map((x) => ({ time: x.start, end: x.end, title: x.title })),
   },
   // TBC. 날짜별, 05:00~28:00
   tbc: {

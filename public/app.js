@@ -354,7 +354,9 @@ function playUrl(url, seq, useVideo, onFatal) {
     let recovered = false;
     state.hls = hls;
 
-    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+    hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
+      // 영상 스트림을 소리로만 들을 때는 가장 낮은 화질만 받는다(EBS FM).
+      if (!useVideo && data.levels.some((level) => level.height)) hls.autoLevelCapping = 0;
       if (state.hls === hls) startPlayback(media, seq);
     });
     hls.on(Hls.Events.ERROR, (_event, data) => {

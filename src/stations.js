@@ -354,12 +354,20 @@ const SBS_STATIONS = [
 // ---------------------------------------------------------------------------
 // EBS
 // ---------------------------------------------------------------------------
+// EBS FM은 소리 전용 주소가 없다(보이는 라디오 영상뿐). 그래서 같은 주소를 bora로도 쓴다.
+// desc는 KBS와 같은 규칙.
+const ebsFm = { resolver: 'ebs', fallback: 'https://ebsonair.ebs.co.kr/fmradiofamilypc/familypc1m/playlist.m3u8' };
+const ebsSchedule = (ch) => `https://5dang.ebs.co.kr/onair/scheduleNew.json?channelCodeString=${ch}&mode=newlist`;
+
 const EBS_STATIONS = [
   {
-    id: 'ebs-fm', name: 'EBS FM', regions: ALL,
-    source: { resolver: 'ebs', fallback: 'https://ebsonair.ebs.co.kr/fmradiofamilypc/familypc1m/playlist.m3u8' },
+    id: 'ebs-fm', name: 'EBS FM', desc: '어학·교육·교양', regions: ALL,
+    source: ebsFm, bora: ebsFm, ...scheduleMeta('ebs', ebsSchedule('RADIO')),
   },
-  { id: 'ebs-bandi', name: 'EBS 반디 외국어', regions: ALL, source: 'https://ebsonair.ebs.co.kr/cloud1/iradio/playlist.m3u8' },
+  {
+    id: 'ebs-bandi', name: 'EBS 반디', desc: '외국어 전문', regions: ALL,
+    source: 'https://ebsonair.ebs.co.kr/cloud1/iradio/playlist.m3u8', ...scheduleMeta('ebs', ebsSchedule('IRADIO')),
+  },
 ].map((s) => ({ ...s, group: G.EBS }));
 
 // ---------------------------------------------------------------------------

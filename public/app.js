@@ -299,7 +299,7 @@ function renderChannels() {
         btn.classList.add('is-http');
         btn.title = '새 탭에서 재생됩니다';
       }
-      const badgeText = httpBlocked ? '새 탭' : station.video ? '영상' : station.hasBora ? '보이는' : null;
+      const badgeText = httpBlocked ? '새 탭' : station.video || station.hasBora ? '보이는' : null;
       if (badgeText) {
         const badge = document.createElement('span');
         badge.className = 'badge';
@@ -693,13 +693,29 @@ function bindEvents() {
 
   document.addEventListener('visibilitychange', onVisibilityChange);
 
-  els.channelList.addEventListener('click', (event) => {
+  els.channelList.addEventListener('click', async (event) => {
     const btn = event.target.closest('.channel');
     if (!btn) return;
     const station = state.stations.find((s) => s.id === btn.dataset.id);
     if (!station) return;
     if (station.id === state.station?.id && !state.bora && isActive()) return; // 이미 듣는 중
-    tune(station);
+    if (!station.video) {
+      tune(station);
+      return;
+    }
+    // 영상 채널은 지금 영상이 나오는지 먼저 확인한다. 안 나오는 시간이면 듣던 방송을 그대로 두고 알려만 준다.
+    const seq = state.seq;
+    let url;
+    try {
+      url = await fetchStreamUrl(station, false);
+    } catch (err) {
+      if (seq !== state.seq) return;
+      if (err.offAir) {
+        showToast(err.message, 4000);
+        return;
+      }
+    }
+    if (seq === state.seq) tune(station, false, { url }); // 다른 오류는 tune이 다시 받아 보고 알린다
   });
 
   els.toggleBtn.addEventListener('click', () => {

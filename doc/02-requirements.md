@@ -92,7 +92,7 @@
 | FR-12 | 07 §6 | `public/app.js` `setupMediaSession` | TC-MAN-03 |
 | FR-13 | 07 §4 | `public/app.js` `copyText` | TC-UI-14 |
 | FR-14 | 07 §4 | `public/app.js` `openBtn` | TC-MAN-04 |
-| FR-15 | 06 §6, 07 §2·§4, 05 §3, 04 ADR-22 | `src/stations.js` `bora`, `src/resolvers.js` `resolveVideoSource`·`cbsBora`·`mbcBora`, `src/api.js` `boraOnAir`, `public/app.js` `boraBtn`·`renderBoraButton` | TC-UI-12, TC-UI-13, TC-UI-22, TC-UI-24, TC-UI-27, TC-UI-38, TC-UI-42, TC-API-06, TC-API-07, TC-API-14, TC-API-26, TC-API-29 |
+| FR-15 | 06 §6, 07 §2·§4, 05 §3, 04 ADR-22 | `src/stations.js` `bora`, `src/resolvers.js` `resolveVideoSource`·`cbsBora`·`mbcBora`, `src/api.js` `boraOnAir`, `public/app.js` `boraBtn`·`renderBoraButton` | TC-UI-12, TC-UI-13, TC-UI-22, TC-UI-24, TC-UI-27, TC-UI-38, TC-UI-42, TC-UI-46, TC-API-06, TC-API-07, TC-API-14, TC-API-26, TC-API-29 |
 | FR-16 | 06 §6 | `src/stations.js` `video`, `src/resolvers.js` `mbcBora`·`mbcCurrentBora` | TC-STR-01, TC-UI-23, TC-UI-27 |
 | FR-17 | 06 §5 | `src/resolvers.js` | TC-API-03, TC-API-04, TC-STR-01 |
 | FR-18 | 05 | `src/api.js`, `server.js`, `src/worker.js` | TC-API-01~09, TC-API-12, TC-API-21, TC-CF-02 |

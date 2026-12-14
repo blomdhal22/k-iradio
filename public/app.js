@@ -10,7 +10,7 @@ const STORAGE_KEYS = { region: 'radio.region', volume: 'radio.volume', theme: 'r
 const HTTPS_PAGE = location.protocol === 'https:';
 // HTTPS 페이지에서 http:// 전용 채널: 이 페이지에서는 재생할 수 없어(혼합 콘텐츠) 새 탭에서 연다.
 const NEW_TAB_TEXT = '새 탭에서 열었습니다';
-const HTTP_BLOCKED_TEXT = '이 채널은 [새 탭에서 재생]으로 들어 주세요';
+const HTTP_BLOCKED_TEXT = '이 채널은 스트림 URL을 복사해 VLC 등에서 들어 주세요';
 const NEW_TAB_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4h7v7M20 4l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg>';
 
@@ -26,7 +26,6 @@ const els = {
   muteBtn: document.getElementById('muteBtn'),
   actions: document.getElementById('actions'),
   copyBtn: document.getElementById('copyBtn'),
-  openBtn: document.getElementById('openBtn'),
   boraBtn: document.getElementById('boraBtn'),
   resetBtn: document.getElementById('resetBtn'),
   audio: document.getElementById('audio'),
@@ -226,7 +225,6 @@ function updateControls() {
 
   els.actions.hidden = !station;
   els.copyBtn.disabled = !state.url;
-  els.openBtn.disabled = !state.url;
   els.boraBtn.hidden = !station?.hasBora;
   renderBoraButton();
 
@@ -527,7 +525,7 @@ async function tune(station, bora = false, { retried = false, url: knownUrl } = 
   state.url = url;
   updateControls();
 
-  // http:// 스트림은 HTTPS 페이지에서 재생할 수 없다. 주소만 남겨(URL 복사·새 탭) 안내하고 멈춘다.
+  // http:// 스트림은 HTTPS 페이지에서 재생할 수 없다. 주소만 남겨(URL 복사) 안내하고 멈춘다.
   if (HTTPS_PAGE && url.startsWith('http://')) {
     setPhase('error', HTTP_BLOCKED_TEXT);
     return;
@@ -784,10 +782,6 @@ function bindEvents() {
   els.copyBtn.addEventListener('click', async () => {
     if (!state.url) return;
     showToast((await copyText(state.url)) ? '스트림 URL을 복사했습니다' : '복사하지 못했습니다');
-  });
-
-  els.openBtn.addEventListener('click', () => {
-    if (state.url) window.open(state.url, '_blank', 'noopener');
   });
 
   els.boraBtn.addEventListener('click', async () => {

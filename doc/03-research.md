@@ -40,7 +40,7 @@
 | KBS(본사·지역국) | `https://static.api.kbs.co.kr/mediafactory/v1/schedule/onair_now?rtype=json&local_station_code={00\|지역}&channel_code={21~26}` | `program_title`, `program_actor`(진행자), `service_start_time`·`service_end_time`(`HHMMSSff`). 지역국 코드는 KBS 주소 코드의 앞부분(부산 10 등). 지역 편성이 없는 시간은 본사 프로그램을 준다 |
 | MBC 본사 | `https://miniapi.imbc.com/Schedule/schedulelist` | 주간 편성(채널 `STFM`·`FM4U`·`CHAM`, 요일 `LiveDays`, `StartTime`·`EndTime` `HHMM`, `ProgramTitle`). 진행자 필드 없음 |
 | MBC 본사 | `https://miniapi.imbc.com/music/somitem?rtype=jsonp` | 채널별 방금 나온 곡 `SomItem`(`♬제목 - 가수`)과 등록 시각 `RegDate`. 표준FM·FM4U만 |
-| SBS | `https://apis.sbs.co.kr/play-api/1.0/onair/channel/{S07\|S08\|S19}?v_type=2&platform=pcweb&protocol=hls&ssl=Y` | `onair.info.title`, `guest_name`(진행자, `DJ ` 접두어), `starttime`·`endtime`. S07 파워FM, S08 러브FM, S19 고릴라디오M |
+| SBS | `https://apis.sbs.co.kr/play-api/1.0/onair/channel/{S07\|S08\|S19}?v_type=2&platform=pcweb&protocol=hls&ssl=Y` | `onair.info.title`, `starttime`·`endtime`. `guest_name`은 그날 출연자다(예: 박소현의 러브게임에 `박소라, 유영우`, 2026-12-14 SBS 라디오 페이지와 대조). 진행자 필드는 없다. S07 파워FM, S08 러브FM, S19 고릴라디오M |
 | CBS | `POST https://www.cbs.co.kr/schedule/all/ajax` | 하루 편성(`fm`·`musicfm`·`joy4u`·`tv`)의 `name`, `startTime`·`endTime`, `visibleRadio`·`visibleRadioUrl` |
 | AFN | `https://np.tritondigital.com/public/nowplaying?mountName=...` | 응답은 오지만 비어 있음 |
 | WBS(Icecast) | `Icy-MetaData: 1` 요청 | `StreamTitle`이 비어 있음 |
@@ -61,6 +61,24 @@
 | 부산 | 반기 기본 편성표 PDF | 불가 |
 | 울산·경남·대구·안동·충북 | 주간 편성표 이미지(JPG) | 불가 |
 | 전주 | 주간 이미지. 온에어 페이지의 `bgSchedule`에 일부 지역 프로그램만 있다 | 불가 |
+
+### 2.3 SBS 라디오와 지역민방 편성표 (2026-12-14 조사)
+
+SBS 라디오 페이지(`https://www.sbs.co.kr/radio`)의 채널은 파워FM·러브FM·고릴라M 3개다. 편성은 `https://static.apis.sbs.co.kr/radio-api/gorealra/1.0/main/section/common`(`schedule.power`·`love`·`dmb`), 보이는 라디오 편성은 `…/onair/bora/today`가 준다. 지금 쓰는 온에어 API와 프로그램·시각이 같았다.
+
+지역민방 9곳은 SBS 본사 편성에 지역 프로그램을 섞으므로 각자의 편성표를 읽어야 한다. 모두 SBS 중계를 포함한 하루 전체를 준다.
+
+| 방송사 | 편성표 | 판정 |
+|---|---|---|
+| KNN 파워FM·러브FM | 편성 서버 JSON `http://bis.knn.co.kr/out/BpSchDayListActionM.do?apiYn=Y&searchConChId={00002\|00004}&searchConSchDt={YYYYMMDD}`. 날짜별, 05:00~29:00, 끝 시각 있음, 제목은 URL 인코딩. HTTP만 된다. 러브FM은 03:00~05:00이 비어 있다 | 사용 |
+| TBC 드림FM | 날짜별 HTML `https://www.tbc.co.kr/schedule/?mid=7_181&sYear=&sMonth=&sDate=`(0 없는 숫자), 05:00~28:00. 같은 형식의 편성 서버 JSON은 IP 주소·HTTP라 쓰지 않는다 | 사용 |
+| KBC 마이FM | 한 주 HTML `https://www.ikbc.co.kr/schedule/fm?date={YYYYMMDD}`, 05:00~28:00. 제목이 줄여져 있다(`두시탈출`). `계획정파`(쉬는 시간)가 있다. `curl` UA는 403 | 사용 |
+| UBC 그린FM | JSON `https://www.ubc.co.kr/api/broadcast/schedule/?type=RADIO&date={YYYYMMDD}`, 00:00~24:00, 끝 시각 있음. 날짜를 받지만 실제로는 월~토·일요일 고정표 | 사용 |
+| TJB 파워FM | 오늘만 HTML `https://www.tjb.co.kr/sub0502`, 30분 단위 `(N부)`. 자정 뒤 시각이 `00:00`·`25:00`·`02:00`처럼 섞여 있다 | 사용 |
+| CJB 조이FM | JSON `https://www.cjb.co.kr/base/php/onair_ajax.php?mod=radio&moveDate={YYYY-MM-DD}`, 05:00~29:00, 끝 시각 있음. 주말 자료가 평일과 같다(확인 못 함). 빈 UA·`curl` UA는 403 | 사용 |
+| JIBS 뉴파워FM | JSON `https://media.jibs.co.kr/api/v1/live/schedule?work_date={YYYY-MM-DD}&lch_id=2`, 05:00~다음 날 05:00, 끝 시각·지역 표시 있음 | 사용 |
+| JTV 매직FM | 월~금·토·일 세 칸짜리 고정 HTML 표. 날짜별 자료 주소는 비어 있다 | 쓰지 않음 |
+| G1 프레쉬FM | 손으로 만든 주간 HTML 표(`rowspan`, 주석 처리된 옛 줄). 날짜와 무관 | 쓰지 않음 |
 
 ## 3. 실행 환경
 

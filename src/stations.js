@@ -12,6 +12,9 @@
 
 const ALL = ['*'];
 
+// 홈페이지 편성표로 지금 프로그램을 찾는 meta(src/schedule.js)
+const scheduleMeta = (format, url) => ({ meta: { provider: 'schedule', format, url } });
+
 const G = {
   KBS: 'KBS',
   MBC: 'MBC',
@@ -94,7 +97,7 @@ function kbsStations() {
 // ---------------------------------------------------------------------------
 // MBC: 본사는 API로 토큰 URL을 받고, 부산MBC는 날짜코드로 URL을 만든다.
 // 나머지 지역 MBC는 고정 URL이다.
-// schedule: 지금 프로그램을 찾을 편성표(src/mbclocal.js). 편성표가 이미지·PDF인 곳은 없다.
+// schedule: 지금 프로그램을 찾을 편성표(src/schedule.js). 편성표가 이미지·PDF인 곳은 없다.
 // ---------------------------------------------------------------------------
 const MBC_LOCALS = [
   {
@@ -227,8 +230,7 @@ const MBC_DESC = {
   bora: '표준FM·FM4U 영상',
 };
 
-const localMeta = ({ schedule }, channel) =>
-  schedule ? { meta: { provider: 'mbcLocal', format: schedule.format, url: schedule[channel] } } : {};
+const localMeta = ({ schedule }, channel) => (schedule ? scheduleMeta(schedule.format, schedule[channel]) : {});
 
 function mbcStations() {
   const list = [
@@ -272,31 +274,81 @@ function mbcStations() {
 // ---------------------------------------------------------------------------
 const sbsApi = (path) => ({ resolver: 'sbs', path });
 
+// desc는 KBS와 같은 규칙. 지역민방 FM은 SBS 파워FM 네트워크다(KNN 러브FM은 러브FM 네트워크).
+const SBS_DESC = {
+  powerfm: '연예오락·대중음악',
+  lovefm: '종합',
+  gorealra: '논스톱 음악',
+  powerNet: 'SBS 파워FM 네트워크',
+  loveNet: 'SBS 러브FM 네트워크',
+};
+
+// 지역민방 편성표. 편성표가 주간 고정표뿐인 JTV·G1은 없다.
+const bisKnn = (ch) => `http://bis.knn.co.kr/out/BpSchDayListActionM.do?apiYn=Y&searchConChId=${ch}&searchConSchDt={ymd}`;
+
 const SBS_STATIONS = [
   {
-    id: 'sbs-lovefm', name: 'SBS 러브FM', regions: ['seoul'],
-    source: sbsApi('lovepc/lovefm'), bora: sbsApi('visuallove/visuallove4'),
-    meta: { provider: 'sbs', channel: 'S08' },
-  },
-  {
-    id: 'sbs-powerfm', name: 'SBS 파워FM', regions: ['seoul'],
+    id: 'sbs-powerfm', name: 'SBS 파워FM', desc: SBS_DESC.powerfm, regions: ['seoul'],
     source: sbsApi('powerpc/powerfm'), bora: sbsApi('visualpower/visualpower4'),
     meta: { provider: 'sbs', channel: 'S07' },
   },
   {
-    id: 'sbs-gorealra', name: 'SBS 고릴라디오M', regions: ['seoul'],
+    id: 'sbs-lovefm', name: 'SBS 러브FM', desc: SBS_DESC.lovefm, regions: ['seoul'],
+    source: sbsApi('lovepc/lovefm'), bora: sbsApi('visuallove/visuallove4'),
+    meta: { provider: 'sbs', channel: 'S08' },
+  },
+  {
+    id: 'sbs-gorealra', name: 'SBS 고릴라M', desc: SBS_DESC.gorealra, regions: ['seoul'],
     source: sbsApi('sbsdmbpc/sbsdmb'), meta: { provider: 'sbs', channel: 'S19' },
   },
-  { id: 'knn-lovefm', name: 'KNN 러브FM', regions: ['busan'], source: 'https://stream1.knn.co.kr/hls/b3y26uu6471k8tes9w7h_lfm/index.m3u8' },
-  { id: 'knn-powerfm', name: 'KNN 파워FM', regions: ['busan'], source: 'https://stream1.knn.co.kr/hls/lb9ezl87d37uu0vy65bb_pfm/index.m3u8' },
-  { id: 'ubc-greenfm', name: 'UBC 그린FM', regions: ['busan'], source: 'https://stream.ubc.co.kr/hls/ubcfmstream/index.m3u8' },
-  { id: 'tbc-dreamfm', name: 'TBC 드림FM', regions: ['daegu'], source: 'http://203.251.91.122:1935/on-air-Backup/fm/playlist.m3u8' },
-  { id: 'kbc-myfm', name: 'KBC 마이FM', regions: ['gwangju'], source: 'https://vod.ikbc.co.kr/KBCFM/kbcra_aac/playlist.m3u8' },
-  { id: 'jtv-magicfm', name: 'JTV 매직FM', regions: ['jeonbuk'], source: 'http://61.85.197.53:1935/jtv_radio/myStream/playlist.m3u8' },
-  { id: 'tjb-powerfm', name: 'TJB 파워FM', regions: ['daejeon'], source: 'https://vod.tjb.co.kr/radiolive/_definst_/radio_64k/playlist.m3u8' },
-  { id: 'cjb-joyfm', name: 'CJB 조이FM', regions: ['chungbuk'], source: 'https://wowza1.cjb.co.kr/live/cjbradio/playlist.m3u8' },
-  { id: 'g1-freshfm', name: 'G1 프레쉬FM', regions: ['gangwon'], source: 'http://61.82.49.4:1935/fm/_definst_/myStream/playlist.m3u8' },
-  { id: 'jibs-newpowerfm', name: 'JIBS 뉴파워FM', regions: ['jeju'], source: 'http://123.140.197.22/stream/2/play.m3u8' },
+  {
+    id: 'knn-powerfm', name: 'KNN 파워FM', desc: SBS_DESC.powerNet, regions: ['busan'],
+    source: 'https://stream1.knn.co.kr/hls/lb9ezl87d37uu0vy65bb_pfm/index.m3u8',
+    ...scheduleMeta('bis', bisKnn('00002')),
+  },
+  {
+    id: 'knn-lovefm', name: 'KNN 러브FM', desc: SBS_DESC.loveNet, regions: ['busan'],
+    source: 'https://stream1.knn.co.kr/hls/b3y26uu6471k8tes9w7h_lfm/index.m3u8',
+    ...scheduleMeta('bis', bisKnn('00004')),
+  },
+  {
+    id: 'ubc-greenfm', name: 'UBC 그린FM', desc: SBS_DESC.powerNet, regions: ['busan'],
+    source: 'https://stream.ubc.co.kr/hls/ubcfmstream/index.m3u8',
+    ...scheduleMeta('ubc', 'https://www.ubc.co.kr/api/broadcast/schedule/?type=RADIO&date={ymd}'),
+  },
+  {
+    id: 'tbc-dreamfm', name: 'TBC 드림FM', desc: SBS_DESC.powerNet, regions: ['daegu'],
+    source: 'http://203.251.91.122:1935/on-air-Backup/fm/playlist.m3u8',
+    ...scheduleMeta('tbc', 'https://www.tbc.co.kr/schedule/?mid=7_181&sYear={y}&sMonth={m}&sDate={d}'),
+  },
+  {
+    id: 'kbc-myfm', name: 'KBC 마이FM', desc: SBS_DESC.powerNet, regions: ['gwangju'],
+    source: 'https://vod.ikbc.co.kr/KBCFM/kbcra_aac/playlist.m3u8',
+    ...scheduleMeta('kbc', 'https://www.ikbc.co.kr/schedule/fm?date={ymd}'),
+  },
+  {
+    id: 'jtv-magicfm', name: 'JTV 매직FM', desc: SBS_DESC.powerNet, regions: ['jeonbuk'],
+    source: 'http://61.85.197.53:1935/jtv_radio/myStream/playlist.m3u8',
+  },
+  {
+    id: 'tjb-powerfm', name: 'TJB 파워FM', desc: SBS_DESC.powerNet, regions: ['daejeon'],
+    source: 'https://vod.tjb.co.kr/radiolive/_definst_/radio_64k/playlist.m3u8',
+    ...scheduleMeta('tjb', 'https://www.tjb.co.kr/sub0502'),
+  },
+  {
+    id: 'cjb-joyfm', name: 'CJB 조이FM', desc: SBS_DESC.powerNet, regions: ['chungbuk'],
+    source: 'https://wowza1.cjb.co.kr/live/cjbradio/playlist.m3u8',
+    ...scheduleMeta('cjb', 'https://www.cjb.co.kr/base/php/onair_ajax.php?mod=radio&moveDate={date}'),
+  },
+  {
+    id: 'g1-freshfm', name: 'G1 프레쉬FM', desc: SBS_DESC.powerNet, regions: ['gangwon'],
+    source: 'http://61.82.49.4:1935/fm/_definst_/myStream/playlist.m3u8',
+  },
+  {
+    id: 'jibs-newpowerfm', name: 'JIBS 뉴파워FM', desc: SBS_DESC.powerNet, regions: ['jeju'],
+    source: 'http://123.140.197.22/stream/2/play.m3u8',
+    ...scheduleMeta('jibs', 'https://media.jibs.co.kr/api/v1/live/schedule?work_date={date}&lch_id=2'),
+  },
 ].map((s) => ({ ...s, group: G.SBS }));
 
 // ---------------------------------------------------------------------------

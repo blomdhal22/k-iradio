@@ -11,7 +11,7 @@
 
 import { TtlCache } from './cache.js';
 import { fetchText, kstParts, cbsTodaySchedule, mbcCurrentBora } from './resolvers.js';
-import { mbcLocalProgram } from './mbclocal.js';
+import { scheduleProgram } from './schedule.js';
 
 const responseCache = new Map(); // ttlMs → TtlCache
 
@@ -103,9 +103,9 @@ const PROVIDERS = {
     };
   },
 
-  // 지역 MBC: 홈페이지 편성표. format·url은 mbclocal.js 참고
-  async mbcLocal({ format, url }) {
-    const program = await mbcLocalProgram(format, url);
+  // 지역 MBC·지역민방: 홈페이지 편성표. format·url은 schedule.js 참고
+  async schedule({ format, url }) {
+    const program = await scheduleProgram(format, url);
     return program ? { program } : {};
   },
 
@@ -116,7 +116,8 @@ const PROVIDERS = {
     return { program: { title: `${now.title?.trim()} (${now.channelName})`, host: null, start: now.start, end: now.end } };
   },
 
-  // SBS: 온에어 API가 지금 프로그램과 진행자를 준다. channel = S07(파워) | S08(러브) | S19(고릴라디오M)
+  // SBS: 온에어 API의 지금 프로그램. channel = S07(파워) | S08(러브) | S19(고릴라M)
+  // guest_name은 그날 출연자라 진행자로 쓰지 않는다.
   async sbs({ channel }) {
     const json = await cachedJson(
       `https://apis.sbs.co.kr/play-api/1.0/onair/channel/${channel}?v_type=2&platform=pcweb&protocol=hls&ssl=Y`,
@@ -127,7 +128,7 @@ const PROVIDERS = {
     return {
       program: {
         title: info.title,
-        host: info.guest_name?.replace(/^DJ\s*/, '') || null,
+        host: null,
         start: info.starttime || null,
         end: info.endtime || null,
       },

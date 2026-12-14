@@ -18,7 +18,7 @@ npm start        # http://localhost:3000
   - 방화벽(ufw)을 쓰면 포트를 열어야 합니다: `sudo ufw allow from 192.168.0.0/24 to any port 3000 proto tcp`
 - `FEATURE_NOW_PLAYING=off npm start`: 지금 프로그램 이름을 끕니다(기본 켬). 프로그램 이름은 재생을 시작할 때와 프로그램이 끝날 때만 새로 받습니다.
 - `FEATURE_SONG_INFO=off npm start`: 곡 정보(MBC)만 끕니다(기본 켬). 곡 정보는 재생 중 30초마다 요청이 생겨 Cloudflare 배포에서는 꺼 두었습니다(`wrangler.jsonc`의 `vars`, doc/12 §8.8).
-- 재생 바 오른쪽 끝의 버튼으로 라이트 모드와 다크 모드를 바꿉니다. 버튼에는 누르면 바뀔 모드가 보입니다. 고른 적이 없으면 OS 설정을 따릅니다.
+- 화면 위 오른쪽 끝(권역 탭 옆)의 버튼으로 라이트 모드와 다크 모드를 바꿉니다. 버튼에는 누르면 바뀔 모드가 보입니다. 고른 적이 없으면 OS 설정을 따릅니다.
 
 ## 채널 점검
 

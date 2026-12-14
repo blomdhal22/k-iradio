@@ -332,6 +332,7 @@ function selectRegion(id) {
   renderTabs();
   renderChannels();
   renderFreq(); // 전국 채널은 권역마다 주파수가 다르다
+  window.scrollTo({ top: 0 }); // 탭은 늘 보이므로 스크롤한 채로 바꿀 수 있다. 새 목록은 처음부터
 }
 
 // ---------------------------------------------------------------------------
@@ -767,7 +768,7 @@ function bindEvents() {
     applyVolume();
   });
 
-  // 보이는 라디오 영상의 자체 컨트롤로 소리를 바꾸면 위쪽 볼륨 칸도 맞춘다.
+  // 보이는 라디오 영상의 자체 컨트롤로 소리를 바꾸면 재생 영역의 볼륨 칸도 맞춘다.
   els.video.addEventListener('volumechange', () => {
     const { muted } = els.video;
     const volume = volumePosition(els.video.volume);

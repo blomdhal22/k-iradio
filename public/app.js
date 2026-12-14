@@ -563,14 +563,17 @@ function renderNowPlaying() {
   els.nowSong.hidden = !song;
 }
 
+let boraChecking = false; // 전환 버튼을 눌러 영상 주소를 받는 중
+
+// 영상이 나오면 강조, 안 나오는 시간이면 비활성(04 ADR-22).
 function renderBoraButton() {
   const { station, nowPlaying } = state;
   const onAir = nowPlaying && nowPlaying.stationId === station?.id ? nowPlaying.bora : null;
   const known = !state.bora && typeof onAir === 'boolean';
-  els.boraBtn.textContent = state.bora ? '일반 라디오로 전환' : known && !onAir ? '보이는 라디오 없는 시간' : '보이는 라디오로 전환';
+  els.boraBtn.textContent = state.bora ? '일반 라디오로 전환' : '보이는 라디오로 전환';
   els.boraBtn.classList.toggle('is-on-air', known && onAir);
-  els.boraBtn.classList.toggle('is-off-air', known && !onAir);
-  els.boraBtn.title = !known ? '' : onAir ? '지금 보이는 라디오가 방송 중입니다' : '지금은 보이는 라디오 방송 시간이 아닙니다. 누르면 다시 확인합니다';
+  els.boraBtn.disabled = boraChecking || (known && !onAir);
+  els.boraBtn.title = !known ? '' : onAir ? '지금 보이는 라디오가 방송 중입니다' : '지금은 보이는 라디오 방송 시간이 아닙니다';
 }
 
 function stopNowPlaying() {
@@ -758,7 +761,8 @@ function bindEvents() {
     }
     // 영상이 나오는지 먼저 확인한다. 나오지 않는 시간이면 듣던 라디오를 끊지 않고 알려만 준다.
     const seq = state.seq;
-    els.boraBtn.disabled = true;
+    boraChecking = true;
+    renderBoraButton();
     try {
       const url = await fetchStreamUrl(station, true);
       if (seq === state.seq) tune(station, true, { url });
@@ -770,7 +774,8 @@ function bindEvents() {
         renderBoraButton();
       }
     } finally {
-      els.boraBtn.disabled = false;
+      boraChecking = false;
+      renderBoraButton();
     }
   });
 

@@ -377,11 +377,6 @@ footer {
   vertical-align: 1px;
 }
 
-.actions .is-off-air {
-  border-style: dashed;
-  color: var(--muted);
-}
-
 .actions .ghost {
   margin-left: auto;
   border-color: transparent;

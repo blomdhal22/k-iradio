@@ -339,7 +339,7 @@ footer {
   cursor: default;
 }
 
-/* 보이는 라디오 전환 버튼: 지금 영상이 나오는지(방송 정보와 함께 받는다, 07 §2) */
+/* 보이는 라디오 전환 버튼: 영상 나옴 / 안 나옴 */
 .actions .is-on-air {
   border-color: var(--accent);
   color: var(--accent);
@@ -459,7 +459,7 @@ footer {
   min-width: 0;
 }
 
-/* 좁은 카드에서 한국어 이름이 "라디/오"처럼 낱말 중간에서 줄이 바뀌지 않게, 띄어쓰기에서만 바꾼다 */
+/* 한국어 이름은 띄어쓰기에서만 줄바꿈 */
 .channel-name {
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -471,7 +471,7 @@ footer {
   font-weight: 400;
 }
 
-/* 좁은 카드에서 "오/락"처럼 덩어리 중간에서 줄이 바뀌지 않게 한다(app.js가 ' · '로 나눠 넣음) */
+/* 설명 덩어리(app.js가 ' · '로 나눔) 안에서는 줄바꿈하지 않는다 */
 .channel-desc > span {
   white-space: nowrap;
 }

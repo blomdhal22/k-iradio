@@ -2,11 +2,10 @@
 //
 // 채널의 meta가 { provider: '<이름>', ...옵션 } 형식이다.
 // 결과: { program: { title, host, start, end, secondsLeft } | null, song: string | null }
-//   host         진행자(없으면 null), start·end는 KST 'HH:MM'
-//   secondsLeft  프로그램이 끝날 때까지 남은 초(서버 시계 기준). 이미 끝났으면 0, 끝 시각을 모르면 null.
-//                화면은 이 시간이 지나면 다음 프로그램을 묻는다(주기적으로 묻지 않는다).
-//   song         방금 나온 곡 '제목 - 가수'. 곡 정보를 주는 방송사(MBC)만, 곡 정보 스위치가 켜졌을 때만
-// (/api/nowplaying 응답에는 api.js가 보이는 라디오가 지금 나오는지(bora)를 덧붙인다.)
+//   host         진행자 | null
+//   start, end   KST 'HH:MM'
+//   secondsLeft  끝날 때까지 남은 초. 끝났으면 0, 모르면 null
+//   song         방금 나온 곡 '제목 - 가수'. MBC 본사만, withSong일 때만
 //
 // 방송사 API 응답은 짧게 캐시해서, 여러 사람이 같은 채널을 들어도 방송사에 요청이 몰리지 않게 한다.
 
@@ -38,8 +37,7 @@ function toSec(hhmm) {
   return m ? (Number(m[1]) * 60 + Number(m[2])) * 60 : null;
 }
 
-// 프로그램이 끝날 때까지 남은 초. 이미 끝났으면 0, 끝 시각을 모르면 null.
-// 자정을 넘기는 프로그램(23:00~01:00, 또는 끝 시각 '25:00')도 하루를 한 바퀴로 보고 계산한다.
+// 끝날 때까지 남은 초. 끝났으면 0, 모르면 null. 자정을 넘겨도('23:00'~'01:00', '25:00') 된다.
 export function secondsLeft({ start, end }, now = new Date()) {
   const e = toSec(end);
   if (e === null) return null;
@@ -48,15 +46,14 @@ export function secondsLeft({ start, end }, now = new Date()) {
   const s = toSec(start);
   if (s === null) {
     const left = mod(e - nowSec);
-    return left > DAY_SEC / 2 ? 0 : left; // 12시간 넘게 남았다면 끝 시각이 방금 지난 것이다.
+    return left > DAY_SEC / 2 ? 0 : left; // 12시간 넘게 남았으면 방금 끝난 것
   }
   const length = mod(e - s);
-  if (length === 0) return null; // 시작과 끝이 같으면 시각을 믿을 수 없다.
+  if (length === 0) return null;
   const elapsed = mod(nowSec - s);
   return elapsed >= length ? 0 : length - elapsed;
 }
 
-// 곡 정보를 주는 채널인지(지금은 MBC 본사 3채널)
 export const hasSongInfo = (meta) => meta?.provider === 'mbc';
 
 // 곡 정보가 이보다 오래됐으면 지금 나오는 곡이 아니라고 보고 숨긴다.
@@ -82,7 +79,7 @@ const PROVIDERS = {
   },
 
   // MBC 본사: 주간 편성표(요일·시각)에서 프로그램을, 곡 API에서 방금 나온 곡을 찾는다.
-  // channel = STFM | FM4U | CHAM. 곡 정보 스위치가 꺼져 있으면(withSong=false) 곡 API는 부르지 않는다.
+  // channel = STFM | FM4U | CHAM
   async mbc({ channel, withSong }) {
     const [schedule, songs] = await Promise.all([
       cachedJson('https://miniapi.imbc.com/Schedule/schedulelist', 60 * 60_000),
@@ -100,7 +97,6 @@ const PROVIDERS = {
     const songAge = s ? Date.now() - new Date(`${s.RegDate.replace(' ', 'T')}+09:00`).getTime() : Infinity;
 
     return {
-      // 제목 끝에 공백이 붙어 오기도 한다('정오의 희망곡 ').
       program: p && { title: p.ProgramTitle?.trim(), host: null, start: toHhmm(p.StartTime), end: toHhmm(p.EndTime) },
       song: songAge <= SONG_MAX_AGE_MS ? s.SomItem.replace(/^♬\s*/, '').trim() || null : null,
     };
@@ -143,7 +139,7 @@ const PROVIDERS = {
   },
 };
 
-// withSong: 곡 정보도 줄지(기능 스위치 FEATURE_SONG_INFO)
+// withSong: 곡 정보도 줄지(FEATURE_SONG_INFO)
 export async function getNowPlaying(meta, { withSong = true } = {}) {
   const provider = PROVIDERS[meta?.provider];
   if (!provider) return { program: null, song: null };

@@ -23,13 +23,9 @@ export const FRESH_MIN_INTERVAL_MS = 60_000;
 export const VIDEO_CACHE_MS = 30_000;
 const videoCache = new TtlCache(VIDEO_CACHE_MS); // 키 → { url } | { offAir: 메시지 }
 
-// 기능 스위치: C의 #ifdef처럼 실행 환경(배포)마다 기능을 켜고 끈다. 값은 on(기본) | off.
-//   FEATURE_NOW_PLAYING  지금 프로그램 이름(/api/nowplaying). 화면은 재생을 시작할 때와 프로그램이 끝날 때만
-//                        묻는다(1시간 듣는 동안 1~2건).
-//   FEATURE_SONG_INFO    방금 나온 곡(MBC 본사). 곡은 몇 분마다 바뀌어 재생 중 30초마다 요청이 생기고,
-//                        Worker 하루 요청 한도의 대부분을 차지하므로 Cloudflare 배포에서는 끈다.
-//                        FEATURE_NOW_PLAYING이 꺼져 있으면 함께 꺼진다.
-// Node 서버는 환경 변수, Worker는 wrangler.jsonc의 vars에서 읽는다(get(name) → 문자열 | undefined).
+// 기능 스위치(배포마다 켜고 끄는 #ifdef). 값은 on(기본) | off. get(name) → 문자열 | undefined
+//   FEATURE_NOW_PLAYING  프로그램 이름(/api/nowplaying)
+//   FEATURE_SONG_INFO    곡 정보(MBC). FEATURE_NOW_PLAYING이 꺼지면 함께 꺼진다
 export function readFeatures(get) {
   const isOn = (name) => !/^(off|false|0)$/i.test(String(get(name) ?? '').trim());
   const nowPlaying = isOn('FEATURE_NOW_PLAYING');
@@ -41,7 +37,6 @@ const ALL_FEATURES = readFeatures(() => undefined);
 const stationList = STATIONS.map(({ id, name, desc, group, regions, source, bora, video, meta }) => ({
   id,
   name,
-  // 이름 아래 작게 보이는 설명(예: 클래식FM). 없으면 빠진다.
   ...(desc && { desc }),
   group,
   regions,
@@ -52,8 +47,7 @@ const stationList = STATIONS.map(({ id, name, desc, group, regions, source, bora
   // 방송사가 http:// 주소만 주는 채널. HTTPS 페이지에서는 브라우저가 막는다(혼합 콘텐츠).
   httpOnly: typeof source === 'string' && source.startsWith('http://'),
 }));
-// 기능 스위치를 목록에 반영한다. 화면은 hasNowPlaying이 false인 채널에 방송 정보를 묻지 않고,
-// hasSong이 false인 채널은 곡이 바뀌기를 기다리며 자주 묻지 않는다.
+// 꺼진 기능은 목록에서도 false로 내린다(화면이 묻지 않게).
 const stationListByFeatures = new Map(); // 'nowPlaying:song' → 목록
 function stationListFor({ nowPlaying, song }) {
   const key = `${nowPlaying}:${song}`;
@@ -159,8 +153,7 @@ async function handleListen(id, env) {
   }
 }
 
-// 보이는 라디오가 지금 나오는지: true | false. 보이는 라디오가 없는 채널이거나 확인하지 못하면 null.
-// 전환 버튼을 누를 때와 같은 확인(30초 재사용)이라, 곧이어 버튼을 누르면 방송사에 다시 묻지 않는다.
+// 보이는 라디오가 지금 나오는지: true | false | null(해당 없음·확인 실패). 전환 버튼과 캐시를 함께 쓴다.
 async function boraOnAir(station) {
   if (!station.bora) return null;
   try {

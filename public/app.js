@@ -46,8 +46,8 @@ const state = {
   media: null, // 지금 쓰는 <audio> 또는 <video>
   phase: 'idle', // idle | loading | playing | stopped | error
   onFatal: null, // 재생 중 복구할 수 없는 오류가 났을 때 부를 함수
-  nowPlaying: null, // { stationId, program, song, bora } 지금 프로그램·곡 정보, 보이는 라디오가 나오는지
-  features: {}, // 서버의 기능 스위치(/api/stations의 features)
+  nowPlaying: null, // { stationId, program, song, bora } (/api/nowplaying)
+  features: {}, // /api/stations의 features
   muted: false, // 음소거. 새로고침하면 풀린다(볼륨 값만 기억한다).
   lastVolume: 0.8, // 0이 아닌 마지막 볼륨. 볼륨 0에서 음소거를 풀 때 되돌릴 값
 };
@@ -234,7 +234,6 @@ function renderChannels() {
       btn.type = 'button';
       btn.className = 'channel';
       btn.dataset.id = station.id;
-      // 이름과 설명(있으면) 두 줄. 설명은 이름만으로 어떤 방송인지 알기 어려운 채널에 붙는다(예: KBS 1FM → 클래식FM).
       const label = document.createElement('span');
       label.className = 'channel-label';
       const name = document.createElement('span');
@@ -242,7 +241,7 @@ function renderChannels() {
       name.textContent = station.name;
       label.append(name);
       if (station.desc) {
-        // ' · '로 나눈 덩어리(예: '클래식FM', '클래식·국악')는 한 줄에 두고, 덩어리 사이에서만 줄을 바꾼다.
+        // ' · ' 사이에서만 줄을 바꾸도록 덩어리마다 span
         const desc = document.createElement('span');
         desc.className = 'channel-desc';
         station.desc.split(' · ').forEach((part, i) => {
@@ -482,27 +481,22 @@ async function tune(station, bora = false, { retried = false, url: knownUrl } = 
 }
 
 // ---------------------------------------------------------------------------
-// 지금 프로그램·곡 정보: 재생을 시작할 때 묻고, 그다음은 프로그램이 끝날 때 다음 프로그램을 묻는다.
-// 서버가 프로그램이 끝날 때까지 남은 초(program.secondsLeft)를 함께 주므로 정해진 간격으로 묻지 않는다.
-// 곡 정보를 주는 채널(hasSong, 곡 정보 스위치를 켠 서버에서만)은 곡이 자주 바뀌어 30초마다 묻는다.
-// 보이는 라디오 채널은 같은 응답의 bora로 지금 영상이 나오는지 받아 전환 버튼에 표시한다. 영상은 보통
-// 프로그램 단위로 켜지고 꺼지므로 따로 묻지 않는다. 프로그램 정보가 없는 채널(iFM)은 재생을 시작할 때만 묻는다.
+// 방송 정보: 재생을 시작할 때와 프로그램이 끝날 때(program.secondsLeft 뒤) 묻는다.
+// 곡 정보 채널(hasSong)은 30초마다. 탭이 안 보이면 멈추고 다시 보이면 바로 묻는다.
 // 탭이 안 보이는 동안(다른 탭, 창 최소화, 화면 잠금)은 묻지 않고, 다시 보이면 바로 새로 받는다.
 // ---------------------------------------------------------------------------
 
-const PROGRAM_END_MARGIN_MS = 5_000; // 방송사 쪽 전환이 조금 늦을 수 있어 끝 시각에서 몇 초 지나서 묻는다.
-const PROGRAM_STALE_RETRY_MS = 60_000; // 끝난 프로그램이 아직 나오면 1분 뒤 다시
-const PROGRAM_UNKNOWN_RETRY_MS = 10 * 60_000; // 끝 시각을 모르거나 요청이 실패하면 10분 뒤 다시
+const PROGRAM_END_MARGIN_MS = 5_000; // 방송사 쪽 전환이 늦을 때를 위한 여유
+const PROGRAM_STALE_RETRY_MS = 60_000; // 끝난 프로그램이 또 오면
+const PROGRAM_UNKNOWN_RETRY_MS = 10 * 60_000; // 끝 시각을 모르거나 실패하면
 const SONG_INTERVAL_MS = 30_000;
 
-// 방송 정보를 물을 채널인지: 프로그램 정보가 있거나, 방송 정보를 켠 서버의 보이는 라디오 채널
 const wantsNowPlaying = (station) =>
   Boolean(station?.hasNowPlaying || (station?.hasBora && state.features.nowPlaying));
 
-// 다음에 물을 때까지 기다릴 시간(ms). info는 방금 받은 응답(실패했으면 null).
-// null이면 다음 차례를 잡지 않는다(탭이 다시 보일 때만 묻는다).
+// 다음 요청까지 ms. info: 방금 받은 응답 | null(실패). null을 돌려주면 다시 묻지 않는다.
 function nextNowPlayingDelay(station, info) {
-  if (!station.hasNowPlaying) return null; // 보이는 라디오 여부만 묻는 채널
+  if (!station.hasNowPlaying) return null;
   const left = info?.program?.secondsLeft;
   let delay;
   if (typeof left !== 'number') delay = PROGRAM_UNKNOWN_RETRY_MS;
@@ -525,8 +519,6 @@ function renderNowPlaying() {
   els.nowSong.hidden = !song;
 }
 
-// 보이는 라디오 전환 버튼: 지금 영상이 나오는지 알면 표시한다(나옴: 강조색과 점, 안 나옴: 흐리게).
-// 안 나온다고 표시돼도 누를 수 있다. 누르면 다시 확인하고, 그래도 없으면 알림만 보여 준다.
 function renderBoraButton() {
   const { station, nowPlaying } = state;
   const onAir = nowPlaying && nowPlaying.stationId === station?.id ? nowPlaying.bora : null;
@@ -565,9 +557,9 @@ function startNowPlaying() {
       const res = await fetch(`/api/nowplaying/${encodeURIComponent(station.id)}`);
       if (res.ok) info = await res.json();
     } catch {
-      // 실패하면 보이던 정보를 두고 나중에 다시 묻는다.
+      // 보이던 정보를 둔다.
     }
-    if (seq !== state.seq) return; // 그새 다른 채널로 바뀌었거나 멈췄다.
+    if (seq !== state.seq) return;
     if (info) {
       state.nowPlaying = { stationId: station.id, ...info };
       renderNowPlaying();
@@ -730,7 +722,7 @@ function bindEvents() {
       if (seq !== state.seq) return;
       showToast(err.offAir ? err.message : '보이는 라디오 주소를 가져오지 못했습니다', 4000);
       if (err.offAir && state.nowPlaying?.stationId === station.id) {
-        state.nowPlaying.bora = false; // 확인한 결과를 버튼 표시에도 반영한다.
+        state.nowPlaying.bora = false;
         renderBoraButton();
       }
     } finally {

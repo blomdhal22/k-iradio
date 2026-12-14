@@ -376,6 +376,8 @@ const EBS_STATIONS = [
 // 지역국 편성은 CBS 앱 API의 요일별 편성표다. station: 지역국 번호, ch: 1 표준FM | 0 음악FM
 // ---------------------------------------------------------------------------
 const cbsUrl = (path, stream = path) => `https://m-aac.cbs.co.kr/${path}/_definst_/${stream}.stream/playlist.m3u8`;
+// desc는 KBS와 같은 규칙. 지역국도 같은 설명을 쓴다.
+const CBS_DESC = { sfm: '시사보도', mfm: '대중음악', joy4u: '크리스천 음악' };
 const cbsLocal = (station, ch = 1) =>
   scheduleMeta('cbsApp', `https://appradio.cbs.co.kr/51/GetInfo_ProgSchedule.asp?station=${station}&ch=${ch}&fetchDate={date}`);
 
@@ -391,7 +393,7 @@ const CBS_STATIONS = [
     source: cbsUrl('mweb_cbs939', 'cbs939'), meta: { provider: 'cbs', channel: 'musicfm' },
   },
   {
-    id: 'cbs-joy4u', name: 'CBS JOY4U', desc: '크리스천 음악', regions: ALL,
+    id: 'cbs-joy4u', name: 'CBS JOY4U', regions: ALL,
     source: cbsUrl('mweb_cbscmc', 'cbscmc'), meta: { provider: 'cbs', channel: 'joy4u' },
   },
   // 부산은 서울과 번호가 반대다(busan939 = 표준FM). 부산CBS 플레이어와 같다.
@@ -411,7 +413,7 @@ const CBS_STATIONS = [
   { id: 'cbs-sfm-chuncheon', name: '강원CBS 표준FM', regions: ['gangwon'], source: cbsUrl('chuncheon'), ...cbsLocal(6) },
   { id: 'cbs-sfm-youngdong', name: '강원영동CBS 표준FM', regions: ['gangwon'], source: cbsUrl('youngdong'), ...cbsLocal(11) },
   { id: 'cbs-sfm-jeju', name: '제주CBS 표준FM', regions: ['jeju'], source: cbsUrl('jeju'), ...cbsLocal(10) },
-].map((s) => ({ ...s, group: G.CBS }));
+].map((s) => ({ ...s, desc: CBS_DESC[s.id.split('-')[1]], group: G.CBS })); // id: cbs-{sfm|mfm|joy4u}[-지역]
 
 // ---------------------------------------------------------------------------
 // TBN 교통방송: www.tbn.it.kr/{지역}/myStream/playlist.m3u8

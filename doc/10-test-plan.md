@@ -54,7 +54,7 @@
 
 | ID | 관련 | 절차 | 기대 결과 | 기준 결과 |
 |---|---|---|---|---|
-| TC-API-01 | FR-01, FR-18 | `curl /api/stations` | 권역 9, 채널 173, `hasBora` 10, `desc` 84(KBS 48, MBC 36), 응답에 스트림 주소 없음 | 통과(2026-12-14 KBS WORLD 2채널 추가 뒤: 173·10·48, 주소 없음. MBC 설명 추가 뒤: desc 84. SBS 정리 뒤: desc 97. EBS 정리 뒤: desc 99, `hasBora` 11. CBS 정리 뒤: desc 100) |
+| TC-API-01 | FR-01, FR-18 | `curl /api/stations` | 권역 9, 채널 173, `hasBora` 10, `desc` 84(KBS 48, MBC 36), 응답에 스트림 주소 없음 | 통과(2026-12-14 KBS WORLD 2채널 추가 뒤: 173·10·48, 주소 없음. MBC 설명 추가 뒤: desc 84. SBS 정리 뒤: desc 97. EBS 정리 뒤: desc 99, `hasBora` 11. CBS 정리 뒤: desc 118) |
 | TC-API-02 | FR-18 | `curl /api/stream/cbs-mfm` | 200, `stations.js`의 고정 주소 | 통과 |
 | TC-API-03 | FR-17 | `kbs-1fm`, `mbc-fm4u`, `sbs-powerfm` 주소 요청 | 200, 토큰이 붙은 m3u8 주소 | 통과 |
 | TC-API-04 | FR-17 | `curl /api/stream/mbc-fm4u-busan` | 오늘 날짜코드가 들어간 주소 | 통과(2026-12-08 → `sjhsqp`) |
@@ -81,7 +81,7 @@
 | TC-API-27 | FR-20 | `buildPrograms` 합치기 규칙(05:00 5분 토막, 매시 뉴스, `1,2부`·`3,4부`, `&amp;`), 지역 MBC 16개 채널을 지금·15:02·23:30·다음 날 03:00으로 `scheduleProgram`(당시 `mbcLocalProgram`). `/api/nowplaying/{mbc-sfm-jeju, mbc-fm4u-pohang, mbc-sfm-gangneung, mbc-sfm-busan}` | 토막은 앞 프로그램에 붙고 같은 제목은 하나로(예: 손석희의 12시 12:05~14:00). 16개 모두 제목·시각이 나오고 끝 시각은 다음 프로그램 시작. 춘천 03:00은 편성표에 없어 `null`. 포항은 진행자가 제목에 있으면 `host` 없음. 부산은 `program: null` | 통과(2026-12-14 14:27, 16/16) |
 | TC-API-28 | FR-01, FR-20 | `buildPrograms`에 끝 시각 있는 항목·`계획정파`·빈 시간·`00:00`/`25:00` 혼합. 지역민방 8개를 지금·15:02·23:30·다음 날 03:00·05:30으로 `scheduleProgram`. `/api/nowplaying/{sbs-powerfm, sbs-lovefm, sbs-gorealra, knn-powerfm, kbc-myfm, jtv-magicfm}`, `/api/stations` | 끝 시각이 있으면 빈 시간은 `null`(KNN 러브FM·KBC 03:00). 8개 모두 프로그램·시각이 나옴. SBS 3개 `host` `null`. JTV `program: null`. 채널 173, `hasNowPlaying` 82, `desc` 97, SBS 순서 파워FM·러브FM·고릴라M, 주소 없음 | 통과(2026-12-14 14:44) |
 | TC-API-29 | FR-15, FR-20 | `buildPrograms`에 `(1부)(재)`·`정파1`. `scheduleProgram('ebs', …)`를 EBS FM·반디로 지금·15:19·20:30·23:59. `/api/nowplaying/ebs-fm`·`ebs-bandi`, `/api/stream/ebs-fm?bora=1`, `/api/stations` | `윤고은의 EBS 북 카페(재)` 20:00~22:00 하나로, 정파 뒤는 없음. EBS FM `이승열의 세계 음악 기행` 14:00~16:00·`bora: true`, 반디는 20분 단위(캠페인 2분은 앞 강좌에 붙음). 영상 주소 200. 이름 `EBS 반디`, 설명 2개, `hasBora` 11, `hasNowPlaying` 84 | 통과(2026-12-14 14:55) |
-| TC-API-30 | FR-20 | 본사 CBS 편성(`programAt`)을 00:30·07:30·10:02·15:02·21:30·23:30·23:59로. 지역 CBS 16개를 지금·11:30·23:30·다음 날 03:00으로 `scheduleProgram('cbsApp', …)`. `/api/nowplaying/{cbs-sfm, cbs-mfm, cbs-joy4u, cbs-sfm-jeonbuk, cbs-mfm-daegu, cbs-sfm-chuncheon}`, `/api/stations` | 본사 표준FM `송인찬의 어떤가요` 14:05~16:05(5분 뉴스 합침), 23:59에도 프로그램 있음. 지역 16개 모두 제목·시각, 전북 `청춘부흥회` 11:05~12:31, 울산·포항 03:00은 `정파`라 없음. `hasNowPlaying` 100, `desc` 100(JOY4U), 이름 `강원CBS 표준FM` | 통과(2026-12-14 15:12) |
+| TC-API-30 | FR-20 | 본사 CBS 편성(`programAt`)을 00:30·07:30·10:02·15:02·21:30·23:30·23:59로. 지역 CBS 16개를 지금·11:30·23:30·다음 날 03:00으로 `scheduleProgram('cbsApp', …)`. `/api/nowplaying/{cbs-sfm, cbs-mfm, cbs-joy4u, cbs-sfm-jeonbuk, cbs-mfm-daegu, cbs-sfm-chuncheon}`, `/api/stations` | 본사 표준FM `송인찬의 어떤가요` 14:05~16:05(5분 뉴스 합침), 23:59에도 프로그램 있음. 지역 16개 모두 제목·시각, 전북 `청춘부흥회` 11:05~12:31, 울산·포항 03:00은 `정파`라 없음. `hasNowPlaying` 100, `desc` 100(JOY4U), 이름 `강원CBS 표준FM` | 통과(2026-12-14 15:12). 표준FM·음악FM 설명 추가 뒤 `desc` 118(CBS 19개 모두) |
 | TC-API-24 | FR-22 | `/api/listen/{febc-seoul, kbs-1fm, mbc-fm4u, cbs-mfm, no-such}`(Node·로컬 Worker). 28개 http 전용 주소를 Chrome 159 탭에서 직접 열기 | 302와 `Location`(FEBC는 http, 나머지는 https 토큰 주소), 없는 id는 404, `cache-control: no-store`. 탭 직접 재생은 참고 기록 | 통과. 탭 직접 재생은 Linux 헤드리스 Chrome에서 15/28(FEBC 10개·원주MBC FM4U는 멈춤, 원주MBC 표준FM·글로벌광주방송은 원래 끊김). FEBC는 Windows Chrome에서 재생, Ubuntu Chrome에서 안 됨(사용자 확인) |
 | TC-API-18 | NFR-03 | 해석기 채널 전부의 주소를 받아 `cacheTtlMs` 계산. 경계값(이미 만료, 2시간 남음, 깨진 토큰, 토큰 없는 주소) | 06 §7 표와 같음. 경계값은 0, 1시간, 30분, 12시간 | 통과(2026-12-10: KBS 46개 12시간, SBS 6시간, EBS FM 12시간, MBC 30분, AFN 12시간, 부산MBC 0) |
 
@@ -143,7 +143,7 @@
 | TC-UI-40 | FR-20 | 헤드리스 Chrome으로 제주MBC 표준FM, 춘천MBC FM4U, 포항MBC FM4U, 부산MBC 표준FM 재생 | 지역 MBC 3곳은 재생 바에 프로그램 이름(툴팁에 시각). 부산은 프로그램 줄 숨김 | 통과(2026-12-14, 스크립트 오류 0) |
 | TC-UI-41 | FR-01, FR-20 | 헤드리스 Chrome으로 SBS 파워FM, KNN 러브FM, KBC 마이FM, JTV 매직FM 재생. 부산 권역 SBS·지역민방 카드 | 앞의 3개는 재생 바에 프로그램 이름, JTV는 줄 숨김. 카드에 설명(`SBS 파워FM 네트워크` 등)이 한 줄로 보임 | 통과(2026-12-14, 스크립트 오류 0) |
 | TC-UI-42 | FR-15, FR-20 | 헤드리스 Chrome으로 EBS FM 재생(15초) → 보이는 라디오로 전환 → 되돌리기 → 반디 재생. 받은 조각의 화질 단계를 셈. 같은 절차를 바꾸기 전 `app.js`로도 | 소리 재생은 `b500000`만(바꾸기 전 `b2000000`). 보이는 라디오는 1280×720 영상·`b2000000`, 버튼 `일반 라디오로 전환`. 되돌리면 영상 숨김·소리 재생. 반디는 프로그램 줄. 카드에 `보이는` 배지와 설명 | 통과(2026-12-14, 스크립트 오류 0) |
-| TC-UI-43 | FR-20 | 헤드리스 Chrome으로 CBS 표준FM, 부산CBS 표준FM, 대구CBS 음악FM, 강원CBS 표준FM 재생. 강원 권역 CBS 카드 | 4개 모두 재생 바에 프로그램 이름(툴팁에 시각). 카드에 `CBS JOY4U`·`크리스천 음악`, `강원CBS 표준FM` | 통과(2026-12-14, 스크립트 오류 0) |
+| TC-UI-43 | FR-20 | 헤드리스 Chrome으로 CBS 표준FM, 부산CBS 표준FM, 대구CBS 음악FM, 강원CBS 표준FM 재생. 강원 권역 CBS 카드 | 4개 모두 재생 바에 프로그램 이름(툴팁에 시각). 카드에 `CBS JOY4U`·`크리스천 음악`, `강원CBS 표준FM`·`시사보도` | 통과(2026-12-14, 스크립트 오류 0) |
 | TC-UI-36 | FR-01 | 수도권·부산 KBS 묶음을 1100px(라이트·다크)과 390px에서 찍기 | 카드마다 이름 아래 설명(예: KBS 1FM "클래식FM · 클래식·국악", 지역 1FM도 같음), 배지와 겹치지 않음, 새 채널 KBS WORLD 다국어·English 표시. 지역 1FM 이름은 "KBS부산 1FM"(KBS 표기와 같게) | 통과(2026-12-14, 스크립트 오류 0) |
 
 ## 6. Cloudflare (TC-CF)

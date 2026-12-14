@@ -170,6 +170,7 @@ footer {
 }
 
 .now-title {
+  min-width: 0;
   font-size: 17px;
   font-weight: 700;
   white-space: nowrap;
@@ -242,6 +243,13 @@ footer {
   }
 }
 
+/* 버튼 안쪽 여백만으로 아이콘 사이와 아이콘~슬라이더 사이가 같아진다(약 17px) */
+.tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
 .volume {
   flex: none;
   display: flex;
@@ -261,7 +269,9 @@ footer {
   accent-color: var(--accent);
 }
 
-.mute-btn {
+/* 테두리 없는 둥근 아이콘 버튼(음소거, 보이는 라디오, URL 복사). 이름은 aria-label·title이 알린다. */
+.icon-btn {
+  flex: none;
   display: grid;
   place-items: center;
   width: 32px;
@@ -270,10 +280,69 @@ footer {
   border: none;
   border-radius: 50%;
   background: none;
+  color: var(--muted);
 }
 
-.mute-btn:hover {
+.icon-btn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+}
+
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* 보이는 라디오: 영상 아이콘(듣는 중) / 음표 아이콘(영상 보는 중). 지금 영상이 나오면 강조색. */
+.bora-btn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bora-btn .fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+.bora-btn .icon-audio,
+.bora-btn.is-video .icon-video {
+  display: none;
+}
+
+.bora-btn.is-video .icon-audio {
+  display: block;
+}
+
+.bora-btn.is-on-air {
+  color: var(--accent);
+}
+
+/* 채널 제목 옆의 URL 복사: 제목 글자에 맞춘 작은 아이콘 */
+.now-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.copy-btn {
+  width: 26px;
+  height: 26px;
+}
+
+.copy-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .mute-btn .icon-muted,
@@ -351,55 +420,6 @@ footer {
 
 :root[data-theme='dark'] .theme-btn .to-light {
   display: inline-flex;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.actions button {
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  font-size: 13px;
-}
-
-.actions button:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.actions button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-/* 보이는 라디오 전환 버튼: 영상 나옴 / 안 나옴 */
-.actions .is-on-air {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.actions .is-on-air::before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  vertical-align: 1px;
-}
-
-.actions .ghost {
-  margin-left: auto;
-  border-color: transparent;
-  background: transparent;
-  color: var(--muted);
 }
 
 .video {
@@ -609,10 +629,6 @@ footer p {
 
   .grid {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  }
-
-  .actions .ghost {
-    margin-left: 0;
   }
 }
 

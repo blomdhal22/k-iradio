@@ -24,10 +24,8 @@ const els = {
   nowFreq: document.getElementById('nowFreq'),
   volume: document.getElementById('volume'),
   muteBtn: document.getElementById('muteBtn'),
-  actions: document.getElementById('actions'),
   copyBtn: document.getElementById('copyBtn'),
   boraBtn: document.getElementById('boraBtn'),
-  resetBtn: document.getElementById('resetBtn'),
   audio: document.getElementById('audio'),
   video: document.getElementById('video'),
   regionTabs: document.getElementById('regionTabs'),
@@ -223,9 +221,9 @@ function updateControls() {
   renderFreq();
   document.title = station && state.phase !== 'idle' ? `${station.name} | k-iradio` : SITE_TITLE;
 
-  els.actions.hidden = !station;
+  els.copyBtn.hidden = !station;
   els.copyBtn.disabled = !state.url;
-  els.boraBtn.hidden = !station?.hasBora;
+  els.boraBtn.hidden = !station;
   renderBoraButton();
 
   for (const btn of els.channelList.querySelectorAll('.channel')) {
@@ -585,15 +583,24 @@ function renderNowPlaying() {
 
 let boraChecking = false; // 전환 버튼을 눌러 영상 주소를 받는 중
 
-// 영상이 나오면 강조, 안 나오는 시간이면 비활성(04 ADR-22).
+// 아이콘은 바꿀 쪽을 보인다(듣는 중이면 영상, 영상이면 소리). 영상이 나오면 강조색,
+// 안 나오는 시간이나 보이는 라디오가 없는 채널이면 비활성(04 ADR-22).
 function renderBoraButton() {
   const { station, nowPlaying } = state;
-  const onAir = nowPlaying && nowPlaying.stationId === station?.id ? nowPlaying.bora : null;
+  if (!station) return;
+  const onAir = nowPlaying && nowPlaying.stationId === station.id ? nowPlaying.bora : null;
   const known = !state.bora && typeof onAir === 'boolean';
-  els.boraBtn.textContent = state.bora ? '일반 라디오로 전환' : '보이는 라디오로 전환';
-  els.boraBtn.classList.toggle('is-on-air', known && onAir);
-  els.boraBtn.disabled = boraChecking || (known && !onAir);
-  els.boraBtn.title = !known ? '' : onAir ? '지금 보이는 라디오가 방송 중입니다' : '지금은 보이는 라디오 방송 시간이 아닙니다';
+  const label = !station.hasBora
+    ? station.video ? '영상 채널입니다' : '보이는 라디오가 없는 채널입니다'
+    : state.bora ? '일반 라디오로 전환'
+    : known && onAir ? '보이는 라디오로 전환 (지금 방송 중)'
+    : known ? '지금은 보이는 라디오 방송 시간이 아닙니다'
+    : '보이는 라디오로 전환';
+  els.boraBtn.classList.toggle('is-video', state.bora || Boolean(station.video));
+  els.boraBtn.classList.toggle('is-on-air', station.hasBora && known && onAir);
+  els.boraBtn.disabled = !station.hasBora || boraChecking || (known && !onAir);
+  els.boraBtn.setAttribute('aria-label', label);
+  els.boraBtn.title = label;
 }
 
 function stopNowPlaying() {
@@ -659,16 +666,6 @@ function stop() {
   state.seq++;
   stopMedia();
   setPhase('stopped');
-}
-
-function reset() {
-  state.seq++;
-  stopMedia();
-  state.station = null;
-  state.bora = false;
-  state.url = null;
-  setPhase('idle');
-  updateMediaSession();
 }
 
 // OS 미디어 컨트롤(잠금 화면 등)에 곡 → 프로그램 → 채널 이름 순으로 보여 준다.
@@ -812,7 +809,6 @@ function bindEvents() {
     }
   });
 
-  els.resetBtn.addEventListener('click', reset);
   els.nowFreq.addEventListener('click', () => showToast(freqDetail(currentFreq()), 4000));
   new ResizeObserver(renderFreq).observe(els.nowMeta);
 

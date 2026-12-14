@@ -469,10 +469,18 @@ footer {
 }
 
 .channel-label {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+}
+
+/* 이름과 배지. 배지는 이름 첫 줄 높이에 맞춘다. */
+.channel-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 /* 한국어 이름은 띄어쓰기에서만 줄바꿈 */
@@ -492,9 +500,14 @@ footer {
   white-space: nowrap;
 }
 
-.channel .badge {
-  margin-left: auto;
-  padding: 1px 6px;
+/* 배지: "보이는"(보이는 라디오) 글자, 또는 새 탭 아이콘(HTTPS 페이지에서 새 탭으로 여는 http:// 전용 채널) */
+.badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin: 1.5px 0 0 auto;
+  padding: 0 6px;
   border-radius: 6px;
   background: var(--surface-2);
   color: var(--muted);
@@ -503,7 +516,15 @@ footer {
   white-space: nowrap;
 }
 
-/* HTTPS 페이지에서 재생할 수 없는 http:// 전용 채널 */
+.badge svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
 .loading,
 .error-box {

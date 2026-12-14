@@ -133,7 +133,7 @@ npm run check -- --json r.json   # 결과를 JSON으로도 저장(정기 점검 
 | "재생 버튼을 눌러 주세요" | 브라우저 자동재생 차단. 재생 버튼을 누르면 된다 |
 | 오래 듣다가 끊김 | 토큰 만료. 자동으로 1회 재시도한다. 계속 끊기면 재생 버튼으로 다시 연결 |
 | curl로는 되는데 점검·브라우저에서 시간 초과 | 서버가 특정 헤더를 거부할 수 있음. `-H "sec-fetch-mode: cors"`를 붙여 curl로 비교(ISS-02 사례) |
-| HTTPS 주소(배포)에서 "새 탭" 채널이 새 탭에서도 재생되지 않음 | 브라우저 내장 플레이어가 그 스트림을 못 다루는 경우다(Firefox는 HLS 전부. Linux Chrome은 FEBC 등 일부, ADR-11). 로컬(`npm start`)에서 듣거나 [URL 복사] 후 VLC 등으로 연다 |
+| HTTPS 주소(배포)에서 새 탭(↗) 채널이 새 탭에서도 재생되지 않음 | 브라우저 내장 플레이어가 그 스트림을 못 다루는 경우다(Firefox는 HLS 전부. Linux Chrome은 FEBC 등 일부, ADR-11). 로컬(`npm start`)에서 듣거나 [URL 복사] 후 VLC 등으로 연다 |
 | 로컬 Node에서는 되는데 Worker에서만 안 되는 채널 | `npm run check:api -- {Worker 주소}`로 비교. TLS 오류면 방송사 서버의 TLS 설정 문제일 수 있다(ISS-13 사례). Worker 로그의 `[stream]` 줄 확인 |
 | 원인을 직접 보고 싶음 | 브라우저 `F12` → Network 탭에서 `/api/stream/{id}` → `.m3u8` → 조각 파일 요청의 상태를 본다 |
 
@@ -165,7 +165,7 @@ npm run cf:check                   # 배포 설정 검증(실제 배포 안 함,
 ```
 
 - 로컬 Worker는 Cloudflare 계정 없이 돈다. KV와 Rate Limiting은 `.wrangler/` 폴더에 흉내 낸다.
-- HTTPS 동작("새 탭" 채널)까지 보려면 `npx wrangler dev --local-protocol https --port 8788`로 띄우고 https://127.0.0.1:8788 을 연다. 자체 서명 인증서라 브라우저 경고가 한 번 나온다.
+- HTTPS 동작(새 탭(↗) 채널)까지 보려면 `npx wrangler dev --local-protocol https --port 8788`로 띄우고 https://127.0.0.1:8788 을 연다. 자체 서명 인증서라 브라우저 경고가 한 번 나온다.
 - 로컬 Worker의 외부 연결은 이 PC에서 바로 나가므로, 방송사가 Cloudflare를 막는지는 배포 후에만 알 수 있다(§8.4).
 
 ### 8.3 처음 한 번: Cloudflare 연결
@@ -221,7 +221,7 @@ for i in $(seq 13); do curl -s -o /dev/null "$APP/api/stream/kbs-2fm?bora=1&fres
 | ③ | KV 자동 생성 | **Storage & Databases → KV**(제목 Workers KV). 두 번째 배포 뒤에도 네임스페이스가 하나. 오른쪽 Usage에 그날의 읽기·쓰기 횟수가 나온다 | 하나(R-18). 2026-12-10 배포 세 번 뒤 하나, 읽기 198·쓰기 19 |
 | ④ | `fresh=1` IP 제한 | Observability에서 `[fresh] IP별 한도 초과` | 3번 안팎(제한은 데이터센터별 근사치) |
 | ⑤ | 미리보기 | 브랜치 push 뒤 GitHub 커밋 상태나 대시보드의 미리보기 주소 | 동작 |
-| ⑥ | 화면 | 배포 주소를 브라우저로 열기 | "새 탭" 배지 28개, 누르면 새 탭에서 열림, https 채널 재생(TC-UI-31~33) |
+| ⑥ | 화면 | 배포 주소를 브라우저로 열기 | 새 탭(↗) 배지 28개, 누르면 새 탭에서 열림, https 채널 재생(TC-UI-31~33) |
 | ⑦ | KBS 지역 채널 | 배포 주소에서 부산 KBS 1FM 등 KBS 지역 채널 재생 | 재생. 개발자 도구 Network에 `cfpwwwapi.kbs.co.kr` 요청이 보이면 브라우저 직접 조회로 받은 것(TC-CF-09) |
 
 결과는 10 §6 TC-CF-08에 적는다.

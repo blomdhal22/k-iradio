@@ -11,6 +11,8 @@ const HTTPS_PAGE = location.protocol === 'https:';
 // HTTPS 페이지에서 http:// 전용 채널: 이 페이지에서는 재생할 수 없어(혼합 콘텐츠) 새 탭에서 연다.
 const NEW_TAB_TEXT = '새 탭에서 열었습니다';
 const HTTP_BLOCKED_TEXT = '이 채널은 [새 탭에서 재생]으로 들어 주세요';
+const NEW_TAB_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4h7v7M20 4l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg>';
 
 const els = {
   toggleBtn: document.getElementById('toggleBtn'),
@@ -277,10 +279,13 @@ function renderChannels() {
       btn.dataset.id = station.id;
       const label = document.createElement('span');
       label.className = 'channel-label';
+      const head = document.createElement('span');
+      head.className = 'channel-head';
       const name = document.createElement('span');
       name.className = 'channel-name';
       name.textContent = station.name;
-      label.append(name);
+      head.append(name);
+      label.append(head);
       if (station.desc) {
         // ' · ' 사이에서만 줄을 바꾸도록 덩어리마다 span
         const desc = document.createElement('span');
@@ -299,12 +304,19 @@ function renderChannels() {
         btn.classList.add('is-http');
         btn.title = '새 탭에서 재생됩니다';
       }
-      const badgeText = httpBlocked ? '새 탭' : station.video || station.hasBora ? '보이는' : null;
-      if (badgeText) {
+      // 배지는 이름 첫 줄 오른쪽. 새 탭으로 여는 채널은 아이콘, 보이는 라디오는 글자.
+      if (httpBlocked || station.video || station.hasBora) {
         const badge = document.createElement('span');
         badge.className = 'badge';
-        badge.textContent = badgeText;
-        btn.append(badge);
+        if (httpBlocked) {
+          badge.classList.add('is-icon');
+          badge.innerHTML = NEW_TAB_ICON;
+          badge.setAttribute('role', 'img');
+          badge.setAttribute('aria-label', '새 탭에서 열림');
+        } else {
+          badge.textContent = '보이는';
+        }
+        head.append(badge);
       }
       grid.append(btn);
     }

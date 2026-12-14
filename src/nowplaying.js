@@ -100,7 +100,8 @@ const PROVIDERS = {
     const songAge = s ? Date.now() - new Date(`${s.RegDate.replace(' ', 'T')}+09:00`).getTime() : Infinity;
 
     return {
-      program: p && { title: p.ProgramTitle, host: null, start: toHhmm(p.StartTime), end: toHhmm(p.EndTime) },
+      // 제목 끝에 공백이 붙어 오기도 한다('정오의 희망곡 ').
+      program: p && { title: p.ProgramTitle?.trim(), host: null, start: toHhmm(p.StartTime), end: toHhmm(p.EndTime) },
       song: songAge <= SONG_MAX_AGE_MS ? s.SomItem.replace(/^♬\s*/, '').trim() || null : null,
     };
   },
@@ -109,7 +110,7 @@ const PROVIDERS = {
   async mbcBora() {
     const now = await mbcCurrentBora();
     if (!now) return {};
-    return { program: { title: `${now.title} (${now.channelName})`, host: null, start: now.start, end: now.end } };
+    return { program: { title: `${now.title?.trim()} (${now.channelName})`, host: null, start: now.start, end: now.end } };
   },
 
   // SBS: 온에어 API가 지금 프로그램과 진행자를 준다. channel = S07(파워) | S08(러브) | S19(고릴라디오M)

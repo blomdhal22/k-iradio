@@ -459,6 +459,12 @@ footer {
   min-width: 0;
 }
 
+/* 좁은 카드에서 한국어 이름이 "라디/오"처럼 낱말 중간에서 줄이 바뀌지 않게, 띄어쓰기에서만 바꾼다 */
+.channel-name {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
 .channel-desc {
   color: var(--muted);
   font-size: 12px;

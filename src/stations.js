@@ -181,32 +181,50 @@ const MBC_LOCALS = [
   },
 ];
 
+// desc(KBS와 같은 규칙, 출처에서 확인한 내용만). 출처(2026-12-14 확인):
+//   채널 이름은 MBC 온에어 페이지(onair.imbc.com)와 MBC mini 플레이어의 표기(표준FM·FM4U·올댓뮤직),
+//   성격은 한국어 위키백과 각 채널 문서 첫 문단(표준FM "종합 전문", FM4U "대중음악, 연예오락 전문",
+//   올댓뮤직 "24시간 논스톱 음악 전문"), 보이는 라디오는 MBC 영상 편성 API(채널이 STFM·FM4U).
+// 지역 MBC의 표준FM·FM4U는 같은 설명을 물려받는다.
+const MBC_DESC = {
+  sfm: '종합',
+  fm4u: '대중음악·연예오락',
+  chm: '24시간 논스톱 음악',
+  bora: '표준FM·FM4U 영상',
+};
+
 function mbcStations() {
   const list = [
     {
-      id: 'mbc-sfm', name: 'MBC 표준FM', group: G.MBC, regions: ['seoul'],
+      id: 'mbc-sfm', name: 'MBC 표준FM', desc: MBC_DESC.sfm, group: G.MBC, regions: ['seoul'],
       source: { resolver: 'mbc', channel: 'sfm' }, bora: { resolver: 'mbcBora', channel: 'sfm' },
       meta: { provider: 'mbc', channel: 'STFM' },
     },
     {
-      id: 'mbc-fm4u', name: 'MBC FM4U', group: G.MBC, regions: ['seoul'],
+      id: 'mbc-fm4u', name: 'MBC FM4U', desc: MBC_DESC.fm4u, group: G.MBC, regions: ['seoul'],
       source: { resolver: 'mbc', channel: 'mfm' }, bora: { resolver: 'mbcBora', channel: 'mfm' },
       meta: { provider: 'mbc', channel: 'FM4U' },
     },
     {
-      id: 'mbc-chm', name: 'MBC mini 올댓뮤직', group: G.MBC, regions: ['seoul'],
+      id: 'mbc-chm', name: 'MBC 올댓뮤직', desc: MBC_DESC.chm, group: G.MBC, regions: ['seoul'],
       source: { resolver: 'mbc', channel: 'chm' }, meta: { provider: 'mbc', channel: 'CHAM' },
     },
     {
       // 표준FM·FM4U 중 지금 영상이 나가는 쪽을 보여 준다.
-      id: 'mbc-bora', name: 'MBC 보이는 라디오', group: G.MBC, regions: ['seoul'],
+      id: 'mbc-bora', name: 'MBC 보이는 라디오', desc: MBC_DESC.bora, group: G.MBC, regions: ['seoul'],
       source: { resolver: 'mbcBora' }, video: true, meta: { provider: 'mbcBora' },
     },
   ];
   for (const local of MBC_LOCALS) {
     list.push(
-      { id: `mbc-sfm-${local.city}`, name: `${local.name} 표준FM`, group: G.MBC, regions: [local.region], source: local.sfm },
-      { id: `mbc-fm4u-${local.city}`, name: `${local.name} FM4U`, group: G.MBC, regions: [local.region], source: local.fm4u },
+      {
+        id: `mbc-sfm-${local.city}`, name: `${local.name} 표준FM`, desc: MBC_DESC.sfm,
+        group: G.MBC, regions: [local.region], source: local.sfm,
+      },
+      {
+        id: `mbc-fm4u-${local.city}`, name: `${local.name} FM4U`, desc: MBC_DESC.fm4u,
+        group: G.MBC, regions: [local.region], source: local.fm4u,
+      },
     );
   }
   return list;

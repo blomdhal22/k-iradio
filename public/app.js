@@ -233,7 +233,26 @@ function renderChannels() {
       btn.type = 'button';
       btn.className = 'channel';
       btn.dataset.id = station.id;
-      btn.textContent = station.name;
+      // 이름과 설명(있으면) 두 줄. 설명은 이름만으로 어떤 방송인지 알기 어려운 채널에 붙는다(예: KBS 1FM → 클래식FM).
+      const label = document.createElement('span');
+      label.className = 'channel-label';
+      const name = document.createElement('span');
+      name.className = 'channel-name';
+      name.textContent = station.name;
+      label.append(name);
+      if (station.desc) {
+        // ' · '로 나눈 덩어리(예: '클래식FM', '클래식·국악')는 한 줄에 두고, 덩어리 사이에서만 줄을 바꾼다.
+        const desc = document.createElement('span');
+        desc.className = 'channel-desc';
+        station.desc.split(' · ').forEach((part, i) => {
+          if (i) desc.append(' · ');
+          const chunk = document.createElement('span');
+          chunk.textContent = part;
+          desc.append(chunk);
+        });
+        label.append(desc);
+      }
+      btn.append(label);
       const httpBlocked = HTTPS_PAGE && station.httpOnly;
       if (httpBlocked) {
         btn.classList.add('is-http');

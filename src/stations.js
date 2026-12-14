@@ -28,13 +28,20 @@ const G = {
 // KBS: 방송사 API에서 토큰이 붙은 URL을 받아 온다.
 // 지역국 코드는 '{지역코드}_{채널코드}' 형식이다.
 // ---------------------------------------------------------------------------
+// desc: 카드에 이름 아래 작게 보이는 설명. 이름만으로는 어떤 방송인지 알기 어려운 채널에 단다.
+// 출처(2026-12-14 확인): 별칭은 KBS 온에어 페이지의 채널 로고(HappyFM·ClassicFM·CoolFM),
+// 성격은 한국어 위키백과 각 채널 문서 첫 문단, WORLD 다국어는 KBS 편성표(인도네시아어·러시아어 등).
+// 출처에서 확인하지 않은 설명은 넣지 않는다.
+// local: false면 본사(수도권)에만 있는 채널.
 const KBS_CHANNELS = {
-  '1radio': { code: '21', name: '1라디오', bora: true },
-  '2radio': { code: '22', name: '2라디오', bora: true },
-  '3radio': { code: '23', name: '3라디오' },
-  '1fm': { code: '24', name: '1FM', localName: '음악FM', bora: true },
-  '2fm': { code: '25', name: '2FM', bora: true },
-  hanminjok: { code: '26', name: '한민족방송' },
+  '1radio': { code: '21', name: '1라디오', desc: '뉴스·시사·교양', bora: true },
+  '2radio': { code: '22', name: '2라디오', desc: '해피FM · 가요·오락', bora: true },
+  '3radio': { code: '23', name: '3라디오', desc: '사랑의소리 · 소외계층 복지' },
+  '1fm': { code: '24', name: '1FM', desc: '클래식FM · 클래식·국악', bora: true },
+  '2fm': { code: '25', name: '2FM', desc: '쿨FM · 대중음악·오락', bora: true },
+  hanminjok: { code: '26', name: '한민족방송', desc: '재외동포·북한 대상' },
+  'world-multi': { code: 'wink11', name: 'WORLD 다국어', desc: '해외 방송 · 여러 언어' },
+  'world-english': { code: 'I92', name: 'WORLD English', desc: '해외 방송 · 영어' },
 };
 
 const KBS_LOCALS = [
@@ -62,6 +69,7 @@ function kbsStations() {
   const list = Object.entries(KBS_CHANNELS).map(([key, ch]) => ({
     id: `kbs-${key}`,
     name: `KBS ${ch.name}`,
+    desc: ch.desc,
     group: G.KBS,
     regions: ['seoul'],
     source: { resolver: 'kbs', code: ch.code },
@@ -74,7 +82,8 @@ function kbsStations() {
       const ch = KBS_CHANNELS[key];
       list.push({
         id: `kbs-${key}-${local.city}`,
-        name: `${local.name} ${ch.localName ?? ch.name}`,
+        name: `${local.name} ${ch.name}`,
+        desc: ch.desc,
         group: G.KBS,
         regions: [local.region],
         source: { resolver: 'kbs', code: `${local.prefix}_${ch.code}` },

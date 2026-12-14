@@ -430,6 +430,24 @@ footer {
   font-weight: 600;
 }
 
+.channel-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.channel-desc {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* 좁은 카드에서 "오/락"처럼 덩어리 중간에서 줄이 바뀌지 않게 한다(app.js가 ' · '로 나눠 넣음) */
+.channel-desc > span {
+  white-space: nowrap;
+}
+
 .channel .badge {
   margin-left: auto;
   padding: 1px 6px;

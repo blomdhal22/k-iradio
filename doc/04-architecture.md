@@ -93,7 +93,7 @@ k-iradio/
 │   ├── api.js                # /api/* 처리(Node·Worker 공통): 목록, 주소(캐시·fresh 규칙), 새 탭 넘겨주기, 프로그램 정보, 기능 스위치
 │   ├── worker.js             # Cloudflare Worker 입구: 메모리+KV 저장소, Rate Limiting
 │   ├── regions.js            # 9개 권역 정의
-│   ├── stations.js           # 채널 데이터 171개
+│   ├── stations.js           # 채널 데이터 173개
 │   ├── resolvers.js          # 토큰·날짜코드 주소 해석기
 │   ├── nowplaying.js         # 지금 프로그램·곡 정보
 │   └── cache.js              # 만료 시간이 있는 메모리 캐시, 메모리 저장소

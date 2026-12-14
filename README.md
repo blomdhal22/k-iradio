@@ -63,6 +63,7 @@ npm run cf:check   # 배포 설정 검증(실제 배포 안 함)
 | `src/api.js` | API(Node·Worker 공통). `/api/stations`는 채널 목록, `/api/stream/:id`는 스트림 URL, `/api/nowplaying/:id`는 지금 프로그램·곡 정보를 돌려주고, `/api/listen/:id`는 스트림 주소로 넘겨줍니다(새 탭용). |
 | `src/worker.js`, `wrangler.jsonc` | Cloudflare Worker 입구와 설정. 주소 캐시를 메모리와 KV에 두고, `fresh=1`을 IP마다 1분에 10번으로 제한합니다. |
 | `src/stations.js` | 채널 데이터입니다. `source`가 문자열이면 고정 URL이고, 객체면 해석기를 거칩니다. |
+| `src/freq.js` | 채널별 송출 주파수입니다. 재생 바의 상태 뒤에 보입니다. |
 | `src/resolvers.js` | KBS·MBC·SBS·EBS·AFN의 토큰 URL을 받아 오고, 부산MBC의 날짜코드 URL을 만듭니다. |
 | `src/nowplaying.js` | KBS·MBC·SBS·CBS의 지금 프로그램 이름(과 진행자)을, MBC는 방금 나온 곡도 가져옵니다. |
 | `src/schedule.js` | 지역 MBC 8곳, 지역민방 7곳, EBS, 지역 CBS의 편성표를 읽어 지금 프로그램을 찾습니다. |

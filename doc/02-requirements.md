@@ -21,7 +21,7 @@
 |---|---|---|
 | FR-05 | 채널을 누르면 바로 재생한다. HLS(m3u8)와 MP3·AAC 직접 스트림을 모두 재생한다. | 필수 |
 | FR-06 | 재생 바에서 재생·정지를 할 수 있다. 정지 후 다시 재생하면 현재 시점부터 듣는다(생방송). | 필수 |
-| FR-07 | 볼륨을 조절할 수 있고, 볼륨 값을 기억한다. 스피커 아이콘을 누르면 음소거·해제한다(음소거는 기억하지 않는다). 폰에서도 슬라이더를 보인다. 페이지가 음량을 바꿀 수 없는 브라우저(아이폰·아이패드)에서는 슬라이더를 숨기고 음소거 버튼만 둔다. | 필수 |
+| FR-07 | 볼륨을 조절할 수 있고, 볼륨 값을 기억한다. 스피커 아이콘을 누르면 음소거·해제한다(음소거는 기억하지 않는다). 폰 폭(480px 이하)과 페이지가 음량을 바꿀 수 없는 브라우저(아이폰·아이패드)에서는 슬라이더를 숨기고 음소거 버튼만 둔다(음량은 기기 버튼, 04 ADR-25). | 필수 |
 | FR-08 | 현재 채널명과 상태(연결 중, 재생 중, 버퍼링 중, 정지됨, 오류)를 표시한다. | 필수 |
 | FR-09 | 채널을 빠르게 연달아 바꿔도 마지막으로 고른 채널만 재생한다. | 필수 |
 | FR-10 | 재생에 실패하면 새 주소로 한 번 자동 재시도하고, 그래도 실패하면 오류를 표시한다. | 필수 |
@@ -37,6 +37,7 @@
 | FR-15 | 보이는 라디오를 지원하는 채널에서 영상과 일반 라디오를 오갈 수 있다. 지원하지 않는 채널에서는 버튼을 숨긴다. 재생 중에는 지금 영상이 나오는지를 전환 버튼에 표시한다(방송 정보와 같은 때 확인, FR-20). | 필수 |
 | FR-16 | 영상 전용 채널(MBC 보이는 라디오)은 영상으로 재생한다. | 필수 |
 | FR-20 | 재생 중에는 지금 방송 중인 프로그램 이름(과 진행자)을, 방송사가 곡 정보를 주면 방금 나온 곡을 채널명 아래에 보여 준다. 프로그램 이름은 재생을 시작할 때와 프로그램이 끝날 때 새로 받고, 곡 정보는 30초마다 갱신한다. 정보를 주지 않는 채널은 표시하지 않는다. 탭이 보이지 않는 동안은 갱신을 멈추고, 다시 보이면 바로 갱신한다. 기능 스위치 `FEATURE_NOW_PLAYING`(프로그램 이름)·`FEATURE_SONG_INFO`(곡 정보)로 끌 수 있다(로컬 Node는 둘 다 기본 켬, Cloudflare 배포는 프로그램 이름만 켬, 04 ADR-15·ADR-21). | 선택 |
+| FR-25 | 재생 바의 상태 뒤에 채널의 송출 주파수를 흐린 글씨로 보여 준다(채널 목록에는 넣지 않는다). 2개까지는 모두, 3개 이상은 대표 하나와 개수(`외 N`)로 보이고, 한 줄에 안 들어가면 더 짧게 줄이다가 그래도 안 되면 숨긴다. 누르면 지역별 전체 목록을 알림으로, 마우스를 올리면 툴팁으로 보인다. 오류일 때는 숨긴다. 출처에서 확인한 값만 적고, 인터넷 전용 채널은 표시하지 않는다(04 ADR-25). | 선택 |
 
 ### 서버와 점검 도구
 
@@ -83,7 +84,7 @@
 | FR-04 | 07 §2 | `public/app.js` `renderChannels` | TC-MAN-01 |
 | FR-05 | 04 §3, 07 §5 | `public/app.js` `playUrl` | TC-UI-02~08, TC-UI-15, TC-UI-16, TC-UI-18 |
 | FR-06 | 07 §3 | `public/app.js` `stop`, `toggleBtn` | TC-UI-10, TC-UI-11 |
-| FR-07 | 07 §4 | `public/app.js` `applyVolume`·`CAN_SET_VOLUME`, `volume`·`muteBtn` 이벤트 | TC-MAN-02, TC-UI-30, TC-UI-35 |
+| FR-07 | 07 §4 | `public/app.js` `applyVolume`·`CAN_SET_VOLUME`, `volume`·`muteBtn` 이벤트 | TC-MAN-02, TC-UI-30, TC-UI-35, TC-UI-44 |
 | FR-08 | 07 §3 | `public/app.js` `setPhase` | TC-UI-02~08 |
 | FR-09 | 04 §6, 07 §4 | `public/app.js` `state.seq` | TC-UI-09 |
 | FR-10 | 04 §6 | `public/app.js` `tune`의 재시도, `src/api.js` `streamUrl`의 `fresh` | TC-UI-17, TC-API-05, TC-API-19 |
@@ -101,6 +102,7 @@
 | FR-22 | 04 ADR-11, 05 §1, 07 §2·§3·§4 | `src/api.js` `httpOnly`, `public/app.js` `HTTPS_PAGE`·`renderChannels`·`tune` | TC-UI-31~33, TC-CF-02 |
 | FR-23 | 07 §2·§4·§7, 04 ADR-16, 06 §8 | `public/index.html` `<head>` 스크립트·`#themeBtn`, `public/style.css` `data-theme`, `public/app.js` `applyTheme` | TC-UI-34 |
 | FR-24 | 04 ADR-17, 12 §3·§9 | `.github/workflows/stream-check.yml`·`claude.yml`, `scripts/check-streams.js` `--retry`·`--json`, `scripts/check-report.js` | TC-STR-03~07 |
+| FR-25 | 04 ADR-25, 05 §1, 06 §2, 07 §2·§7 | `src/freq.js`, `src/stations.js` `withFreq`, `public/app.js` `renderFreq`·`freqTexts` | TC-API-31, TC-UI-44, TC-UI-45 |
 | NFR-01 | 04 §4 | `package.json` | TC-MAN-05 |
 | NFR-02 | 04 §7 | `server.js` `handleStatic`, `HOST` | TC-API-10, TC-API-11, TC-API-13 |
 | NFR-03 | 06 §7 | `src/cache.js`, `src/resolvers.js` `TIMEOUT_MS`·`cacheTtlMs`, `src/worker.js` `kvStore` | TC-API-05, TC-API-18, TC-API-20, TC-CF-04 |

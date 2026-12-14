@@ -9,6 +9,9 @@
 //   bora     (선택) 보이는 라디오(영상) 소스. source와 같은 형식
 //   video    (선택) true면 기본 소스 자체가 영상 스트림
 //   meta     (선택) 지금 프로그램·곡 정보를 가져올 곳. nowplaying.js의 { provider, ...옵션 }
+//   freq     (자동) freq.js의 송출 주파수. [{ band: 'FM' | 'AM', value, area }]
+
+import { FREQ } from './freq.js';
 
 const ALL = ['*'];
 
@@ -510,7 +513,7 @@ const RELIGION_STATIONS = [
   { id: 'wbs-jeonbuk', name: 'WBS 전북원음방송', regions: ['jeonbuk'], source: 'https://wbsradio2.kr/wbs-j' },
 ].map((s) => ({ ...s, group: G.RELIGION }));
 
-export const STATIONS = [
+export const STATIONS = withFreq([
   ...kbsStations(),
   ...mbcStations(),
   ...SBS_STATIONS,
@@ -520,11 +523,24 @@ export const STATIONS = [
   ...OTHER_STATIONS,
   ...RELIGION_STATIONS,
   ...FOREIGN_STATIONS,
-];
+]);
 
 const byId = new Map(STATIONS.map((s) => [s.id, s]));
 if (byId.size !== STATIONS.length) {
   throw new Error('stations.js: 중복된 채널 id가 있습니다.');
+}
+const unknownFreq = Object.keys(FREQ).filter((id) => !byId.has(id));
+if (unknownFreq.length) throw new Error(`freq.js: 없는 채널 id ${unknownFreq.join(', ')}`);
+
+// 'FM 101.5 제주' → { band: 'FM', value: '101.5', area: '제주' }. 형식이 틀리면 시작할 때 멈춘다.
+function parseFreq(text) {
+  const m = /^(FM|AM) (\d+(?:\.\d)?) (\S.*)$/.exec(text);
+  if (!m) throw new Error(`freq.js: 주파수 형식 오류 '${text}'`);
+  return { band: m[1], value: m[2], area: m[3] };
+}
+
+function withFreq(stations) {
+  return stations.map((s) => (FREQ[s.id] ? { ...s, freq: FREQ[s.id].map(parseFreq) } : s));
 }
 
 export function findStation(id) {

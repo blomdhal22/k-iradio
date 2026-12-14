@@ -34,10 +34,11 @@ export function readFeatures(get) {
 const ALL_FEATURES = readFeatures(() => undefined);
 
 // 클라이언트에는 스트림 URL을 빼고 목록에 필요한 정보만 보낸다.
-const stationList = STATIONS.map(({ id, name, desc, group, regions, source, bora, video, meta }) => ({
+const stationList = STATIONS.map(({ id, name, desc, freq, group, regions, source, bora, video, meta }) => ({
   id,
   name,
   ...(desc && { desc }),
+  ...(freq && { freq }),
   group,
   regions,
   hasBora: Boolean(bora),

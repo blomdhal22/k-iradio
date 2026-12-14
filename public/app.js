@@ -18,6 +18,8 @@ const els = {
   nowProgram: document.getElementById('nowProgram'),
   nowSong: document.getElementById('nowSong'),
   nowStatus: document.getElementById('nowStatus'),
+  nowMeta: document.querySelector('.now-meta'),
+  nowFreq: document.getElementById('nowFreq'),
   volume: document.getElementById('volume'),
   muteBtn: document.getElementById('muteBtn'),
   actions: document.getElementById('actions'),
@@ -170,6 +172,46 @@ function setPhase(phase, message) {
   updateControls();
 }
 
+// 주파수 문구. list: [{ band: 'FM' | 'AM', value: '101.5', area: '제주' }]
+//   freqTexts  긴 것부터: 모두("FM 101.5 · 98.5MHz", 2개까지) → 대표와 개수("FM 105.1MHz 외 2") → 단위 없이("FM 105.1 외 2").
+//              withArea면 대표 지역을 앞에 붙인다(전국 채널: "제주 FM 88.7MHz 외 1").
+//   freqDetail 지역과 함께 모두: "제주 FM 101.5MHz · 서귀포 FM 98.5MHz"
+const FREQ_UNIT = { FM: 'MHz', AM: 'kHz' };
+const FREQ_LONG_MAX = 2;
+
+function freqTexts(list, withArea) {
+  const all = withArea
+    ? freqDetail(list)
+    : list
+        .map((f, i) => `${list[i - 1]?.band === f.band ? '' : `${f.band} `}${f.value}${list[i + 1]?.band === f.band ? '' : FREQ_UNIT[f.band]}`)
+        .join(' · ');
+  const [first] = list;
+  const head = withArea ? `${first.area} ${first.band} ${first.value}` : `${first.band} ${first.value}`;
+  const more = list.length > 1 ? ` 외 ${list.length - 1}` : '';
+  const texts = [`${head}${FREQ_UNIT[first.band]}${more}`, `${head}${more}`];
+  return [...new Set(list.length <= FREQ_LONG_MAX ? [all, ...texts] : texts)];
+}
+
+function freqDetail(list) {
+  return list
+    .map((f, i) => `${list[i - 1]?.area === f.area ? '' : `${f.area} `}${f.band} ${f.value}${FREQ_UNIT[f.band]}`)
+    .join(' · ');
+}
+
+// 상태 뒤에 주파수를 붙인다. 한 줄에 들어가는 가장 긴 문구를 쓰고, 다 안 들어가거나 오류일 때는 숨긴다.
+// 전국 채널은 어느 권역에서 들어도 같은 값이 보이므로 지역을 함께 보인다.
+function renderFreq() {
+  const list = state.station?.freq ?? [];
+  els.nowFreq.hidden = list.length === 0 || state.phase === 'error';
+  if (els.nowFreq.hidden) return;
+  els.nowFreq.title = freqDetail(list);
+  const fits = (text) => {
+    els.nowFreq.textContent = text;
+    return els.nowFreq.getBoundingClientRect().right <= els.nowMeta.getBoundingClientRect().right;
+  };
+  if (!freqTexts(list, state.station.regions.includes('*')).some(fits)) els.nowFreq.hidden = true;
+}
+
 function updateControls() {
   const { station } = state;
   const active = isActive();
@@ -179,6 +221,7 @@ function updateControls() {
   els.toggleBtn.setAttribute('aria-label', active ? '정지' : '재생');
 
   els.nowTitle.textContent = station ? station.name : '채널을 선택해 주세요';
+  renderFreq();
   document.title = station && state.phase !== 'idle' ? `${station.name} | k-iradio` : SITE_TITLE;
 
   els.actions.hidden = !station;
@@ -733,13 +776,18 @@ function bindEvents() {
   });
 
   els.resetBtn.addEventListener('click', reset);
+  els.nowFreq.addEventListener('click', () => state.station && showToast(freqDetail(state.station.freq), 4000));
+  new ResizeObserver(renderFreq).observe(els.nowMeta);
 
   for (const media of [els.audio, els.video]) {
     media.addEventListener('playing', () => {
       if (media === state.media) setPhase('playing');
     });
     media.addEventListener('waiting', () => {
-      if (media === state.media && state.phase === 'playing') els.nowStatus.textContent = '버퍼링 중…';
+      if (media === state.media && state.phase === 'playing') {
+        els.nowStatus.textContent = '버퍼링 중…';
+        renderFreq();
+      }
     });
     // hls.js를 쓰지 않을 때(직접 스트림, 네이티브 HLS)의 오류와 끊김
     for (const type of ['error', 'ended']) {

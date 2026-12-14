@@ -29,6 +29,7 @@ GET /api/stations
       "id": "kbs-1fm",
       "name": "KBS 1FM",
       "desc": "클래식FM",
+      "freq": [{ "band": "FM", "value": "93.1", "area": "서울" }],
       "group": "KBS",
       "regions": ["seoul"],
       "hasBora": true,
@@ -61,6 +62,7 @@ GET /api/stations
 | `stations[].id` | string | 채널 고유 id. 주소 API에 쓴다 |
 | `stations[].name` | string | 화면에 보이는 채널 이름 |
 | `stations[].desc` | string(선택) | 이름 아래 작게 보이는 설명(예: `클래식FM`). 없는 채널은 필드가 빠진다 |
+| `stations[].freq` | object[](선택) | 송출 주파수 `{ band: "FM" \| "AM", value, area }`. `value`는 문자열(FM MHz, AM kHz), 첫 항목이 대표(06 §2 주파수). 인터넷 전용 채널 등 없는 채널은 필드가 빠진다 |
 | `stations[].group` | string | 방송사 그룹. 목록에서 묶는 단위 |
 | `stations[].regions` | string[] | 표시할 권역 id. `["*"]`는 모든 권역 |
 | `stations[].hasBora` | boolean | 보이는 라디오 지원 여부 |

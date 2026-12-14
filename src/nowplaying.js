@@ -11,7 +11,7 @@
 
 import { TtlCache } from './cache.js';
 import { fetchText, kstParts, cbsTodaySchedule, mbcCurrentBora } from './resolvers.js';
-import { scheduleProgram } from './schedule.js';
+import { programAt, scheduleProgram } from './schedule.js';
 
 const responseCache = new Map(); // ttlMs → TtlCache
 
@@ -137,13 +137,14 @@ const PROVIDERS = {
 
   // CBS: 하루치 편성표(보이는 라디오와 같은 것)에서 지금 프로그램을 찾는다. channel = fm | musicfm | joy4u
   async cbs({ channel }) {
-    const schedule = await cbsTodaySchedule();
-    const { hhmm } = kstParts();
-    const p = schedule[channel]?.find((item) => item.startTime <= hhmm && hhmm < item.endTime);
-    if (!p) return {};
-    return {
-      program: { title: p.program?.name ?? p.name, host: p.mc || null, start: p.startTime, end: p.endTime },
-    };
+    const items = ((await cbsTodaySchedule())[channel] ?? []).map((p) => ({
+      time: p.startTime,
+      end: p.endTime === '23:59' ? '24:00' : p.endTime, // 하루의 끝을 23:59로 적는다.
+      title: p.program?.name ?? p.name,
+      host: p.mc || null,
+    }));
+    const program = programAt(items, 0, kstParts().hhmm);
+    return program ? { program } : {};
   },
 };
 

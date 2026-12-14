@@ -1,6 +1,7 @@
 // 지역 방송사 홈페이지의 라디오 편성표에서 지금 프로그램을 찾는다.
 //
 // scheduleProgram(format, urlTemplate[, now]) → { title, host, start, end } | null
+// programAt(items, dayStart, hhmm) → 같은 결과. 이미 받은 편성표 항목(buildPrograms 입력 형식)에서 찾는다.
 //   format       FORMATS의 키
 //   urlTemplate  편성표 주소. {date}(YYYY-MM-DD), {ymd}(YYYYMMDD), {y}·{m}·{d}(0 없이), {weekday}(1=월 … 7=일)
 //   start, end   KST 'HH:MM'. 끝 시각은 다음 프로그램의 시작 시각이다.
@@ -109,6 +110,16 @@ const FORMATS = {
         .filter((x) => x.onairDate === date.replaceAll('-', ''))
         .map((x) => ({ time: x.start, end: x.end, title: x.title })),
   },
+  // CBS 지역국(CBS 앱 API). 요일별 고정표, 00:00~24:00, 끝 시각 있음. 시각은 정수 HHMM, 하루의 끝은 2359
+  cbsApp: {
+    dayStart: 0,
+    parse: (text) =>
+      json(text).ProgSchedule.map((x) => ({
+        time: hhmm(String(x.start).padStart(4, '0')),
+        end: x.end === 2359 ? '24:00' : hhmm(String(x.end).padStart(4, '0')),
+        title: x.pname,
+      })),
+  },
   // TBC. 날짜별, 05:00~28:00
   tbc: {
     dayStart: 5 * 60,
@@ -178,6 +189,15 @@ const fillUrl = (template, { kst, date }) =>
     .replace('{d}', kst.getUTCDate())
     .replace('{weekday}', kst.getUTCDay() || 7);
 
+const toResult = (p) => (p ? { title: p.title, host: p.host, start: toHhmm(p.start), end: toHhmm(p.end) } : null);
+const findAt = (programs, min) => programs.find(({ start, end }) => start <= min && min < end);
+
+export function programAt(items, dayStart, hhmm) {
+  let min = toMin(hhmm);
+  if (min < dayStart) min += DAY_MIN;
+  return toResult(findAt(buildPrograms(items, dayStart), min));
+}
+
 const scheduleCache = new TtlCache(60 * 60 * 1000); // 주소·날짜 → 프로그램 목록
 const EMPTY_CACHE_MS = 10 * 60 * 1000; // 아직 안 올라온 편성표(빈 목록)는 짧게
 
@@ -192,6 +212,5 @@ export async function scheduleProgram(format, urlTemplate, now = new Date()) {
     programs = buildPrograms(parse(await fetchText(url), slot), dayStart);
     scheduleCache.set(key, programs, programs.length ? undefined : EMPTY_CACHE_MS);
   }
-  const p = programs.find(({ start, end }) => start <= slot.min && slot.min < end);
-  return p ? { title: p.title, host: p.host, start: toHhmm(p.start), end: toHhmm(p.end) } : null;
+  return toResult(findAt(programs, slot.min));
 }

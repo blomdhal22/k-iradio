@@ -39,7 +39,7 @@
 | `id` | string | 전체에서 유일해야 한다. 중복이면 서버 시작 시 오류로 멈춘다 |
 | `source`, `bora` | string 또는 object | 문자열: `http(s)://`로 시작하는 고정 URL. 객체: `{ resolver: '<이름>', ...옵션 }` |
 | `regions` | string[] | §1의 id 또는 `'*'` |
-| `desc` | string | 이름만으로 어떤 방송인지 알기 어려운 채널에 단다. KBS는 채널별로 한 번 적고 지역국이 물려받는다(`KBS_CHANNELS`). MBC도 같은 방식이다(`MBC_DESC`, 지역 MBC 16곳이 물려받음). SBS는 `SBS_DESC`이고, 지역민방은 어느 네트워크인지 적는다. EBS는 채널에 바로 적는다. **출처에서 확인한 내용만** 적는다(2026-12-14: KBS 별칭은 KBS 온에어 페이지 로고, 성격은 한국어 위키백과 각 채널 문서 첫 문단, WORLD 다국어는 KBS 편성표. MBC 채널 이름은 MBC 온에어 페이지·mini 플레이어 표기, 성격은 한국어 위키백과 첫 문단(표준FM "종합 전문", FM4U "대중음악, 연예오락 전문", 올댓뮤직 "24시간 논스톱 음악 전문"), 보이는 라디오는 MBC 영상 편성 API. SBS 채널 이름은 SBS 라디오 페이지 표기(`고릴라M`), 성격은 한국어 위키백과 첫 문단(파워FM "연예오락, 대중음악 전문", 러브FM "종합 전문")과 영어 위키백과 SBS V-Radio(고릴라M "a non-stop music station"), 네트워크는 한국어 위키백과 SBS 파워FM·러브FM 문서의 역사(9개 지역민방 파워FM 네트워크, KNN 러브FM은 러브FM 네트워크). EBS FM은 한국어 위키백과 첫 문단("주로 어학, 교육, 교양 프로그램"), 반디는 EBS 라디오 페이지 표기 `반디 외국어 전문`) |
+| `desc` | string | 이름만으로 어떤 방송인지 알기 어려운 채널에 단다. KBS는 채널별로 한 번 적고 지역국이 물려받는다(`KBS_CHANNELS`). MBC도 같은 방식이다(`MBC_DESC`, 지역 MBC 16곳이 물려받음). SBS는 `SBS_DESC`이고, 지역민방은 어느 네트워크인지 적는다. EBS·CBS는 채널에 바로 적는다. **출처에서 확인한 내용만** 적는다(2026-12-14: KBS 별칭은 KBS 온에어 페이지 로고, 성격은 한국어 위키백과 각 채널 문서 첫 문단, WORLD 다국어는 KBS 편성표. MBC 채널 이름은 MBC 온에어 페이지·mini 플레이어 표기, 성격은 한국어 위키백과 첫 문단(표준FM "종합 전문", FM4U "대중음악, 연예오락 전문", 올댓뮤직 "24시간 논스톱 음악 전문"), 보이는 라디오는 MBC 영상 편성 API. SBS 채널 이름은 SBS 라디오 페이지 표기(`고릴라M`), 성격은 한국어 위키백과 첫 문단(파워FM "연예오락, 대중음악 전문", 러브FM "종합 전문")과 영어 위키백과 SBS V-Radio(고릴라M "a non-stop music station"), 네트워크는 한국어 위키백과 SBS 파워FM·러브FM 문서의 역사(9개 지역민방 파워FM 네트워크, KNN 러브FM은 러브FM 네트워크). EBS FM은 한국어 위키백과 첫 문단("주로 어학, 교육, 교양 프로그램"), 반디는 EBS 라디오 페이지 표기 `반디 외국어 전문`. CBS JOY4U는 한국어 위키백과 첫 문단("인터넷 크리스천 음악방송"). CBS 표준FM·음악FM은 성격을 적은 출처가 없어 비워 둔다) |
 | `meta` | object | `{ provider: '<이름>', ...옵션 }`. §10의 제공자 |
 
 목록 API(05 §1)는 이 데이터에서 화면에 필요한 값만 뽑는다. `hasBora`(=`bora`가 있음), `video`, `hasNowPlaying`(=`meta`가 있음), `httpOnly`(=`source`가 `http://`로 시작하는 문자열)는 데이터에 따로 적지 않고 서버가 계산한다. `httpOnly` 채널은 2026-12-10 기준 28개다.
@@ -71,7 +71,7 @@ http 주소도 `http://localhost`에서는 재생된다. 페이지를 https로 �
 | MBC | 36 | 본사 4(표준FM·FM4U·올댓뮤직·보이는 라디오), 지역 MBC 16곳 32. 본사 라디오 3개는 MBC 온에어 페이지의 라디오 채널과 같다(2026-12-14 확인) |
 | SBS·지역민방 | 13 | SBS 3(파워FM·러브FM·고릴라M, SBS 라디오 페이지와 같은 순서), KNN 2, UBC, TBC, KBC, JTV, TJB, CJB, G1, JIBS |
 | EBS | 2 | EBS FM, EBS 반디 |
-| CBS | 19 | 본사 3, 지역 16 |
+| CBS | 19 | 본사 3, 지역 16(부산·대구·광주는 표준FM·음악FM). 본사는 CBS 온에어 페이지와 같다. 춘천국은 스스로 부르는 이름대로 `강원CBS`(2026-12-14 확인) |
 | TBN 교통방송 | 13 | 13개 권역 |
 | 보도·지역·기타 | 8 | YTN, TBS FM, OBS, iFM, 국방FM, 국악방송 3 |
 | 종교방송 | 27 | FEBC 13, BBS 5, CPBC 4, WBS 5 |
@@ -219,12 +219,12 @@ KST(UTC+9) 기준 오늘 날짜 `yymmdd`의 각 숫자를 아래 문자로 바�
 | `mbc` | `channel`(`STFM`·`FM4U`·`CHAM`) | `mbc-sfm`, `mbc-fm4u`, `mbc-chm` | 주간 편성표에서 KST 요일·시각으로 프로그램을 찾는다(끝 시각이 시작보다 작으면 자정까지). 곡 API에서 방금 나온 곡(10분 이내) | 편성표 1시간, 곡 20초 |
 | `mbcBora` | 없음 | `mbc-bora` | 지금 영상이 나가는 프로그램 `제목 (채널)` | 없음 |
 | `sbs` | `channel`(`S07`·`S08`·`S19`) | `sbs-powerfm`, `sbs-lovefm`, `sbs-gorealra` | 프로그램, 시각. `guest_name`은 그날 출연자라 쓰지 않는다(`host`는 늘 `null`) | 60초 |
-| `cbs` | `channel`(`fm`·`musicfm`·`joy4u`) | `cbs-sfm`, `cbs-mfm`, `cbs-joy4u` | 하루 편성표에서 프로그램 | KST 날짜 단위(`cbsBora`와 공유) |
-| `schedule` | `format`(`cms`·`pohang`·`chuncheon`·`gangneung`·`bis`·`tbc`·`kbc`·`ubc`·`tjb`·`cjb`·`jibs`·`ebs`), `url`(`{date}`·`{ymd}`·`{y}`·`{m}`·`{d}`·`{weekday}` 자리) | 26개: 지역 MBC 8곳 16개(제주·여수·대전·광주·목포·포항·강원영동·춘천, `MBC_LOCALS`의 `schedule`), 지역민방 8개(KNN 2, UBC, TBC, KBC, TJB, CJB, JIBS), EBS 2개 | 홈페이지 편성표 HTML·JSON(`src/schedule.js`). 끝 시각은 다음 프로그램의 시작(편성표에 끝 시각이 있으면 그보다 늦지 않게). 5분 이하 토막(매시 뉴스)은 앞 프로그램에 붙이고, 같은 제목(`1,2부`·`(3부)`는 뗌)은 합친다. `정파`(`정파1` 등)는 쉬는 시간. `(1부)(재)`는 `(재)`만 남긴다. 끝 시각 없는 마지막 항목은 최대 2시간. 05:00 전에는 전날 편성표(00:00 시작 형식 제외) | 주소·날짜별 1시간(빈 목록 10분) |
+| `cbs` | `channel`(`fm`·`musicfm`·`joy4u`) | `cbs-sfm`, `cbs-mfm`, `cbs-joy4u` | 하루 편성표에서 프로그램. 5분 뉴스·같은 제목은 `schedule`과 같은 규칙으로 합친다(`programAt`). 끝 `23:59`는 24:00 | KST 날짜 단위(`cbsBora`와 공유) |
+| `schedule` | `format`(`cms`·`pohang`·`chuncheon`·`gangneung`·`bis`·`tbc`·`kbc`·`ubc`·`tjb`·`cjb`·`jibs`·`ebs`·`cbsApp`), `url`(`{date}`·`{ymd}`·`{y}`·`{m}`·`{d}`·`{weekday}` 자리) | 42개: 지역 MBC 8곳 16개(제주·여수·대전·광주·목포·포항·강원영동·춘천, `MBC_LOCALS`의 `schedule`), 지역민방 8개(KNN 2, UBC, TBC, KBC, TJB, CJB, JIBS), EBS 2개, CBS 지역 16개(CBS 앱 API, 지역국 번호는 03 §2.5) | 홈페이지 편성표 HTML·JSON(`src/schedule.js`). 끝 시각은 다음 프로그램의 시작(편성표에 끝 시각이 있으면 그보다 늦지 않게). 5분 이하 토막(매시 뉴스)은 앞 프로그램에 붙이고, 같은 제목(`1,2부`·`(3부)`는 뗌)은 합친다. `정파`(`정파1` 등)는 쉬는 시간. `(1부)(재)`는 `(재)`만 남긴다. 끝 시각 없는 마지막 항목은 최대 2시간. 05:00 전에는 전날 편성표(00:00 시작 형식 제외) | 주소·날짜별 1시간(빈 목록 10분) |
 
 - 결과 형식: `{ program: { title, host, start, end, secondsLeft } | null, song: string | null }`
 - `secondsLeft`(끝날 때까지 남은 초)는 제공자가 아니라 `getNowPlaying`이 `start`·`end`로 계산한다(`secondsLeft()`). 화면은 이 시간이 지나면 다음 프로그램을 묻는다(04 ADR-21).
 - 곡 정보는 `mbc` 제공자만 준다(`hasSongInfo`). 곡 정보 스위치가 꺼져 있으면 곡 API를 부르지 않는다.
 - 진행자 이름이 제목에 이미 있으면(`2시의 데이트 안영미입니다` · 안영미) `host`를 뺀다.
-- `meta`가 없는 채널(편성표가 이미지·PDF인 지역 MBC 7곳과 원주, 주간 고정표뿐인 JTV·G1, CBS 지역국, TBN, 종교·외국어 방송 등)은 둘 다 `null`이고, 화면은 줄을 숨긴다(03 §2.2·§2.3).
+- `meta`가 없는 채널(편성표가 이미지·PDF인 지역 MBC 7곳과 원주, 주간 고정표뿐인 JTV·G1, TBN, 종교·외국어 방송 등)은 둘 다 `null`이고, 화면은 줄을 숨긴다(03 §2.2·§2.3).
 - 새 방송사를 넣으려면 `PROVIDERS`에 함수를 추가하고 `stations.js`의 채널에 `meta`를 단다.

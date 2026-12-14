@@ -373,8 +373,11 @@ const EBS_STATIONS = [
 // ---------------------------------------------------------------------------
 // CBS: 라디오는 모두 고정 URL (m-aac.cbs.co.kr/{경로}/_definst_/{경로}.stream/playlist.m3u8)
 // 표준FM 보이는 라디오는 프로그램마다 주소가 달라 편성표에서 고른다(cbsBora).
+// 지역국 편성은 CBS 앱 API의 요일별 편성표다. station: 지역국 번호, ch: 1 표준FM | 0 음악FM
 // ---------------------------------------------------------------------------
 const cbsUrl = (path, stream = path) => `https://m-aac.cbs.co.kr/${path}/_definst_/${stream}.stream/playlist.m3u8`;
+const cbsLocal = (station, ch = 1) =>
+  scheduleMeta('cbsApp', `https://appradio.cbs.co.kr/51/GetInfo_ProgSchedule.asp?station=${station}&ch=${ch}&fetchDate={date}`);
 
 const CBS_STATIONS = [
   {
@@ -388,25 +391,26 @@ const CBS_STATIONS = [
     source: cbsUrl('mweb_cbs939', 'cbs939'), meta: { provider: 'cbs', channel: 'musicfm' },
   },
   {
-    id: 'cbs-joy4u', name: 'CBS JOY4U', regions: ALL,
+    id: 'cbs-joy4u', name: 'CBS JOY4U', desc: '크리스천 음악', regions: ALL,
     source: cbsUrl('mweb_cbscmc', 'cbscmc'), meta: { provider: 'cbs', channel: 'joy4u' },
   },
-  { id: 'cbs-sfm-busan', name: '부산CBS 표준FM', regions: ['busan'], source: cbsUrl('busan939') },
-  { id: 'cbs-mfm-busan', name: '부산CBS 음악FM', regions: ['busan'], source: cbsUrl('busan981') },
-  { id: 'cbs-sfm-ulsan', name: '울산CBS 표준FM', regions: ['busan'], source: cbsUrl('ulsan') },
-  { id: 'cbs-sfm-gyeongnam', name: '경남CBS 표준FM', regions: ['busan'], source: cbsUrl('gyeongnam') },
-  { id: 'cbs-sfm-daegu', name: '대구CBS 표준FM', regions: ['daegu'], source: cbsUrl('daegu') },
-  { id: 'cbs-mfm-daegu', name: '대구CBS 음악FM', regions: ['daegu'], source: cbsUrl('daegu939') },
-  { id: 'cbs-sfm-pohang', name: '포항CBS 표준FM', regions: ['daegu'], source: cbsUrl('pohang') },
-  { id: 'cbs-sfm-gwangju', name: '광주CBS 표준FM', regions: ['gwangju'], source: cbsUrl('gwangju') },
-  { id: 'cbs-mfm-gwangju', name: '광주CBS 음악FM', regions: ['gwangju'], source: cbsUrl('gwangju939') },
-  { id: 'cbs-sfm-jeonnam', name: '전남CBS 표준FM', regions: ['gwangju'], source: cbsUrl('jeonnam') },
-  { id: 'cbs-sfm-jeonbuk', name: '전북CBS 표준FM', regions: ['jeonbuk'], source: cbsUrl('jeonbuk') },
-  { id: 'cbs-sfm-daejeon', name: '대전CBS 표준FM', regions: ['daejeon'], source: cbsUrl('daejeon') },
-  { id: 'cbs-sfm-cheongju', name: '충북CBS 표준FM', regions: ['chungbuk'], source: cbsUrl('cheongju') },
-  { id: 'cbs-sfm-chuncheon', name: '춘천CBS 표준FM', regions: ['gangwon'], source: cbsUrl('chuncheon') },
-  { id: 'cbs-sfm-youngdong', name: '강원영동CBS 표준FM', regions: ['gangwon'], source: cbsUrl('youngdong') },
-  { id: 'cbs-sfm-jeju', name: '제주CBS 표준FM', regions: ['jeju'], source: cbsUrl('jeju') },
+  // 부산은 서울과 번호가 반대다(busan939 = 표준FM). 부산CBS 플레이어와 같다.
+  { id: 'cbs-sfm-busan', name: '부산CBS 표준FM', regions: ['busan'], source: cbsUrl('busan939'), ...cbsLocal(2) },
+  { id: 'cbs-mfm-busan', name: '부산CBS 음악FM', regions: ['busan'], source: cbsUrl('busan981'), ...cbsLocal(2, 0) },
+  { id: 'cbs-sfm-ulsan', name: '울산CBS 표준FM', regions: ['busan'], source: cbsUrl('ulsan'), ...cbsLocal(13) },
+  { id: 'cbs-sfm-gyeongnam', name: '경남CBS 표준FM', regions: ['busan'], source: cbsUrl('gyeongnam'), ...cbsLocal(9) },
+  { id: 'cbs-sfm-daegu', name: '대구CBS 표준FM', regions: ['daegu'], source: cbsUrl('daegu'), ...cbsLocal(1) },
+  { id: 'cbs-mfm-daegu', name: '대구CBS 음악FM', regions: ['daegu'], source: cbsUrl('daegu939'), ...cbsLocal(1, 0) },
+  { id: 'cbs-sfm-pohang', name: '포항CBS 표준FM', regions: ['daegu'], source: cbsUrl('pohang'), ...cbsLocal(8) },
+  { id: 'cbs-sfm-gwangju', name: '광주CBS 표준FM', regions: ['gwangju'], source: cbsUrl('gwangju'), ...cbsLocal(3) },
+  { id: 'cbs-mfm-gwangju', name: '광주CBS 음악FM', regions: ['gwangju'], source: cbsUrl('gwangju939'), ...cbsLocal(3, 0) },
+  { id: 'cbs-sfm-jeonnam', name: '전남CBS 표준FM', regions: ['gwangju'], source: cbsUrl('jeonnam'), ...cbsLocal(12) },
+  { id: 'cbs-sfm-jeonbuk', name: '전북CBS 표준FM', regions: ['jeonbuk'], source: cbsUrl('jeonbuk'), ...cbsLocal(4) },
+  { id: 'cbs-sfm-daejeon', name: '대전CBS 표준FM', regions: ['daejeon'], source: cbsUrl('daejeon'), ...cbsLocal(7) },
+  { id: 'cbs-sfm-cheongju', name: '충북CBS 표준FM', regions: ['chungbuk'], source: cbsUrl('cheongju'), ...cbsLocal(5) },
+  { id: 'cbs-sfm-chuncheon', name: '강원CBS 표준FM', regions: ['gangwon'], source: cbsUrl('chuncheon'), ...cbsLocal(6) },
+  { id: 'cbs-sfm-youngdong', name: '강원영동CBS 표준FM', regions: ['gangwon'], source: cbsUrl('youngdong'), ...cbsLocal(11) },
+  { id: 'cbs-sfm-jeju', name: '제주CBS 표준FM', regions: ['jeju'], source: cbsUrl('jeju'), ...cbsLocal(10) },
 ].map((s) => ({ ...s, group: G.CBS }));
 
 // ---------------------------------------------------------------------------

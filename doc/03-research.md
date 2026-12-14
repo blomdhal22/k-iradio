@@ -86,6 +86,16 @@ SBS 라디오 페이지(`https://www.sbs.co.kr/radio`)의 채널은 파워FM·�
 - **EBS FM 스트림은 영상뿐이다.** 온에어 페이지의 `liveotu.ebs.co.kr/fm/fm.smil/playlist.m3u8`(서명 주소)는 1280×720 2Mbps, 720×400 1Mbps, 640×360 0.5Mbps 영상이고, 대체 주소 `ebsonair.ebs.co.kr/fmradiofamilypc/familypc1m`도 640×360 영상이다. 소리 전용 주소는 찾지 못했다. EBS 페이지의 "보이는 라디오" 팝업(`/radio/bandi/radiovision`)도 같은 주소를 쓴다.
 - **편성**: `GET https://5dang.ebs.co.kr/onair/scheduleNew.json?channelCodeString={RADIO|IRADIO}&mode=newlist` → `nowProgram`(제목, `start`·`end`, 진행자 `chrctNm`)과 그날 전체 `program`(`onairDate`, `start`·`end`, `title`). 날짜 인자는 없고 오늘(05:00 시작) 목록만 준다. EBS FM은 `정파1`~`정파3`(02:01~04:46)이 있고, 반디는 18분 강좌 + 2분 `라디오 캠페인` 단위이며 01:00에 끝난다.
 
+### 2.5 CBS 라디오 (2026-12-14 조사)
+
+- **본사**: CBS 온에어 페이지(`https://www.cbs.co.kr/onair/tv`)의 라디오는 표준FM 98.1, 음악FM 93.9, JOY4U 3개이고, 플레이어 주소가 우리 주소와 같다. 하루 편성 `POST /schedule/all/ajax`(`fm`·`musicfm`·`joy4u`·`tv`)에서 보이는 라디오(`visibleRadio`)가 있는 채널은 표준FM뿐이다. 이 API는 본사만 준다.
+- **지역국 편성**: 지역 CBS 13곳의 편성표 페이지(`/weekly_schedule` 등)는 CBS 앱 API를 부른다.
+  - `GET https://appradio.cbs.co.kr/51/GetInfo_ProgSchedule.asp?station={번호}&ch={1 표준FM|0 음악FM}&fetchDate={YYYY-MM-DD}` → `ProgSchedule[{ pname, start, end }]`. 시각은 정수 HHMM(`153` = 01:53), 하루는 00:00~`2359`, 끝 시각 있음, 서울 중계 포함. 날짜 형식이 다르면 500. 지금 프로그램만은 `GetInfo_progNow.asp?station=&ch=`.
+  - 지역국 번호(각 사이트 JS와 지역 프로그램으로 확인): 0 서울, 1 대구, 2 부산, 3 광주, 4 전북, 5 충북, 6 강원(춘천), 7 대전, 8 포항, 9 경남, 10 제주, 11 강원영동(남은 번호와 프로그램으로 추정), 12 전남, 13 울산. 음악FM(`ch=0`)은 서울·대구·부산·광주만 있다.
+  - 대부분 요일별 고정표다(같은 요일은 날짜가 달라도 같다). 특집이 들어간 날도 있다(부산 음악FM 12-25 공연실황). 제주는 15:10에 방송 소리가 서울 표준FM과 같았는데 편성표는 다른 프로그램이라, 일부 칸은 실제와 다를 수 있다.
+  - 경남은 `0005-0155`와 `0100-0153`처럼 겹치는 줄이 있다. 울산·포항은 02:00~04:00이 `표준FM 정파`다.
+- **스트림 이름**: 부산은 서울과 번호가 반대다. 부산CBS 플레이어는 표준FM에 `busan939`, 음악FM에 `busan981`을 쓰고, 소리도 `busan981`이 서울 음악FM과 같았다. 대구(`daegu`·`daegu939`)·광주(`gwangju`·`gwangju939`)는 각 사이트 플레이어와 같다. 강원CBS(춘천)는 스스로를 `강원CBS`라 부른다.
+
 ## 3. 실행 환경
 
 | 항목 | 확인 결과 |

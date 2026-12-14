@@ -424,7 +424,7 @@ GitHub Actions 서버 ──Tailscale(임시 기기 tag:ci)──▶ 집 Synolog
 ### 10.2 네이버 서치어드바이저 (선택)
 국내 검색은 네이버 비중이 커서 함께 등록하면 좋다.
 1. https://searchadvisor.naver.com → 웹마스터 도구 → 사이트 등록에 `https://k-iradio.dhal.kr`.
-2. 소유 확인에서 **HTML 파일** 방식을 고르고 받은 파일을 `public/`에 넣어 배포한 뒤 확인(또는 HTML 태그 방식이면 `index.html` `<head>`에 넣는다).
+2. 소유 확인에서 **HTML 태그** 방식을 고르고, 받은 `<meta name="naver-site-verification" …>` 줄을 `index.html` `<head>`에 넣어 배포한 뒤 **소유확인**(2026-12-14 등록. 이 줄을 지우면 소유 확인이 풀린다).
 3. 요청 → 사이트맵 제출에 `https://k-iradio.dhal.kr/sitemap.xml`.
 
 ### 10.3 운영

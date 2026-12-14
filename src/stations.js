@@ -377,7 +377,7 @@ const EBS_STATIONS = [
 // ---------------------------------------------------------------------------
 const cbsUrl = (path, stream = path) => `https://m-aac.cbs.co.kr/${path}/_definst_/${stream}.stream/playlist.m3u8`;
 // desc는 KBS와 같은 규칙. 지역국도 같은 설명을 쓴다.
-const CBS_DESC = { sfm: '시사보도', mfm: '대중음악', joy4u: '크리스천 음악' };
+const CBS_DESC = { sfm: '시사·뉴스·종교·교양', mfm: '대중음악', joy4u: '크리스천 음악' };
 const cbsLocal = (station, ch = 1) =>
   scheduleMeta('cbsApp', `https://appradio.cbs.co.kr/51/GetInfo_ProgSchedule.asp?station=${station}&ch=${ch}&fetchDate={date}`);
 

@@ -596,8 +596,9 @@ function renderNowPlaying() {
 
 let boraChecking = false; // 전환 버튼을 눌러 영상 주소를 받는 중
 
-// 아이콘은 바꿀 쪽을 보인다(듣는 중이면 영상, 영상이면 소리). 영상이 나오면 강조색,
-// 안 나오는 시간이나 보이는 라디오가 없는 채널이면 비활성(04 ADR-22).
+// 아이콘은 바꿀 쪽을 보인다(듣는 중이면 영상, 영상이면 소리). 영상이 나오는 동안은 강조색:
+// 듣는 중 영상이 방송 중이거나, 보이는 라디오를 재생 중일 때. 안 나오는 시간이나 보이는 라디오가
+// 없는 채널이면 비활성(04 ADR-22·ADR-28).
 function renderBoraButton() {
   const { station, nowPlaying } = state;
   if (!station) return;
@@ -610,7 +611,7 @@ function renderBoraButton() {
     : known ? '지금은 보이는 라디오 방송 시간이 아닙니다'
     : '보이는 라디오로 전환';
   els.boraBtn.classList.toggle('is-video', state.bora || Boolean(station.video));
-  els.boraBtn.classList.toggle('is-on-air', station.hasBora && known && onAir);
+  els.boraBtn.classList.toggle('is-on-air', station.hasBora && ((state.bora && isActive()) || (known && onAir)));
   els.boraBtn.disabled = !station.hasBora || boraChecking || (known && !onAir);
   els.boraBtn.setAttribute('aria-label', label);
   els.boraBtn.title = label;

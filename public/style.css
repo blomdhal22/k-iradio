@@ -1,41 +1,50 @@
+/* 기본 팔레트 = Blue 테마(doc/07 §7 색, 04 ADR-31). macOS·iOS 느낌의 Apple 회색 바탕과 파랑 강조색. */
 :root {
-  --bg: #f6f5f2;
+  --bg: #f2f2f7;
   --surface: #ffffff;
-  --surface-2: #efede8;
-  --text: #1d1c1a;
-  --muted: #6b6862;
-  --border: #e0ddd6;
-  --accent: #e8553d;
+  --surface-2: #e5e5ea;
+  --seg-knob: #ffffff;
+  --text: #1d1d1f;
+  --muted: #636366;
+  --border: #d2d2d7;
+  /* 강조색 역할: --accent는 흰(또는 --accent-text) 글자·아이콘을 얹는 바탕, --accent-line은 테두리·슬라이더, --accent-ink는 글자·작은 그림.
+     한 색으로 대비를 다 맞출 수 없는 팔레트(Blue 다크)가 있어 나눈다. 맞출 수 있으면 셋을 같게 둔다. */
+  --accent: #0071e3;
+  --accent-line: #0071e3;
+  --accent-ink: #0071e3;
   --accent-text: #ffffff;
-  --accent-soft: #fde9e4;
-  --danger: #c62f2f;
+  --accent-soft: #e8f1fc;
+  --danger: #d70015;
   --radius: 12px;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 16px rgb(0 0 0 / 0.06);
-  --switch-track: #ebe9e3;
+  --switch-track: #e5e5ea;
   --switch-knob: #ffffff;
   --switch-inset: inset 1px 2px 4px rgb(0 0 0 / 0.14), inset -1px -1px 2px rgb(255 255 255 / 0.9);
   --switch-raise: 0 1px 2px rgb(0 0 0 / 0.12), 1px 3px 6px rgb(0 0 0 / 0.14);
   color-scheme: light;
 }
 
-/* 다크 팔레트. 화면 테마(doc/07 §7): 고른 적이 없으면 OS 설정을 따르고,
+/* 다크 팔레트. 화면 모드(doc/07 §7): 고른 적이 없으면 OS 설정을 따르고,
    라이트 모드·다크 모드를 고르면 <html data-theme="light|dark">로 고정한다.
    같은 값이 아래 두 곳에 있으니 함께 고친다. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #151514;
-    --surface: #1f1f1d;
-    --surface-2: #2a2a27;
-    --text: #edebe6;
-    --muted: #9c9890;
-    --border: #34332f;
-    --accent: #f06a50;
-    --accent-text: #1a0c08;
-    --accent-soft: #3a211b;
-    --danger: #ff6b6b;
+    --bg: #2c2c2e;
+    --surface: #3a3a3c;
+    --surface-2: #2c2c2e;
+    --seg-knob: #636366;
+    --text: #f5f5f7;
+    --muted: #aeaeb2;
+    --border: #48484a;
+    --accent: #3571c1;
+    --accent-line: #4f86cf;
+    --accent-ink: #64b5ff;
+    --accent-text: #ffffff;
+    --accent-soft: #354356;
+    --danger: #ff8a80;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.3);
-    --switch-track: #121211;
-    --switch-knob: #3b3a36;
+    --switch-track: #2c2c2e;
+    --switch-knob: #636366;
     --switch-inset: inset 1px 2px 4px rgb(0 0 0 / 0.6), inset -1px -1px 2px rgb(255 255 255 / 0.05);
     --switch-raise: 0 1px 2px rgb(0 0 0 / 0.5), 1px 3px 6px rgb(0 0 0 / 0.4);
     color-scheme: dark;
@@ -43,6 +52,66 @@
 }
 
 :root[data-theme='dark'] {
+  --bg: #2c2c2e;
+  --surface: #3a3a3c;
+  --surface-2: #2c2c2e;
+  --seg-knob: #636366;
+  --text: #f5f5f7;
+  --muted: #aeaeb2;
+  --border: #48484a;
+  --accent: #3571c1;
+  --accent-line: #4f86cf;
+  --accent-ink: #64b5ff;
+  --accent-text: #ffffff;
+  --accent-soft: #354356;
+  --danger: #ff8a80;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.3);
+  --switch-track: #2c2c2e;
+  --switch-knob: #636366;
+  --switch-inset: inset 1px 2px 4px rgb(0 0 0 / 0.6), inset -1px -1px 2px rgb(255 255 255 / 0.05);
+  --switch-raise: 0 1px 2px rgb(0 0 0 / 0.5), 1px 3px 6px rgb(0 0 0 / 0.4);
+  color-scheme: dark;
+}
+
+/* Orange 테마(doc/07 §7 Orange 테마 색): <html data-skin="orange">. 따뜻한 베이지 바탕과 코랄 강조색(강조색 역할 셋이 같다).
+   라이트·다크를 고르는 조건은 기본과 같다. 라이트 블록과 다크 블록은 같은 변수를 덮어쓴다(빠진 변수는 기본 값). 다크 값은 아래 두 곳에 같게 적는다. */
+:root[data-skin='orange'] {
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --surface-2: #efede8;
+  --text: #1d1c1a;
+  --muted: #6b6862;
+  --border: #e0ddd6;
+  --accent: #e8553d;
+  --accent-line: #e8553d;
+  --accent-ink: #e8553d;
+  --accent-text: #ffffff;
+  --accent-soft: #fde9e4;
+  --danger: #c62f2f;
+  --switch-track: #ebe9e3;
+  --switch-knob: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-skin='orange']:not([data-theme='light']) {
+    --bg: #151514;
+    --surface: #1f1f1d;
+    --surface-2: #2a2a27;
+    --text: #edebe6;
+    --muted: #9c9890;
+    --border: #34332f;
+    --accent: #f06a50;
+    --accent-line: #f06a50;
+    --accent-ink: #f06a50;
+    --accent-text: #1a0c08;
+    --accent-soft: #3a211b;
+    --danger: #ff6b6b;
+    --switch-track: #121211;
+    --switch-knob: #3b3a36;
+  }
+}
+
+:root[data-skin='orange'][data-theme='dark'] {
   --bg: #151514;
   --surface: #1f1f1d;
   --surface-2: #2a2a27;
@@ -50,15 +119,13 @@
   --muted: #9c9890;
   --border: #34332f;
   --accent: #f06a50;
+  --accent-line: #f06a50;
+  --accent-ink: #f06a50;
   --accent-text: #1a0c08;
   --accent-soft: #3a211b;
   --danger: #ff6b6b;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.3);
   --switch-track: #121211;
   --switch-knob: #3b3a36;
-  --switch-inset: inset 1px 2px 4px rgb(0 0 0 / 0.6), inset -1px -1px 2px rgb(255 255 255 / 0.05);
-  --switch-raise: 0 1px 2px rgb(0 0 0 / 0.5), 1px 3px 6px rgb(0 0 0 / 0.4);
-  color-scheme: dark;
 }
 
 * {
@@ -233,7 +300,7 @@ footer {
 }
 
 .now-status.is-playing {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .now-status.is-playing::before {
@@ -281,7 +348,7 @@ footer {
 
 .volume input {
   width: 110px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-line);
 }
 
 /* 테두리 없는 둥근 아이콘 버튼(음소거, 보이는 라디오, URL 복사). 이름은 aria-label·title이 알린다. */
@@ -334,7 +401,7 @@ footer {
 }
 
 .bora-btn.is-on-air {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* 글자는 넓은 화면에서만(아래 미디어 쿼리). 두 문구를 한 칸에 겹쳐 두어 전환해도 버튼 폭이 같다. */
@@ -424,6 +491,7 @@ footer {
   --sw-h: 36px;
   flex: none;
   position: relative;
+  margin-left: auto;
   width: var(--sw-w);
   height: var(--sw-h);
   padding: 0;
@@ -495,7 +563,7 @@ footer {
 }
 
 .knob-sun {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .knob-moon {
@@ -549,6 +617,113 @@ footer {
   }
 }
 
+/* ---------- 더 보기 메뉴(위 막대 맨 오른쪽, doc/07 §2) ----------
+   ⋮ 버튼 아래 오른쪽 끝에 맞춰 펼친다. 투명 처리 없이 카드 색 바탕에 그림자만 둔다.
+   고른 항목은 왼쪽 체크, 포커스(마우스를 올리면 포커스가 따라온다)된 줄은 강조색 바탕에 흰 글자(Orange 테마는 옅은 강조색). */
+.more {
+  flex: none;
+  position: relative;
+}
+
+.more-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.more-btn[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+}
+
+.more-btn svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+.more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 168px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.18), 0 1px 3px rgb(0 0 0 / 0.1);
+}
+
+.menu-label {
+  padding: 4px 10px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px 6px 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+}
+
+.menu-item:focus {
+  outline: none;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Orange 라이트의 흰 글자는 코랄 위 대비가 3.62라 옅은 강조색 바탕에 본문 글자로 둔다 */
+:root[data-skin='orange'] .menu-item:focus {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.menu-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  visibility: hidden;
+}
+
+.menu-item[aria-checked='true'] .menu-check {
+  visibility: visible;
+}
+
+/* 각 테마의 강조색 견본. 지금 테마와 관계없이 그 테마의 라이트 강조색을 보인다. */
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+}
+
+.swatch-blue {
+  background: #0071e3;
+}
+
+.swatch-orange {
+  background: #e8553d;
+}
+
+/* 강조 줄이 파랑이면 같은 파랑 견본이 묻히므로 흰 테두리를 두른다 */
+:root:not([data-skin='orange']) .menu-item:focus .swatch {
+  box-shadow: 0 0 0 1.5px var(--accent-text);
+}
+
 .video {
   display: block;
   width: 100%;
@@ -558,13 +733,18 @@ footer {
   background: #000;
 }
 
-/* ---------- 권역 탭 ---------- */
+/* ---------- 권역 탭 ----------
+   세그먼트 모양: 회색 홈 안에서 고른 탭만 떠 있다. 홈은 탭 폭만큼만 차지하고 넘치면 가로 스크롤.
+   위 막대 높이 58px = 7 + 3 + 탭(36) + 3 + 7 + 아래 테두리 1(Orange의 10 + 탭 + 10과 같다). */
 .regions {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
-  gap: 6px;
-  padding-block: 10px;
+  gap: 2px;
+  margin-block: 7px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-2);
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -572,22 +752,44 @@ footer {
 .regions button {
   flex: none;
   padding: 7px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
+  background: transparent;
+  color: var(--text);
   font-size: 14px;
 }
 
-.regions button:hover {
+.regions button[aria-current='true'] {
+  background: var(--seg-knob);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+  font-weight: 600;
+}
+
+/* Orange 테마: 테두리 있는 알약 탭. 고른 탭은 본문 색으로 채운다. */
+:root[data-skin='orange'] .regions {
+  flex: 1;
+  gap: 6px;
+  margin-block: 0;
+  padding: 10px 0;
+  border-radius: 0;
+  background: none;
+}
+
+:root[data-skin='orange'] .regions button {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+:root[data-skin='orange'] .regions button:hover {
   color: var(--text);
 }
 
-.regions button[aria-current='true'] {
+:root[data-skin='orange'] .regions button[aria-current='true'] {
   border-color: var(--text);
   background: var(--text);
   color: var(--bg);
-  font-weight: 600;
+  box-shadow: none;
 }
 
 /* ---------- 채널 목록 ---------- */
@@ -624,12 +826,12 @@ footer {
 }
 
 .channel:hover {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   box-shadow: var(--shadow);
 }
 
 .channel[aria-pressed='true'] {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: var(--accent-soft);
   font-weight: 600;
 }
@@ -788,6 +990,11 @@ footer p {
   .theme-btn {
     --sw-w: 58px;
     --sw-h: 32px;
+  }
+
+  .more-btn {
+    width: 32px;
+    height: 32px;
   }
 
   .theme-text {

@@ -1,9 +1,9 @@
 'use strict';
 
-// theme 키는 index.html <head>의 스크립트도 읽는다(이름을 바꾸면 함께 바꾼다).
+// theme·skin 키는 index.html <head>의 스크립트도 읽는다(이름을 바꾸면 함께 바꾼다).
 // 멈춘 상태의 탭 제목. index.html의 <title>(검색 결과에도 쓰임)을 그대로 쓴다.
 const SITE_TITLE = document.title;
-const STORAGE_KEYS = { region: 'radio.region', volume: 'radio.volume', theme: 'radio.theme' };
+const STORAGE_KEYS = { region: 'radio.region', volume: 'radio.volume', theme: 'radio.theme', skin: 'radio.skin' };
 
 // HTTPS로 연 페이지(Cloudflare 배포)에서는 브라우저가 http:// 스트림을 막는다(혼합 콘텐츠).
 // http://로 연 로컬 서버에서는 모든 채널이 들린다.
@@ -33,6 +33,8 @@ const els = {
   toast: document.getElementById('toast'),
   httpNote: document.getElementById('httpNote'),
   themeBtn: document.getElementById('themeBtn'),
+  moreBtn: document.getElementById('moreBtn'),
+  moreMenu: document.getElementById('moreMenu'),
 };
 
 const state = {
@@ -115,6 +117,96 @@ function bindThemeButton() {
   // 다른 탭에서 바꾸면 이 탭도 따라간다.
   window.addEventListener('storage', (event) => {
     if (event.key === STORAGE_KEYS.theme) applyTheme();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 테마(색 묶음): Blue(기본, macOS·iOS 느낌) / Orange. 위 막대 맨 오른쪽 더 보기(⋮) 메뉴에서 고른다.
+// 화면 모드(라이트 / 다크, 위)와 따로 정한다. 화면 모드는 바로 누를 수 있게 메뉴 밖 스위치로 둔다.
+// CSS의 기본 팔레트가 Blue이고, 다른 테마면 <html data-skin="orange">처럼 이름을 넣는다. 기본이면 속성을 지운다.
+// 저장된 값은 첫 화면 깜빡임을 막으려고 index.html <head>의 짧은 스크립트가 먼저 적용한다.
+// 메뉴는 WAI-ARIA 메뉴 버튼 방식: ↑↓·Home·End로 옮기고, Esc·Tab·바깥 누르기로 닫는다.
+// ---------------------------------------------------------------------------
+
+const SKINS = ['blue', 'orange'];
+const DEFAULT_SKIN = 'blue';
+
+// 저장된 테마. 고른 적이 없거나 모르는 값이면 기본(Blue).
+function savedSkin() {
+  const skin = load(STORAGE_KEYS.skin);
+  return SKINS.includes(skin) ? skin : DEFAULT_SKIN;
+}
+
+function applySkin() {
+  const skin = savedSkin();
+  if (skin === DEFAULT_SKIN) delete document.documentElement.dataset.skin;
+  else document.documentElement.dataset.skin = skin;
+  for (const item of els.moreMenu.querySelectorAll('[data-value]')) {
+    item.setAttribute('aria-checked', String(item.dataset.value === skin));
+  }
+}
+
+function menuItems() {
+  return [...els.moreMenu.querySelectorAll('[role="menuitemradio"]')];
+}
+
+// 메뉴를 열고 포커스를 둔다. which: 'checked'(고른 항목) | 'first' | 'last'
+function openMenu(which = 'checked') {
+  els.moreMenu.hidden = false;
+  els.moreBtn.setAttribute('aria-expanded', 'true');
+  const items = menuItems();
+  const checked = items.find((item) => item.getAttribute('aria-checked') === 'true');
+  const target = which === 'first' ? items[0] : which === 'last' ? items.at(-1) : checked ?? items[0];
+  target.focus();
+}
+
+// returnFocus: 닫은 뒤 ⋮ 버튼으로 포커스를 돌릴지(바깥을 눌러 닫을 때는 돌리지 않는다)
+function closeMenu(returnFocus) {
+  if (els.moreMenu.hidden) return;
+  els.moreMenu.hidden = true;
+  els.moreBtn.setAttribute('aria-expanded', 'false');
+  if (returnFocus) els.moreBtn.focus();
+}
+
+function bindMoreMenu() {
+  els.moreBtn.addEventListener('click', () => (els.moreMenu.hidden ? openMenu() : closeMenu(true)));
+  els.moreBtn.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    openMenu(event.key === 'ArrowDown' ? 'first' : 'last');
+  });
+  els.moreMenu.addEventListener('keydown', (event) => {
+    const items = menuItems();
+    const index = items.indexOf(document.activeElement);
+    const moveTo = (i) => items[(i + items.length) % items.length].focus();
+    if (event.key === 'ArrowDown') moveTo(index + 1);
+    else if (event.key === 'ArrowUp') moveTo(index - 1);
+    else if (event.key === 'Home') moveTo(0);
+    else if (event.key === 'End') moveTo(items.length - 1);
+    else if (event.key === 'Escape') closeMenu(true);
+    // Tab: ⋮ 버튼으로 돌린 뒤 브라우저 기본 동작이 그다음(또는 이전) 요소로 옮긴다.
+    else if (event.key === 'Tab') return closeMenu(true);
+    else return;
+    event.preventDefault();
+  });
+  // 마우스를 올린 항목으로 포커스를 옮겨 강조 줄이 하나만 보이게 한다.
+  els.moreMenu.addEventListener('pointermove', (event) => {
+    const item = event.target.closest('[role="menuitemradio"]');
+    if (item && item !== document.activeElement) item.focus();
+  });
+  els.moreMenu.addEventListener('click', (event) => {
+    const item = event.target.closest('[data-value]');
+    if (!item) return;
+    save(STORAGE_KEYS.skin, item.dataset.value);
+    applySkin();
+    closeMenu(true);
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!event.target.closest('.more')) closeMenu(false);
+  });
+  // 다른 탭에서 바꾸면 이 탭도 따라간다.
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEYS.skin) applySkin();
   });
 }
 
@@ -725,6 +817,7 @@ function setupMediaSession() {
 
 function bindEvents() {
   bindThemeButton();
+  bindMoreMenu();
 
   document.addEventListener('visibilitychange', onVisibilityChange);
 
@@ -861,6 +954,7 @@ async function init() {
   }
   applyVolume();
   applyTheme();
+  applySkin();
   els.httpNote.hidden = !HTTPS_PAGE;
 
   bindEvents();

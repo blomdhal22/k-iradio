@@ -149,7 +149,8 @@ SBS 라디오 페이지(`https://www.sbs.co.kr/radio`)의 채널은 파워FM·�
 - **편성**: 씨알 플레이어가 부르는 `GET https://cradio.kr/api/schedule/mapofm.json` → `schedule[]`의 `day`(`월요일` …), `startTime`·`endTime`(`6:50`처럼 앞 0 없음), `programName`. 요일별 고정표이고 끝 시각이 있다. 06:50 `방송개시멘트` ~ 다음 날 00:00~00:10 `방송종료멘트`, 빈 시간은 `BGM`·`MIXTAPE`. 플레이어도 05:00 전은 전날 편성으로 본다. 공식 홈페이지 첫 화면의 편성표(주요 프로그램만, 시작 시각만)와 주요 프로그램이 같다(월·화·토·일 대조).
 - **설명**: `수도권 지역 방송`(운영자 결정).
 - **성남FM**: 경기도 성남시 일원을 가청권으로 하는 소출력 공동체 라디오, FM 90.7MHz·3W(나무위키 `성남FM`, 공식 사이트 `fmnara.com` 제목 "성남 FM 90.7 MHz"). iFM과 주파수가 같다. 공식 사이트의 듣기 버튼은 `http://115.85.182.39/seongnamfm`(http, IP 주소)을 열고, 씨알의 `https://stream.cradio.kr/seongnamfm`은 같은 방송(`icy-name: SeongNamFM`, MP3 96kbps)이다. https 페이지 안에서 재생되도록 씨알 주소를 쓴다. 씨알은 성남FM 편성을 꺼 두었고(`schedule_enable: false`), 공식 편성표는 2019년 1월판(공지 게시물)뿐이라 지금 프로그램은 보이지 않는다. 설명은 마포FM과 같다.
-- **다른 공동체라디오**: 씨알 채널 목록(`/api/channels.json`)에 10곳이 있다. 마포FM·성남FM만 넣었다(04 ADR-07).
+- **서대문FM**: 서울 서대문구를 가청권으로 하는 공동체 라디오 `마이FM 91.3 서대문공동체라디오`, FM 91.3MHz·10W, 07:00~다음 날 01:00(나무위키 `서대문공동체라디오`, 공식 사이트 `sdmradio.net` "FM 91.3MHz"). 공식 사이트의 듣기 링크(`bit.ly/sdmfmnow`)는 `http://115.68.193.176:8000/sdmfm`(Icecast, 192kbps)로 간다. 이 서버는 공동체라디오 여러 곳이 함께 쓰고(마운트 14개), 443 포트가 같은 서버를 `icecast.radios.kr` 인증서로 https 제공한다. `https://icecast.radios.kr/sdmfm`(DNS가 같은 IP, 같은 마운트, CORS 허용)을 쓴다. 편성표는 블로그(`blog.naver.com/sdmfm`)의 월별 이미지뿐이라 지금 프로그램은 보이지 않는다. 유튜브 라이브(`[ON AIR] 서대문FM 방송 실시간 듣기`)도 있지만 페이지 안 플레이어로 재생할 수 없다.
+- **다른 공동체라디오**: 씨알 채널 목록(`/api/channels.json`)에 10곳이 있다. 마포FM·성남FM·서대문FM을 넣었다(04 ADR-07).
 
 ## 3. 실행 환경
 

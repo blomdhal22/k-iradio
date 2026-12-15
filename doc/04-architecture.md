@@ -93,7 +93,7 @@ k-iradio/
 │   ├── api.js                # /api/* 처리(Node·Worker 공통): 목록, 주소(캐시·fresh 규칙), 새 탭 넘겨주기, 프로그램 정보, 기능 스위치
 │   ├── worker.js             # Cloudflare Worker 입구: 메모리+KV 저장소, Rate Limiting
 │   ├── regions.js            # 9개 권역 정의
-│   ├── stations.js           # 채널 데이터 175개
+│   ├── stations.js           # 채널 데이터 176개
 │   ├── resolvers.js          # 토큰·날짜코드 주소 해석기
 │   ├── nowplaying.js         # 지금 프로그램·곡 정보
 │   ├── schedule.js           # 지역 방송사 편성표 해석
@@ -290,7 +290,7 @@ Cloudflare 설정(`wrangler.jsonc`):
 - **상황**: 원본의 공동체FM 27개는 소규모라 주소 변경이 잦다.
 - **결정**: 착수 시 과제 책임자가 "주요 방송사 + 전국 권역"으로 범위를 정했다.
 - **결과**: 채널 171개. 나중에 추가하려면 `stations.js`에 데이터만 넣으면 된다.
-- **변경(2026-12-15)**: 운영자 결정으로 마포FM·성남FM을 넣었다(보도·지역·기타 그룹, 03 §2.10). 공동체라디오 웹플레이어 씨알의 https 스트림을 쓰고, 편성은 마포FM만 씨알의 JSON으로 보인다. 다른 공동체FM은 계속 범위 밖이다(11 I-07).
+- **변경(2026-12-15)**: 운영자 결정으로 마포FM·성남FM·서대문FM을 넣었다(보도·지역·기타 그룹, 03 §2.10). 공식 듣기 주소와 같은 방송의 https 스트림(씨알, `icecast.radios.kr`)을 쓰고, 편성은 마포FM만 씨알의 JSON으로 보인다. 다른 공동체FM은 계속 범위 밖이다(11 I-07).
 
 ### ADR-08 hls.js는 npm으로 설치해 로컬에서 제공한다
 - **결정**: CDN 대신 `node_modules/hls.js/dist/hls.min.js`를 `/vendor/hls.min.js`로 제공한다.

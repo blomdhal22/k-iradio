@@ -37,7 +37,7 @@ npm start        # 실행 → http://localhost:3000
 서버 콘솔에는 시작 메시지와 주소 발급 실패만 남는다.
 
 ```
-라디오 서버 실행 중: http://localhost:3000  (채널 173개)
+라디오 서버 실행 중: http://localhost:3000  (채널 174개)
   프로그램 이름(FEATURE_NOW_PLAYING): 켬
   곡 정보(FEATURE_SONG_INFO): 켬
   같은 네트워크에서: http://192.168.0.154:3000      ← HOST=0.0.0.0일 때만
@@ -434,7 +434,7 @@ GitHub Actions 서버 ──Tailscale(임시 기기 tag:ci)──▶ 집 Synolog
 ### 10.3 운영
 | 할 일 | 방법 |
 |---|---|
-| 채널 수·방송사가 크게 바뀜 | `index.html`의 설명(`description`, `og:description`, JSON-LD)에 적힌 채널 수("173개")를 고친다 |
+| 채널 수·방송사가 크게 바뀜 | `index.html`의 설명(`description`, `og:description`, JSON-LD)에 적힌 채널 수("174개")를 고친다 |
 | 페이지가 바뀌었음을 알림 | `sitemap.xml`의 `lastmod` 날짜를 고친다(필수 아님) |
 | 노출 확인 | Search Console의 **실적**(검색어별 노출·클릭), **페이지**(색인 여부) |
 | robots.txt | Cloudflare가 자체 안내문(content signals)을 앞에 붙여 내보낸다. 우리 규칙과 `Sitemap:` 줄은 그 뒤에 그대로 있다 |

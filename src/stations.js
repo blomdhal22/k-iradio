@@ -492,6 +492,12 @@ const OTHER_STATIONS = [
     id: 'kugak-daejeon', name: '대전국악방송', desc: '국악 전문', regions: ['daejeon'],
     source: 'https://mgugaklive.nowcdn.co.kr/gugakdaejeon/Daejeonradio.stream/playlist.m3u8', ...gugak('dj'),
   },
+  // 공동체라디오. 주소는 공식 홈페이지의 '실시간 방송듣기'(cradio.kr/mapofm)가 재생하는 MP3
+  {
+    id: 'mapofm', name: '마포FM', desc: '수도권 지역 방송', regions: ['seoul'],
+    source: 'https://stream.cradio.kr/mapofm',
+    ...scheduleMeta('cradio', 'https://cradio.kr/api/schedule/mapofm.json'),
+  },
 ].map((s) => ({ ...s, group: G.NEWS }));
 
 // ---------------------------------------------------------------------------

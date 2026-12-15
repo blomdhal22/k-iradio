@@ -233,6 +233,16 @@ const FORMATS = {
       [...html.matchAll(/<th scope="row">\s*(\d{2}:\d{2}) ~ (\d{2}:\d{2})\s*<\/th>\s*<td>([\s\S]*?)<\/td>/g)]
         .map(([, time, end, name]) => ({ time, end, title: name.replace(/<[^>]+>/g, '') })),
   },
+  // 공동체라디오 웹플레이어 씨알(cradio.kr). 요일별 고정표('월요일'), 05:00~29:00, 끝 시각 있음, 시각은 '6:50'처럼 온다.
+  cradio: {
+    dayStart: 5 * 60,
+    parse: (text, { kst }) => {
+      const day = `${'일월화수목금토'[kst.getUTCDay()]}요일`;
+      const pad = (t) => t.padStart(5, '0');
+      return json(text).schedule.filter((x) => x.day === day)
+        .map((x) => ({ time: pad(x.startTime), end: pad(x.endTime), title: x.programName }));
+    },
+  },
   // TBC. 날짜별, 05:00~28:00
   tbc: {
     dayStart: 5 * 60,

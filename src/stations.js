@@ -27,6 +27,7 @@ const G = {
   CBS: 'CBS',
   TBN: 'TBN 교통방송',
   NEWS: '보도·지역·기타',
+  COMMUNITY: '공동체라디오',
   RELIGION: '종교방송',
   FOREIGN: '외국어방송',
 };
@@ -492,15 +493,36 @@ const OTHER_STATIONS = [
     id: 'kugak-daejeon', name: '대전국악방송', desc: '국악 전문', regions: ['daejeon'],
     source: 'https://mgugaklive.nowcdn.co.kr/gugakdaejeon/Daejeonradio.stream/playlist.m3u8', ...gugak('dj'),
   },
-  // 공동체라디오 MP3. 공식 듣기 주소가 http인 곳(성남FM, 서대문FM)은 같은 방송의 https 주소를 쓴다(03 §2.10).
+].map((s) => ({ ...s, group: G.NEWS }));
+
+// ---------------------------------------------------------------------------
+// 공동체라디오
+// ---------------------------------------------------------------------------
+const COMMUNITY_STATIONS = [
+  // MP3. 공식 듣기 주소가 http인 곳(성남FM, 서대문FM, 수원FM, 단원FM)은 같은 방송의 https 주소를 쓴다(03 §2.10).
+  { id: 'gwanakfm', name: '관악FM', desc: '관악공동체라디오', regions: ['seoul'], source: 'https://icecast.radios.kr/gwanakfm' },
   {
-    id: 'mapofm', name: '마포FM', desc: '수도권 지역 방송', regions: ['seoul'],
+    id: 'mapofm', name: '마포FM', desc: '마포공동체라디오', regions: ['seoul'],
     source: 'https://stream.cradio.kr/mapofm',
     ...scheduleMeta('cradio', 'https://cradio.kr/api/schedule/mapofm.json'),
   },
-  { id: 'seongnamfm', name: '성남FM', desc: '수도권 지역 방송', regions: ['seoul'], source: 'https://stream.cradio.kr/seongnamfm' },
-  { id: 'sdmfm', name: '서대문FM', desc: '수도권 지역 방송', regions: ['seoul'], source: 'https://icecast.radios.kr/sdmfm' },
-].map((s) => ({ ...s, group: G.NEWS }));
+  { id: 'sdmfm', name: '서대문FM', desc: '서대문공동체라디오', regions: ['seoul'], source: 'https://icecast.radios.kr/sdmfm' },
+  { id: 'seongnamfm', name: '성남FM', desc: '성남공동체라디오', regions: ['seoul'], source: 'https://stream.cradio.kr/seongnamfm' },
+  { id: 'sonefm', name: '수원FM', desc: '수원공동체라디오', regions: ['seoul'], source: 'https://stream.cradio.kr/sonefm' },
+  { id: 'dwfm', name: '단원FM', desc: '안산공동체미디어', regions: ['seoul'], source: 'https://stream.cradio.kr/dwfm1' },
+  { id: 'gurifm', name: 'GO구리FM', desc: '구리공동체라디오', regions: ['seoul'], source: 'https://icecast.radios.kr/gurifm' },
+  { id: 'sejongfm', name: '세종FM', desc: '세종공동체라디오', regions: ['daejeon'], source: 'https://stream.cradio.kr/sejongfm' },
+  { id: 'okcheonfm', name: '옥천FM', desc: '옥천공동체라디오', regions: ['chungbuk'], source: 'https://stream.cradio.kr/obn' },
+  { id: 'gbsfm', name: 'GBS고려방송', desc: '고려인마을 공동체라디오', regions: ['gwangju'], source: 'https://icecast.radios.kr/crfm' },
+  { id: 'suncheonfm', name: '순천FM', desc: '순천공동체라디오', regions: ['gwangju'], source: 'https://icecast.radios.kr/suncheonfm' },
+  { id: 'jeonjufm', name: '전주FM', desc: '전주공동체라디오', regions: ['jeonbuk'], source: 'https://stream.cradio.kr/jcfm1' },
+  { id: 'scnfm', name: 'SCN성서FM', desc: '성서공동체라디오', regions: ['daegu'], source: 'https://stream.cradio.kr/scnfm' },
+  { id: 'daegudongfm', name: '대구동구FM', desc: '대구동구공동체라디오', regions: ['daegu'], source: 'https://stream.cradio.kr/daegufm' },
+  { id: 'yeongjufm', name: '영주FM', desc: '영주공동체라디오', regions: ['daegu'], source: 'https://icecast.radios.kr/yeongjufm' },
+  { id: 'sangjufm', name: '상주FM', desc: '상주공동체라디오', regions: ['daegu'], source: 'https://icecast.radios.kr/sangjufm' },
+  { id: 'namhaefm', name: '남해FM', desc: '남해공동체라디오', regions: ['busan'], source: 'https://icecast.radios.kr/namhaefm' },
+  { id: 'yeonjefm', name: '연제FM', desc: '연제공동체라디오', regions: ['busan'], source: 'https://stream.cradio.kr/yeonjefm' },
+].map((s) => ({ ...s, group: G.COMMUNITY }));
 
 // ---------------------------------------------------------------------------
 // 외국어방송
@@ -607,6 +629,7 @@ export const STATIONS = withFreq([
   ...CBS_STATIONS,
   ...TBN_STATIONS,
   ...OTHER_STATIONS,
+  ...COMMUNITY_STATIONS,
   ...RELIGION_STATIONS,
   ...FOREIGN_STATIONS,
 ]);

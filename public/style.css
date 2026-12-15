@@ -580,6 +580,25 @@ footer {
   color: var(--muted);
 }
 
+footer ul.footer-links {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+}
+
+footer ul.footer-links li {
+  padding-left: 16px;
+  margin: 2px 0;
+  position: relative;
+}
+
+footer ul.footer-links li::before {
+  content: '•';
+  position: absolute;
+  left: 2px;
+  color: var(--text);
+}
+
 footer p {
   margin: 0 0 6px;
 }

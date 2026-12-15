@@ -152,7 +152,7 @@ wrangler(배포 도구)는 `npm update wrangler`로 올린다. 올린 뒤 `npm r
 
 ### 8.1 구성
 
-- GitHub 저장소 `blomdhal22/k-iradio`(공개)의 `main`에 push하면 Cloudflare Workers Builds가 받아서 배포한다. 배포 주소는 `https://k-iradio.dhal.kr`이고, `https://k-iradio.{서브도메인}.workers.dev`도 열린다(§8.9).
+- GitHub 저장소 `blomdhal22/k-iradio`(공개)의 `main`에 push하면 Cloudflare Workers Builds가 받아서 배포한다. 작업은 `k-iradio-next`에 모았다가 릴리즈할 때 `main`에 합친다(§8.6). 배포 주소는 `https://k-iradio.dhal.kr`이고, `https://k-iradio.{서브도메인}.workers.dev`도 열린다(§8.9).
 - `public/`의 파일은 Cloudflare가 바로 준다. `/api/*`만 Worker(`src/worker.js`)가 처리한다. 설정은 `wrangler.jsonc`(04 §8).
 - 이 PC의 git은 원격 주소가 `git@github-blomdhal22:`이면 개인 계정 키와 개인 커밋 신원을 쓴다(`~/.ssh/config`의 `Host github-blomdhal22`, `~/.gitconfig`의 `includeIf`). 회사 저장소에는 영향이 없다.
 
@@ -241,9 +241,30 @@ for i in $(seq 13); do curl -s -o /dev/null "$APP/api/stream/kbs-2fm?bora=1&fres
 | 하루 중간부터 API가 1027 | 하루 요청 10만 건 초과(R-16). 09:00(KST)에 풀린다. 계속되면 I-12(접근 제한) |
 | KV 쓰기 오류(`[kv] 쓰기 실패`) | 하루 1,000번 초과 등. 메모리 캐시로 계속 동작하므로 급하지 않다. 반복되면 `fresh=1` 남용 여부 확인 |
 
-### 8.6 미리보기와 되돌리기
+### 8.6 브랜치, 미리보기, 되돌리기 (브랜치 운영 2026-12-15 추가)
 
-- **미리보기**: `main`이 아닌 브랜치를 push하면 `{미리보기 이름}-k-iradio.{서브도메인}.workers.dev` 주소가 생긴다(`wrangler.jsonc`의 `preview_urls: true`. 첫 배포 때는 이 값이 없어 꺼져 있었다). 미리보기 주소도 **누구나 열 수 있다**(검색엔진 색인은 안 됨). 확인 후 `main`에 합치면 배포된다.
+`main`에 push하면 바로 배포되므로 바뀔 때마다 릴리즈하지 않는다. 작업은 `k-iradio-next`에 모으고, 릴리즈할 때 `main`에 합친다. `k-iradio-next`는 linux-next처럼 다음 릴리즈 후보(RC)를 모으는 개발 브랜치다.
+
+| 무엇을 | 어떻게 |
+|---|---|
+| 평소 작업 | `k-iradio-next`에 커밋한다. `main`에는 직접 커밋하지 않는다. 사용자에게 보이는 변경은 `CHANGELOG.md` 맨 위 "다음 릴리즈" 항목에 적는다 |
+| 확인 | `k-iradio-next`를 push하면 미리보기 주소에 RC가 올라간다(아래) |
+| 릴리즈 | "다음 릴리즈"를 그날 날짜로 바꿔 커밋하고 `main`에 합쳐 push한다(아래 명령). CHANGELOG의 날짜는 `main`에 push한 날이다 |
+| 급한 수정 | 채널 주소가 바뀐 것처럼 기다릴 수 없는 것은 `main`에 바로 넣는다. 점검 이슈의 `@claude` 수정 브랜치도 `main`에서 나온다. 넣은 뒤 `main`을 `k-iradio-next`에 합친다 |
+
+```bash
+# 릴리즈
+git switch main
+git merge --ff-only k-iradio-next   # main에 급한 수정이 있어 실패하면 --ff-only 없이 merge
+git push origin main
+git switch k-iradio-next
+
+# 급한 수정 뒤 next 맞추기
+git switch k-iradio-next
+git merge main
+```
+
+- **미리보기**: `main`이 아닌 브랜치를 push하면 `{미리보기 이름}-k-iradio.{서브도메인}.workers.dev` 주소가 생긴다(`wrangler.jsonc`의 `preview_urls: true`. 첫 배포 때는 이 값이 없어 꺼져 있었다). 미리보기 주소도 **누구나 열 수 있다**(검색엔진 색인은 안 됨). 같은 `wrangler.jsonc`로 올라가므로 KV와 무료 요금제 한도(§8.7)를 본 사이트와 함께 쓴다.
 - **되돌리기**: 대시보드 Worker → **Deployments**에서 이전 버전을 골라 롤백한다. 코드도 되돌리려면 `git revert {커밋}` 후 push한다.
 
 ### 8.7 무료 요금제 한도 (2026-12 기준)
@@ -305,7 +326,7 @@ npm run check:api -- https://k-iradio.dhal.kr
 |---|---|
 | 어디서 | 집 NAS를 거쳐 한국 IP로(Tailscale, §9.4). 설정이 없거나 경유에 실패하면 GitHub 서버(미국) |
 | 언제 | 매일 06:17(한국 시간). GitHub 저장소 → Actions → "스트림 점검" → **Run workflow**로 바로 돌릴 수도 있다 |
-| 무엇을 | `node scripts/check-streams.js --retry --json …`로 전체 채널 점검(약 1분). Node로 시간 초과가 나면 curl, 그래도 안 되면 Chrome(GitHub 서버에 설치돼 있음)으로 받는다(11 ISS-02). CORS는 실제 사이트 주소(`ORIGIN=https://k-iradio.dhal.kr`) 기준 |
+| 무엇을 | `node scripts/check-streams.js --retry --json …`로 전체 채널 점검: 191개 채널, 보이는 라디오 영상 포함 202건(2026-12-15, 약 1분). Node로 시간 초과가 나면 curl, 그래도 안 되면 Chrome(GitHub 서버에 설치돼 있음)으로 받는다(11 ISS-02). CORS는 실제 사이트 주소(`ORIGIN=https://k-iradio.dhal.kr`) 기준 |
 | 알림 | 이슈 하나("스트림 점검 현황", 라벨 `stream-check`)에 지난번과 **달라진 것**만 댓글로 남긴다. 새로 실패하면 저장소 주인을 호출(@)해 GitHub 앱·메일로 알림이 간다. 복구는 호출 없이 댓글만. 달라진 것이 없으면 본문의 현황 표만 바꾼다 |
 | 이슈를 닫으면 | 다음에 새 실패가 생길 때 봇이 다시 연다 |
 | 처음 한 번 | 기준만 정한다(지금 실패 목록을 기준으로 두고 알리지 않음) |

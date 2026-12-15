@@ -331,6 +331,43 @@ footer {
   color: var(--accent);
 }
 
+/* 글자는 넓은 화면에서만(아래 미디어 쿼리). 두 문구를 한 칸에 겹쳐 두어 전환해도 버튼 폭이 같다. */
+.bora-text {
+  display: none;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bora-text > span {
+  grid-area: 1 / 1;
+}
+
+.bora-btn .to-audio,
+.bora-btn.is-video .to-video {
+  visibility: hidden;
+}
+
+.bora-btn.is-video .to-audio {
+  visibility: visible;
+}
+
+/* 640px 이상(폰 가로 화면 포함): 아이콘 + 글자의 알약 모양. 글자~음소거 아이콘 사이 약 17px. */
+@media (min-width: 640px) {
+  .bora-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    padding: 0 11px 0 5px;
+    border-radius: 999px;
+  }
+
+  .bora-text {
+    display: grid;
+  }
+}
+
 /* 채널 제목 옆의 URL 복사: 제목 글자에 맞춘 작은 아이콘 */
 .now-head {
   display: flex;

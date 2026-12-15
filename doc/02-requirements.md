@@ -34,7 +34,7 @@
 |---|---|---|
 | FR-13 | 현재 스트림 URL을 클립보드에 복사한다(채널 이름 옆 링크 아이콘). | 필수 |
 | FR-14 | (삭제, 2026-12-14 운영자 결정) 현재 스트림을 새 탭에서 연다 — 브라우저에 따라 m3u8을 내려받을 뿐이고 쓸 일이 없다. 다른 플레이어로 들을 때는 URL 복사(FR-13)를 쓴다. | - |
-| FR-15 | 보이는 라디오를 지원하는 채널에서 영상과 일반 라디오를 오갈 수 있다. 전환 버튼은 음소거 왼쪽의 아이콘이고, 지원하지 않는 채널에서는 비활성(흐림)으로 둔다. 재생 중에는 지금 영상이 나오는지를 전환 버튼의 색과 비활성으로 표시한다(방송 정보와 같은 때 확인, FR-20). | 필수 |
+| FR-15 | 보이는 라디오를 지원하는 채널에서 영상과 일반 라디오를 오갈 수 있다. 전환 버튼은 음소거 왼쪽의 아이콘이고(640px 이상은 할 일 글자도 함께), 지원하지 않는 채널에서는 비활성(흐림)으로 둔다. 재생 중에는 지금 영상이 나오는지를 전환 버튼의 색과 비활성으로 표시한다(방송 정보와 같은 때 확인, FR-20). | 필수 |
 | FR-16 | 영상 전용 채널(MBC 보이는 라디오)은 영상으로 재생한다. | 필수 |
 | FR-20 | 재생 중에는 지금 방송 중인 프로그램 이름(과 진행자)을, 방송사가 곡 정보를 주면 방금 나온 곡을 채널명 아래에 보여 준다. 프로그램 이름은 재생을 시작할 때와 프로그램이 끝날 때 새로 받고, 곡 정보는 30초마다 갱신한다. 정보를 주지 않는 채널이나 정보를 받기 전에는 그 자리에 채널 설명을 보여, 채널을 바꿔도 재생 영역 높이가 바뀌지 않게 한다(04 ADR-29). 탭이 보이지 않는 동안은 갱신을 멈추고, 다시 보이면 바로 갱신한다. 기능 스위치 `FEATURE_NOW_PLAYING`(프로그램 이름)·`FEATURE_SONG_INFO`(곡 정보)로 끌 수 있다(로컬 Node는 둘 다 기본 켬, Cloudflare 배포는 프로그램 이름만 켬, 04 ADR-15·ADR-21). | 선택 |
 | FR-25 | 재생 바의 상태 뒤에 채널의 송출 주파수를 흐린 글씨로 보여 준다(채널 목록에는 넣지 않는다). 2개까지는 모두, 3개 이상은 대표 하나와 개수(`외 N`)로 보이고, 한 줄에 안 들어가면 더 짧게 줄이다가 그래도 안 되면 숨긴다. 누르면 지역별 전체 목록을 알림으로, 마우스를 올리면 툴팁으로 보인다. 오류일 때는 숨긴다. 출처에서 확인한 값만 적고, 인터넷 전용 채널은 표시하지 않는다(04 ADR-25). 전국 채널이 아니면 채널이 속한 권역의 주파수만 적는다(04 ADR-30). | 선택 |
@@ -92,7 +92,7 @@
 | FR-12 | 07 §6 | `public/app.js` `setupMediaSession` | TC-MAN-03 |
 | FR-13 | 07 §2·§4, 04 ADR-28 | `public/app.js` `copyText` | TC-UI-14, TC-UI-50 |
 | FR-14 | - | (삭제) | TC-MAN-04(삭제) |
-| FR-15 | 06 §6, 07 §2·§4, 05 §3, 04 ADR-22 | `src/stations.js` `bora`, `src/resolvers.js` `resolveVideoSource`·`cbsBora`·`mbcBora`, `src/api.js` `boraOnAir`, `public/app.js` `boraBtn`·`renderBoraButton` | TC-UI-12, TC-UI-13, TC-UI-22, TC-UI-24, TC-UI-27, TC-UI-38, TC-UI-42, TC-UI-46, TC-API-06, TC-API-07, TC-API-14, TC-API-26, TC-API-29, TC-UI-50 |
+| FR-15 | 06 §6, 07 §2·§4, 05 §3, 04 ADR-22 | `src/stations.js` `bora`, `src/resolvers.js` `resolveVideoSource`·`cbsBora`·`mbcBora`, `src/api.js` `boraOnAir`, `public/app.js` `boraBtn`·`renderBoraButton` | TC-UI-12, TC-UI-13, TC-UI-22, TC-UI-24, TC-UI-27, TC-UI-38, TC-UI-42, TC-UI-46, TC-API-06, TC-API-07, TC-API-14, TC-API-26, TC-API-29, TC-UI-50, TC-UI-55 |
 | FR-16 | 06 §6 | `src/stations.js` `video`, `src/resolvers.js` `mbcBora`·`mbcCurrentBora` | TC-STR-01, TC-UI-23, TC-UI-27 |
 | FR-17 | 06 §5 | `src/resolvers.js` | TC-API-03, TC-API-04, TC-STR-01 |
 | FR-18 | 05 | `src/api.js`, `server.js`, `src/worker.js` | TC-API-01~09, TC-API-12, TC-API-21, TC-CF-02 |

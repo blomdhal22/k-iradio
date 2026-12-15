@@ -126,9 +126,9 @@ function bindThemeButton() {
 }
 
 // ---------------------------------------------------------------------------
-// 더 보기(⋮) 메뉴(위 막대 맨 오른쪽): [테마 ›] [페이지 공유]. 테마 줄은 하위 메뉴(Blue / Orange)를 왼쪽에 펼친다.
+// 더 보기(⋮) 메뉴(위 막대 맨 오른쪽): [테마 ›] [페이지 공유]. 테마 줄은 하위 메뉴(파랑 / 오렌지)를 왼쪽에 펼친다.
 // 테마(색 묶음)는 화면 모드(라이트 / 다크, 위)와 따로 정한다. 화면 모드는 바로 누를 수 있게 메뉴 밖 스위치로 둔다.
-// CSS의 기본 팔레트가 Blue이고, 다른 테마면 <html data-skin="orange">처럼 이름을 넣는다. 기본이면 속성을 지운다.
+// CSS의 기본 팔레트가 파랑이고, 다른 테마면 <html data-skin="orange">처럼 이름을 넣는다. 기본이면 속성을 지운다.
 // 저장된 값은 첫 화면 깜빡임을 막으려고 index.html <head>의 짧은 스크립트가 먼저 적용한다.
 // 키보드는 WAI-ARIA 메뉴 버튼 방식: ↑↓·Home·End로 옮기고, 테마 줄에서 Enter·Space·←·→로 하위 메뉴를 열고,
 // 하위 메뉴에서 Esc·←·→로 테마 줄로 돌아온다. Esc(위 메뉴)·Tab·바깥 누르기로 모두 닫는다.
@@ -139,7 +139,7 @@ const DEFAULT_SKIN = 'blue';
 const SUBMENU_GAP = 4; // 위 메뉴와 하위 메뉴 사이(px)
 const SUBMENU_CLOSE_MS = 250; // 다른 줄에 마우스를 올린 뒤 하위 메뉴를 닫기까지. 대각선으로 옮겨 갈 틈을 준다.
 
-// 저장된 테마. 고른 적이 없거나 모르는 값이면 기본(Blue).
+// 저장된 테마. 고른 적이 없거나 모르는 값이면 기본(파랑).
 function savedSkin() {
   const skin = load(STORAGE_KEYS.skin);
   return SKINS.includes(skin) ? skin : DEFAULT_SKIN;

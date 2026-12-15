@@ -97,7 +97,7 @@
 | FR-17 | 06 §5 | `src/resolvers.js` | TC-API-03, TC-API-04, TC-STR-01 |
 | FR-18 | 05 | `src/api.js`, `server.js`, `src/worker.js` | TC-API-01~09, TC-API-12, TC-API-21, TC-CF-02 |
 | FR-19 | 10 §3 | `scripts/check-streams.js` | TC-STR-01, TC-STR-02 |
-| FR-20 | 05 §3, 06 §10, 07 §2·§4·§6, 04 ADR-15·ADR-21·ADR-29 | `src/nowplaying.js`, `src/schedule.js`, `src/api.js` `handleNowPlaying`, `public/app.js` `startNowPlaying`·`renderNowPlaying` | TC-API-15~17, TC-API-27·28·29·30, TC-API-33·34, TC-UI-40·41·42·43, TC-UI-25, TC-UI-26, TC-UI-28, TC-UI-29, TC-UI-37, TC-API-23, TC-API-25, TC-CF-10, TC-CF-13, TC-UI-51 |
+| FR-20 | 05 §3, 06 §10, 07 §2·§4·§6, 04 ADR-15·ADR-21·ADR-29 | `src/nowplaying.js`, `src/schedule.js`, `src/api.js` `handleNowPlaying`, `public/app.js` `startNowPlaying`·`renderNowPlaying` | TC-API-15~17, TC-API-27·28·29·30, TC-API-33~35, TC-UI-40·41·42·43, TC-UI-25, TC-UI-26, TC-UI-28, TC-UI-29, TC-UI-37, TC-API-23, TC-API-25, TC-CF-10, TC-CF-13, TC-UI-51 |
 | FR-21 | 04 §1.1·ADR-09·ADR-10, 12 §8 | `wrangler.jsonc`, `src/worker.js`, `src/api.js`, `scripts/build-assets.js` | TC-CF-01~08 |
 | FR-22 | 04 ADR-11, 05 §1, 07 §2·§3·§4 | `src/api.js` `httpOnly`, `public/app.js` `HTTPS_PAGE`·`renderChannels`·`tune` | TC-UI-31~33, TC-UI-48, TC-CF-02 |
 | FR-23 | 07 §2·§4·§7, 04 ADR-16, 06 §8 | `public/index.html` `<head>` 스크립트·`#themeBtn`, `public/style.css` `data-theme`, `public/app.js` `applyTheme` | TC-UI-34 |

@@ -1,10 +1,11 @@
 // 방송사 홈페이지·앱의 라디오 편성표에서 지금 프로그램을 찾는다.
 //
-// scheduleProgram(format, urlTemplate[, { body, now }]) → { title, host, start, end } | null
+// scheduleProgram(format, urlTemplate[, { body, channel, now }]) → { title, host, start, end } | null
 // programAt(items, dayStart, hhmm) → 같은 결과. 이미 받은 편성표 항목(buildPrograms 입력 형식)에서 찾는다.
 //   format       FORMATS의 키
 //   urlTemplate  편성표 주소. {date}(YYYY-MM-DD), {ymd}(YYYYMMDD), {y}·{m}·{d}(0 없이), {weekday}(1=월 … 7=일)
 //   body         (선택) JSON 본문 템플릿(같은 자리 표시). 있으면 POST
+//   channel      (선택) 한 편성표에 여러 채널이 있을 때 고를 채널. parse가 받는다
 //   start, end   KST 'HH:MM'. 끝 시각은 다음 프로그램의 시작 시각이다.
 
 import { TtlCache } from './cache.js';
@@ -23,7 +24,7 @@ const cleanTitle = (s) =>
   decodeEntities(s)
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/\s*\(?\d+(,\d+)*부\)?(?=(\(재\))?$)/, '');
+    .replace(/\s*\(?\d+([,~]\d+)*부\)?(?=(\(재\))?$)/, '');
 
 const json = (text) => JSON.parse(text.trim());
 const hhmm = (s) => `${s.slice(0, 2)}:${s.slice(2, 4)}`; // '1430' → '14:30'
@@ -36,7 +37,7 @@ const bis = (text) =>
     title: decodeURIComponent(x.schKnm.replace(/\+/g, ' ')),
   }));
 
-// 각 형식: parse(text, { date }) → [{ time: 'HH:MM', end?, title, host? }], dayStart: 편성표 하루가 시작하는 시각(분)
+// 각 형식: parse(text, { date, channel }) → [{ time: 'HH:MM', end?, title, host? }], dayStart: 편성표 하루가 시작하는 시각(분)
 // 시각은 24시를 넘을 수 있다('25:00').
 const FORMATS = {
   // 지역 MBC 제주·여수·대전·광주·목포(같은 CMS). 날짜별, 05:00~다음 날 05:00
@@ -147,6 +148,65 @@ const FORMATS = {
     parse: (text) =>
       (json(text).Data ?? []).map((x) => ({ time: x.StartTime, end: x.EndTime === '23:59' ? '24:00' : x.EndTime, title: x.ProgramName })),
   },
+  // YTN 라디오. 날짜별, 00:00~24:00, 시작 시각만. 그 주(일요일)까지만 있다
+  ytn: {
+    dayStart: 0,
+    parse: (html) =>
+      [...html.matchAll(/<div class="time">\s*(\d{2}:\d{2})\s*-\s*<\/div>\s*<div class="name">([\s\S]*?)<\/div>/g)]
+        .map(([, time, name]) => ({ time, title: name.replace(/<[^>]+>/g, '') })),
+  },
+  // iFM 경인방송. 날짜별, 00:00~24:00, 시작 시각만. 부 표시는 둘째 줄이라 읽지 않는다
+  ifm: {
+    dayStart: 0,
+    parse: (html) =>
+      [...html.matchAll(/<td class="first time">\s*(\d{2}:\d{2})\s*<\/td>[\s\S]*?<td class="first ft_01"[^>]*>\s*<div[^>]*>([\s\S]*?)<\/div>/g)]
+        .map(([, time, name]) => ({ time, title: name.replace(/<[^>]+>/g, '') })),
+  },
+  // OBS 라디오. 날짜별, 00:00~24:00, 시작 시각만. 지금 줄은 class 앞에 'bg'가 붙는다
+  obs: {
+    dayStart: 0,
+    parse: (html) =>
+      [...html.matchAll(/<td class="[^"]*\btime">\s*(\d{2}:\d{2})\s*<\/td>[\s\S]*?<td class="[^"]*\bft_01"[^>]*>\s*<div[^>]*>([\s\S]*?)<\/div>/g)]
+        .map(([, time, name]) => ({ time, title: name.replace(/<[^>]+>/g, '') })),
+  },
+  // TBS FM·eFM 첫 화면. 지금 프로그램부터 오늘 끝까지, 끝 시각·진행자('진행 - 유정현', 'MC - EQ Hwang') 있음. 끝 23:59는 24:00
+  tbs: {
+    dayStart: 0,
+    parse: (html) =>
+      [...html.matchAll(/<div class="nextPro">([\s\S]*?)<\/div>/g)].flatMap(([, box]) => {
+        const time = box.match(/(\d{2}:\d{2})\s*~\s*(\d{2}:\d{2})\s*<\/p>/);
+        const title = box.match(/<p class="title">([^<]*)<\/p>/)?.[1];
+        if (!time || !title) return [];
+        const host = box.match(/<p class="mc">[^<]*?-\s*([^<]*)<\/p>/)?.[1].trim() || null;
+        return [{ time: time[1], end: time[2] === '23:59' ? '24:00' : time[2], title, host }];
+      }),
+  },
+  // KFN 라디오(국방FM). 날짜별 JSON(POST), 00:00~24:00, 끝 시각·진행자 있음. 시각은 'HHMM'
+  kfn: {
+    dayStart: 0,
+    parse: (text) =>
+      json(text).map.resultList.map((x) => ({
+        time: hhmm(x.program_time),
+        end: hhmm(x.program_end_time),
+        title: x.program_title,
+        host: x.movie_actor?.trim() || null,
+      })),
+  },
+  // 국악방송. 날짜별, 00:00~24:00, 끝 시각 있음. 한 표에 세 채널: channel = main(전국) | gj(광주) | dj(대전)
+  // 공통 칸(col-all)은 세 채널 모두, 지역 칸(col-region)은 지역 표시(tag-gj·tag-dj)가 있는 채널만. 표시가 없는 지역은 모른다고 본다
+  gugak: {
+    dayStart: 0,
+    parse: (html, { channel }) =>
+      [...html.matchAll(/<span class="t-range">(\d{2}:\d{2}) ~ (\d{2}:\d{2})<\/span>([\s\S]*?)<\/tr>/g)].flatMap(([, time, end, row]) => {
+        const all = row.match(/class="col-all"[\s\S]*?<a [^>]*>([^<]*)<\/a>/)?.[1];
+        const own =
+          channel === 'main'
+            ? row.match(/class="col-main"[\s\S]*?<a [^>]*>([^<]*)<\/a>/)?.[1]
+            : row.match(new RegExp(`class="sch-tag tag-${channel}">[^<]*</span><a [^>]*>([^<]*)</a>`))?.[1];
+        const title = all ?? own;
+        return title ? [{ time, end, title }] : [];
+      }),
+  },
   // TBC. 날짜별, 05:00~28:00
   tbc: {
     dayStart: 5 * 60,
@@ -228,17 +288,17 @@ export function programAt(items, dayStart, hhmm) {
 const scheduleCache = new TtlCache(60 * 60 * 1000); // 주소·날짜 → 프로그램 목록
 const EMPTY_CACHE_MS = 10 * 60 * 1000; // 아직 안 올라온 편성표(빈 목록)는 짧게
 
-export async function scheduleProgram(format, urlTemplate, { body, now = new Date() } = {}) {
+export async function scheduleProgram(format, urlTemplate, { body, channel, now = new Date() } = {}) {
   const { parse, dayStart } = FORMATS[format];
   const slot = kstSlot(now, dayStart);
   const url = fill(urlTemplate, slot);
   const json = body && fill(body, slot);
-  const key = [url, json, slot.date].join('|'); // 날짜가 없는 주소(TJB)도 날마다 새로 읽는다.
+  const key = [url, json, channel, slot.date].join('|'); // 날짜가 없는 주소(TJB)도 날마다 새로 읽는다.
 
   let programs = scheduleCache.get(key);
   if (!programs) {
     const text = json ? await fetchText(url, { 'content-type': 'application/json' }, 'POST', json) : await fetchText(url);
-    programs = buildPrograms(parse(text, slot), dayStart);
+    programs = buildPrograms(parse(text, { ...slot, channel }), dayStart);
     scheduleCache.set(key, programs, programs.length ? undefined : EMPTY_CACHE_MS);
   }
   return toResult(findAt(programs, slot.min));

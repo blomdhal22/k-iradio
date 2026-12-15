@@ -117,6 +117,20 @@ SBS 라디오 페이지(`https://www.sbs.co.kr/radio`)의 채널은 파워FM·�
 - **설명**: FEBC 지역국 한국어 위키백과 첫 문단 "개신교계 방송 중 하나로서"(대전극동방송 문서만 이 말이 없다), WBS 사이트 메타 설명 "원불교 교화 방송", BBS 한국어 위키백과 `BBS불교방송` 첫 문단 "대한민국 최초의 불교 라디오 방송국", CPBC 지역국 첫 문단 "천주교 계통 FM 라디오 방송국".
 - **목록 밖**: BBS 청주·춘천·울산(사이트 지역방송 목록에 있음), CPBC 대전은 우리 목록에 없다.
 
+### 2.8 보도·기타 (2026-12-15 조사)
+
+| 채널 | 자료 | 판정 |
+|---|---|---|
+| YTN 라디오 | 날짜별 HTML `https://radio.ytn.co.kr/schedule/daily.php?ymd={YYYYMMDD}`, 00:00~24:00, 시작 시각만(`<div class="time">HH:MM -`). 매시 57분 `날씨와 교통`(3분) 같은 토막이 있고, 부는 `1~2부`처럼 적는다. 그 주(일요일)까지만 있다 | 사용 |
+| TBS FM·eFM | 첫 화면 `http://tbs.seoul.kr/fm/index.do`·`/eFm/index.do`(서버가 만든 HTML)의 `div.nextPro`가 지금 프로그램부터 오늘 끝(`23:59`)까지 시각·제목·진행자(`진행 - 유정현`, `MC - EQ Hwang`)를 준다. 날짜별 편성표(`schedule.do?onDate=`)는 시작 시각만이고, eFM은 이번 주가 `No program list.`다. https는 중간 인증서가 빠져 있어(GlobalSign GCC R46 OV TLS CA 2025) http로 받는다 | 사용(첫 화면) |
+| OBS 라디오 | 날짜별 HTML `https://www.obs.co.kr/schedule/?type=radio&year=&month=&day=`(0 없는 숫자도 됨), 00:00~24:00, 30분 단위 `N부`, 시작 시각만. 지금 줄은 `class="bg first time"`. 지금 프로그램 JSON `/api/radio/schedule/`도 있으나 부마다 따로다 | 사용(날짜별 HTML) |
+| iFM 경인방송 | 날짜별 HTML `https://www.ifm.kr/schedule?date={YYYY-MM-DD}`, 00:00~24:00, 시작 시각만, 진행자 없음. 부 표시(`1부, 2부`)는 둘째 줄. 다음 주까지 있다 | 사용 |
+| KFN 라디오(국방FM) | 날짜별 JSON `POST https://radio.dema.mil.kr/web/api/v1/media/radio/fmTimeTableListAjax.do` 본문 `{"program_date":"YYYYMMDD"}`(`Content-Type: application/json` 필요) → `map.resultList[]`의 `program_time`·`program_end_time`(`HHMM`), `program_title`, `movie_actor`(진행자). 00:00~24:00. `curl` UA는 400. 사이트와 플레이어는 `KFN Radio`, 한국어 위키백과는 `KFN 라디오`(국방FM·국군방송은 넘겨주기) | 사용 |
+| 국악방송 3곳 | 날짜별 HTML `https://www.igbf.kr/gugak_web/?sub_num=786&otherDay={YYYYMMDD}` 한 장에 세 채널. 줄마다 `HH:MM ~ HH:MM`(끝 시각 있음), 공통 칸(`col-all`, 전국·광주·대전 공통) 또는 전국 칸(`col-main`)과 지역 칸(`col-region`의 `tag-gj`·`tag-dj`). 지역 표시가 빠진 줄이 있다(12-15 12~14시 광주) | 사용 |
+
+- **설명**: YTN 사이트 메타 설명 "뉴스 전문 방송", OBS 한국어 위키백과 첫 문단 "종합 라디오 방송 채널", KFN 라디오 첫 문단 "대한민국 국방부가 관할하는 라디오 채널"(넘겨주기 이름 `국군방송`), 국악방송 3곳 첫 문단 "국악 전문 공영 (라디오) 방송국". TBS FM·iFM은 성격을 적은 출처를 찾지 못했다.
+- **주의**: 국악방송 옛 주소 `gugakfm.co.kr`은 이제 관계없는 사이트다. 공식은 `igbf.kr`.
+
 ## 3. 실행 환경
 
 | 항목 | 확인 결과 |

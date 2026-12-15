@@ -16,7 +16,7 @@ import { REGIONS } from './regions.js';
 
 const ALL = ['*'];
 
-// 홈페이지 편성표로 지금 프로그램을 찾는 meta(src/schedule.js). extra: { body }
+// 홈페이지 편성표로 지금 프로그램을 찾는 meta(src/schedule.js). extra: { body, channel }
 const scheduleMeta = (format, url, extra = {}) => ({ meta: { provider: 'schedule', format, url, ...extra } });
 
 const G = {
@@ -450,19 +450,48 @@ const TBN_STATIONS = [
 // ---------------------------------------------------------------------------
 // 보도·지역·기타
 // ---------------------------------------------------------------------------
+// 국악방송은 세 채널이 한 편성표다(channel: main 전국 | gj 광주 | dj 대전).
+const gugak = (channel) => scheduleMeta('gugak', 'https://www.igbf.kr/gugak_web/?sub_num=786&otherDay={ymd}', { channel });
+
 const OTHER_STATIONS = [
-  { id: 'ytn', name: 'YTN 라디오', regions: ['seoul'], source: 'https://radiolive.ytn.co.kr/radio/_definst_/20211118_fmlive/playlist.m3u8' },
-  { id: 'tbs-fm', name: 'TBS FM', regions: ['seoul'], source: 'https://cdnfm.tbs.seoul.kr/tbs/_definst_/tbs_fm_web_360.smil/playlist.m3u8' },
-  { id: 'obs', name: 'OBS 라디오', regions: ['seoul'], source: 'https://vod3.obs.co.kr:444/live/obsstream1/radio.stream/playlist.m3u8' },
+  {
+    id: 'ytn', name: 'YTN 라디오', desc: '뉴스 전문', regions: ['seoul'],
+    source: 'https://radiolive.ytn.co.kr/radio/_definst_/20211118_fmlive/playlist.m3u8',
+    ...scheduleMeta('ytn', 'https://radio.ytn.co.kr/schedule/daily.php?ymd={ymd}'),
+  },
+  {
+    id: 'tbs-fm', name: 'TBS FM', regions: ['seoul'],
+    source: 'https://cdnfm.tbs.seoul.kr/tbs/_definst_/tbs_fm_web_360.smil/playlist.m3u8',
+    ...scheduleMeta('tbs', 'http://tbs.seoul.kr/fm/index.do'),
+  },
+  {
+    id: 'obs', name: 'OBS 라디오', desc: '종합', regions: ['seoul'],
+    source: 'https://vod3.obs.co.kr:444/live/obsstream1/radio.stream/playlist.m3u8',
+    ...scheduleMeta('obs', 'https://www.obs.co.kr/schedule/?type=radio&year={y}&month={m}&day={d}'),
+  },
   {
     id: 'ifm', name: 'iFM 경인방송', regions: ['seoul'],
     source: 'https://stream.ifm.kr/live/aod1/playlist.m3u8',
     bora: 'https://stream.ifm.kr/live/bora1/playlist.m3u8',
+    ...scheduleMeta('ifm', 'https://www.ifm.kr/schedule?date={date}'),
   },
-  { id: 'kookbang', name: '국방FM', regions: ALL, source: 'https://mediaworks.dema.mil.kr/live_edge/audio.sdp/playlist.m3u8' },
-  { id: 'kugak', name: '국악방송', regions: ['seoul'], source: 'https://mgugaklive.nowcdn.co.kr/gugakradio/gugakradio.stream/playlist.m3u8' },
-  { id: 'kugak-gwangju', name: '광주국악방송', regions: ['gwangju'], source: 'https://mgugaklive.nowcdn.co.kr/gugakgwangju/Glive.stream/playlist.m3u8' },
-  { id: 'kugak-daejeon', name: '대전국악방송', regions: ['daejeon'], source: 'https://mgugaklive.nowcdn.co.kr/gugakdaejeon/Daejeonradio.stream/playlist.m3u8' },
+  {
+    id: 'kookbang', name: 'KFN 라디오', desc: '국군 방송', regions: ALL,
+    source: 'https://mediaworks.dema.mil.kr/live_edge/audio.sdp/playlist.m3u8',
+    ...scheduleMeta('kfn', 'https://radio.dema.mil.kr/web/api/v1/media/radio/fmTimeTableListAjax.do', { body: '{"program_date":"{ymd}"}' }),
+  },
+  {
+    id: 'kugak', name: '국악방송', desc: '국악 전문', regions: ['seoul'],
+    source: 'https://mgugaklive.nowcdn.co.kr/gugakradio/gugakradio.stream/playlist.m3u8', ...gugak('main'),
+  },
+  {
+    id: 'kugak-gwangju', name: '광주국악방송', desc: '국악 전문', regions: ['gwangju'],
+    source: 'https://mgugaklive.nowcdn.co.kr/gugakgwangju/Glive.stream/playlist.m3u8', ...gugak('gj'),
+  },
+  {
+    id: 'kugak-daejeon', name: '대전국악방송', desc: '국악 전문', regions: ['daejeon'],
+    source: 'https://mgugaklive.nowcdn.co.kr/gugakdaejeon/Daejeonradio.stream/playlist.m3u8', ...gugak('dj'),
+  },
 ].map((s) => ({ ...s, group: G.NEWS }));
 
 // ---------------------------------------------------------------------------

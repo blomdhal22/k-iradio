@@ -106,9 +106,9 @@ const PROVIDERS = {
     };
   },
 
-  // 홈페이지·앱의 편성표. format·url·body는 schedule.js 참고
-  async schedule({ format, url, body }) {
-    const program = await scheduleProgram(format, url, { body });
+  // 홈페이지·앱의 편성표. format·url·body·channel은 schedule.js 참고
+  async schedule({ format, url, body, channel }) {
+    const program = await scheduleProgram(format, url, { body, channel });
     return program ? { program } : {};
   },
 

@@ -3,6 +3,8 @@
 // theme·skin 키는 index.html <head>의 스크립트도 읽는다(이름을 바꾸면 함께 바꾼다).
 // 멈춘 상태의 탭 제목. index.html의 <title>(검색 결과에도 쓰임)을 그대로 쓴다.
 const SITE_TITLE = document.title;
+// 공유하는 주소: 미리보기(workers.dev)·LAN 주소가 아닌 대표 주소(index.html의 canonical).
+const SHARE_URL = document.querySelector('link[rel="canonical"]').href;
 const STORAGE_KEYS = { region: 'radio.region', volume: 'radio.volume', theme: 'radio.theme', skin: 'radio.skin' };
 
 // HTTPS로 연 페이지(Cloudflare 배포)에서는 브라우저가 http:// 스트림을 막는다(혼합 콘텐츠).
@@ -35,6 +37,9 @@ const els = {
   themeBtn: document.getElementById('themeBtn'),
   moreBtn: document.getElementById('moreBtn'),
   moreMenu: document.getElementById('moreMenu'),
+  themeItem: document.getElementById('themeItem'),
+  themeMenu: document.getElementById('themeMenu'),
+  shareItem: document.getElementById('shareItem'),
 };
 
 const state = {
@@ -121,15 +126,18 @@ function bindThemeButton() {
 }
 
 // ---------------------------------------------------------------------------
-// 테마(색 묶음): Blue(기본, macOS·iOS 느낌) / Orange. 위 막대 맨 오른쪽 더 보기(⋮) 메뉴에서 고른다.
-// 화면 모드(라이트 / 다크, 위)와 따로 정한다. 화면 모드는 바로 누를 수 있게 메뉴 밖 스위치로 둔다.
+// 더 보기(⋮) 메뉴(위 막대 맨 오른쪽): [테마 ›] [페이지 공유]. 테마 줄은 하위 메뉴(Blue / Orange)를 왼쪽에 펼친다.
+// 테마(색 묶음)는 화면 모드(라이트 / 다크, 위)와 따로 정한다. 화면 모드는 바로 누를 수 있게 메뉴 밖 스위치로 둔다.
 // CSS의 기본 팔레트가 Blue이고, 다른 테마면 <html data-skin="orange">처럼 이름을 넣는다. 기본이면 속성을 지운다.
 // 저장된 값은 첫 화면 깜빡임을 막으려고 index.html <head>의 짧은 스크립트가 먼저 적용한다.
-// 메뉴는 WAI-ARIA 메뉴 버튼 방식: ↑↓·Home·End로 옮기고, Esc·Tab·바깥 누르기로 닫는다.
+// 키보드는 WAI-ARIA 메뉴 버튼 방식: ↑↓·Home·End로 옮기고, 테마 줄에서 Enter·Space·←·→로 하위 메뉴를 열고,
+// 하위 메뉴에서 Esc·←·→로 테마 줄로 돌아온다. Esc(위 메뉴)·Tab·바깥 누르기로 모두 닫는다.
 // ---------------------------------------------------------------------------
 
 const SKINS = ['blue', 'orange'];
 const DEFAULT_SKIN = 'blue';
+const SUBMENU_GAP = 4; // 위 메뉴와 하위 메뉴 사이(px)
+const SUBMENU_CLOSE_MS = 250; // 다른 줄에 마우스를 올린 뒤 하위 메뉴를 닫기까지. 대각선으로 옮겨 갈 틈을 준다.
 
 // 저장된 테마. 고른 적이 없거나 모르는 값이면 기본(Blue).
 function savedSkin() {
@@ -141,31 +149,112 @@ function applySkin() {
   const skin = savedSkin();
   if (skin === DEFAULT_SKIN) delete document.documentElement.dataset.skin;
   else document.documentElement.dataset.skin = skin;
-  for (const item of els.moreMenu.querySelectorAll('[data-value]')) {
+  for (const item of els.themeMenu.querySelectorAll('[data-value]')) {
     item.setAttribute('aria-checked', String(item.dataset.value === skin));
   }
 }
 
-function menuItems() {
-  return [...els.moreMenu.querySelectorAll('[role="menuitemradio"]')];
+function itemsOf(menu) {
+  return [...menu.querySelectorAll('[role^="menuitem"]')];
 }
 
-// 메뉴를 열고 포커스를 둔다. which: 'checked'(고른 항목) | 'first' | 'last'
-function openMenu(which = 'checked') {
+// 터치 기기는 OS 공유 창, 그 밖(PC)은 주소 복사. 공유 창을 그냥 닫으면(AbortError) 아무것도 하지 않는다.
+async function sharePage() {
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try {
+      await navigator.share({ title: SITE_TITLE, url: SHARE_URL });
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+    }
+  }
+  showToast((await copyText(SHARE_URL)) ? '페이지 주소를 복사했습니다' : '복사하지 못했습니다');
+}
+
+// 메뉴를 열고 포커스를 둔다. which: 'first' | 'last'
+function openMenu(which = 'first') {
   els.moreMenu.hidden = false;
   els.moreBtn.setAttribute('aria-expanded', 'true');
-  const items = menuItems();
-  const checked = items.find((item) => item.getAttribute('aria-checked') === 'true');
-  const target = which === 'first' ? items[0] : which === 'last' ? items.at(-1) : checked ?? items[0];
-  target.focus();
+  const items = itemsOf(els.moreMenu);
+  (which === 'last' ? items.at(-1) : items[0]).focus();
 }
 
 // returnFocus: 닫은 뒤 ⋮ 버튼으로 포커스를 돌릴지(바깥을 눌러 닫을 때는 돌리지 않는다)
 function closeMenu(returnFocus) {
   if (els.moreMenu.hidden) return;
+  closeSubmenu(false);
   els.moreMenu.hidden = true;
   els.moreBtn.setAttribute('aria-expanded', 'false');
   if (returnFocus) els.moreBtn.focus();
+}
+
+// 하위 메뉴: 첫 줄이 테마 줄과 같은 높이, 위 메뉴 왼쪽에 둔다. 왼쪽 자리가 모자라면(좁은 폰) 화면 안으로 당겨 겹친다.
+function placeSubmenu() {
+  const sub = els.themeMenu;
+  const inset = parseFloat(getComputedStyle(sub).paddingTop) + sub.clientTop;
+  sub.style.top = `${els.moreMenu.offsetTop + els.moreMenu.clientTop + els.themeItem.offsetTop - inset}px`;
+  const right = els.moreMenu.offsetWidth + SUBMENU_GAP;
+  sub.style.right = `${right}px`;
+  const overflow = 8 - sub.getBoundingClientRect().left;
+  if (overflow > 0) sub.style.right = `${right - overflow}px`;
+}
+
+let submenuCloseTimer = null;
+function cancelSubmenuClose() {
+  clearTimeout(submenuCloseTimer);
+  submenuCloseTimer = null;
+}
+
+// focusItem: 하위 메뉴의 고른 항목으로 포커스를 옮길지(마우스를 올려 열 때는 테마 줄에 둔다)
+function openSubmenu(focusItem) {
+  cancelSubmenuClose();
+  if (els.themeMenu.hidden) {
+    els.themeMenu.hidden = false;
+    els.themeItem.setAttribute('aria-expanded', 'true');
+    placeSubmenu();
+  }
+  if (!focusItem) return;
+  const items = itemsOf(els.themeMenu);
+  (items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0]).focus();
+}
+
+function closeSubmenu(returnFocus) {
+  cancelSubmenuClose();
+  if (els.themeMenu.hidden) return;
+  els.themeMenu.hidden = true;
+  els.themeItem.setAttribute('aria-expanded', 'false');
+  if (returnFocus) els.themeItem.focus();
+}
+
+function onMenuKeydown(event) {
+  const menu = event.currentTarget;
+  const isSub = menu === els.themeMenu;
+  const items = itemsOf(menu);
+  const index = items.indexOf(document.activeElement);
+  const moveTo = (i) => {
+    if (!isSub) closeSubmenu(false);
+    items[(i + items.length) % items.length].focus();
+  };
+  switch (event.key) {
+    case 'ArrowDown': moveTo(index + 1); break;
+    case 'ArrowUp': moveTo(index - 1); break;
+    case 'Home': moveTo(0); break;
+    case 'End': moveTo(items.length - 1); break;
+    case 'ArrowLeft':
+    case 'ArrowRight':
+      if (isSub) closeSubmenu(true);
+      else if (document.activeElement === els.themeItem) openSubmenu(true);
+      else return;
+      break;
+    case 'Escape':
+      if (isSub) closeSubmenu(true);
+      else closeMenu(true);
+      break;
+    // Tab: ⋮ 버튼으로 돌린 뒤 브라우저 기본 동작이 그다음(또는 이전) 요소로 옮긴다.
+    case 'Tab': closeMenu(true); return;
+    default: return;
+  }
+  event.preventDefault();
 }
 
 function bindMoreMenu() {
@@ -175,31 +264,39 @@ function bindMoreMenu() {
     event.preventDefault();
     openMenu(event.key === 'ArrowDown' ? 'first' : 'last');
   });
-  els.moreMenu.addEventListener('keydown', (event) => {
-    const items = menuItems();
-    const index = items.indexOf(document.activeElement);
-    const moveTo = (i) => items[(i + items.length) % items.length].focus();
-    if (event.key === 'ArrowDown') moveTo(index + 1);
-    else if (event.key === 'ArrowUp') moveTo(index - 1);
-    else if (event.key === 'Home') moveTo(0);
-    else if (event.key === 'End') moveTo(items.length - 1);
-    else if (event.key === 'Escape') closeMenu(true);
-    // Tab: ⋮ 버튼으로 돌린 뒤 브라우저 기본 동작이 그다음(또는 이전) 요소로 옮긴다.
-    else if (event.key === 'Tab') return closeMenu(true);
-    else return;
-    event.preventDefault();
-  });
-  // 마우스를 올린 항목으로 포커스를 옮겨 강조 줄이 하나만 보이게 한다.
+  els.moreMenu.addEventListener('keydown', onMenuKeydown);
+  els.themeMenu.addEventListener('keydown', onMenuKeydown);
+
+  // 마우스를 올린 줄로 포커스를 옮겨 강조 줄이 하나만 보이게 한다. 테마 줄에 올리면 하위 메뉴를 연다.
   els.moreMenu.addEventListener('pointermove', (event) => {
-    const item = event.target.closest('[role="menuitemradio"]');
+    const item = event.target.closest('[role^="menuitem"]');
+    if (!item) return;
+    if (item !== document.activeElement) item.focus();
+    if (item === els.themeItem) openSubmenu(false);
+    else if (!els.themeMenu.hidden && !submenuCloseTimer) {
+      submenuCloseTimer = setTimeout(() => closeSubmenu(false), SUBMENU_CLOSE_MS);
+    }
+  });
+  els.themeMenu.addEventListener('pointermove', (event) => {
+    cancelSubmenuClose();
+    const item = event.target.closest('[role^="menuitem"]');
     if (item && item !== document.activeElement) item.focus();
   });
+
   els.moreMenu.addEventListener('click', (event) => {
+    const item = event.target.closest('[role^="menuitem"]');
+    if (item === els.themeItem) openSubmenu(true);
+    else if (item === els.shareItem) {
+      closeMenu(true);
+      sharePage();
+    }
+  });
+  els.themeMenu.addEventListener('click', (event) => {
     const item = event.target.closest('[data-value]');
     if (!item) return;
+    closeMenu(true);
     save(STORAGE_KEYS.skin, item.dataset.value);
     applySkin();
-    closeMenu(true);
   });
   document.addEventListener('pointerdown', (event) => {
     if (!event.target.closest('.more')) closeMenu(false);

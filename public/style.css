@@ -618,8 +618,9 @@ footer {
 }
 
 /* ---------- 더 보기 메뉴(위 막대 맨 오른쪽, doc/07 §2) ----------
-   ⋮ 버튼 아래 오른쪽 끝에 맞춰 펼친다. 투명 처리 없이 카드 색 바탕에 그림자만 둔다.
-   고른 항목은 왼쪽 체크, 포커스(마우스를 올리면 포커스가 따라온다)된 줄은 강조색 바탕에 흰 글자(Orange 테마는 옅은 강조색). */
+   ⋮ 버튼 아래 오른쪽 끝에 맞춰 펼친다. 테마 하위 메뉴는 그 왼쪽에 펼친다(자리는 app.js).
+   투명 처리 없이 카드 색 바탕에 그림자만 둔다. 포커스(마우스를 올리면 포커스가 따라온다)된 줄은
+   강조색 바탕에 흰 글자(Orange 테마는 옅은 강조색). */
 .more {
   flex: none;
   position: relative;
@@ -653,11 +654,8 @@ footer {
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.18), 0 1px 3px rgb(0 0 0 / 0.1);
 }
 
-.menu-label {
-  padding: 4px 10px 2px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
+.sub-menu {
+  min-width: 136px;
 }
 
 .menu-item {
@@ -665,7 +663,7 @@ footer {
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 6px 10px 6px 6px;
+  padding: 6px 8px 6px 10px;
   border: none;
   border-radius: 6px;
   background: none;
@@ -686,7 +684,19 @@ footer {
   color: var(--text);
 }
 
-.menu-check {
+/* 하위 메뉴를 펼친 동안 부모 줄(테마)을 옅게 칠해 어디서 나왔는지 보인다 */
+.menu-item[aria-expanded='true']:not(:focus) {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+/* 위 메뉴 줄: [아이콘][글자][›]. 테마 줄: [체크][견본][글자]. */
+.menu-item[role='menuitemradio'] {
+  padding-left: 6px;
+}
+
+.menu-check,
+.menu-icon,
+.menu-chevron {
   flex: none;
   width: 16px;
   height: 16px;
@@ -695,7 +705,33 @@ footer {
   stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.menu-check {
   visibility: hidden;
+}
+
+.menu-icon {
+  stroke-width: 1.9;
+}
+
+.menu-icon .dot {
+  fill: currentColor;
+  stroke: none;
+}
+
+.menu-chevron {
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  opacity: 0.6;
+  stroke-width: 2.2;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--border);
 }
 
 .menu-item[aria-checked='true'] .menu-check {
@@ -707,6 +743,7 @@ footer {
   flex: none;
   width: 12px;
   height: 12px;
+  margin: 0 2px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
 }

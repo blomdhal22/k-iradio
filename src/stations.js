@@ -499,14 +499,34 @@ const OTHER_STATIONS = [
 // ---------------------------------------------------------------------------
 const afn = (station) => ({ resolver: 'afn', station });
 
+// Arirang 편성 API는 사이트의 중계 주소(proxy)로만 열린다(직접 부르면 403).
+const ARIRANG_BODY =
+  '{"address":"https://script.arirang.com/api/v1/bis/listScheduleV3.do","method":"POST","headers":{},"body":{"data":{"dmParam":{"chanId":"CH_R","broadYmd":"{ymd}","planNo":"1"}}}}';
+
 const FOREIGN_STATIONS = [
-  { id: 'tbs-efm', name: 'TBS eFM', regions: ['seoul'], source: 'https://cdnefm.tbs.seoul.kr/tbs/_definst_/tbs_efm_web_360.smil/playlist.m3u8' },
-  { id: 'arirang', name: 'Arirang Radio', regions: ALL, source: 'https://amdlive-ch03-ctnd-com.akamaized.net/arirang_3ch/smil:arirang_3ch.smil/playlist.m3u8' },
-  { id: 'befm', name: '부산영어방송', regions: ['busan'], source: 'https://live.cdn.smilecdn.com/befm905_live/live/playlist.m3u8' },
-  { id: 'ggn', name: '글로벌광주방송', regions: ['gwangju'], source: 'https://media.ggn.or.kr/live' },
-  { id: 'afn-humphreys', name: 'AFN FM Humphreys', regions: ['seoul'], source: afn('AFNP_OSN') },
-  { id: 'afn-daegu', name: 'AFN FM Daegu', regions: ['daegu'], source: afn('AFNP_DGU') },
-  { id: 'afn-kunsan', name: 'AFN FM Kunsan', regions: ['jeonbuk'], source: afn('AFNP_KSN') },
+  {
+    id: 'tbs-efm', name: 'TBS eFM', desc: '영어 전문', regions: ['seoul'],
+    source: 'https://cdnefm.tbs.seoul.kr/tbs/_definst_/tbs_efm_web_360.smil/playlist.m3u8',
+    ...scheduleMeta('tbs', 'http://tbs.seoul.kr/eFm/index.do'),
+  },
+  {
+    id: 'arirang', name: 'Arirang Radio', desc: '영어 · 한국 시사·문화', regions: ALL,
+    source: 'https://amdlive-ch03-ctnd-com.akamaized.net/arirang_3ch/smil:arirang_3ch.smil/playlist.m3u8',
+    ...scheduleMeta('arirang', 'https://www.arirang.com/v1.0/open/external/proxy', { body: ARIRANG_BODY }),
+  },
+  {
+    id: 'befm', name: '부산영어방송', desc: '영어 전문', regions: ['busan'],
+    source: 'https://live.cdn.smilecdn.com/befm905_live/live/playlist.m3u8',
+    ...scheduleMeta('befm', 'https://www.befm.or.kr/sub/template.php?midx=37&lang=ko'),
+  },
+  {
+    id: 'ggn', name: '글로벌광주방송', desc: '영어 전문', regions: ['gwangju'],
+    source: 'https://media.ggn.or.kr/live',
+    ...scheduleMeta('ggn', 'https://www.ggn.or.kr/sub/content.do?cno=14&menuNo=94&day={weekday}'),
+  },
+  { id: 'afn-humphreys', name: 'AFN FM Humphreys', desc: '주한미군 방송', regions: ['seoul'], source: afn('AFNP_OSN') },
+  { id: 'afn-daegu', name: 'AFN FM Daegu', desc: '주한미군 방송', regions: ['daegu'], source: afn('AFNP_DGU') },
+  { id: 'afn-kunsan', name: 'AFN FM Kunsan', desc: '주한미군 방송', regions: ['jeonbuk'], source: afn('AFNP_KSN') },
 ].map((s) => ({ ...s, group: G.FOREIGN }));
 
 // ---------------------------------------------------------------------------

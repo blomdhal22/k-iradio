@@ -17,7 +17,7 @@ const LAST_MAX_MIN = 120; // 끝 시각이 없는 마지막 항목의 최대 길
 const OFF_AIR = /정파\d*$/; // 방송을 쉬는 시간. 앞 프로그램의 끝으로만 쓴다.
 
 const decodeEntities = (s) =>
-  s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
 
 // 같은 프로그램의 '1,2부'·'(3부)'를 하나로 보도록 부 표시를 뗀다('(1부)(재)' → '(재)').
 const cleanTitle = (s) =>
@@ -37,7 +37,7 @@ const bis = (text) =>
     title: decodeURIComponent(x.schKnm.replace(/\+/g, ' ')),
   }));
 
-// 각 형식: parse(text, { date, channel }) → [{ time: 'HH:MM', end?, title, host? }], dayStart: 편성표 하루가 시작하는 시각(분)
+// 각 형식: parse(text, { date, kst, channel }) → [{ time: 'HH:MM', end?, title, host? }], dayStart: 편성표 하루가 시작하는 시각(분)
 // 시각은 24시를 넘을 수 있다('25:00').
 const FORMATS = {
   // 지역 MBC 제주·여수·대전·광주·목포(같은 CMS). 날짜별, 05:00~다음 날 05:00
@@ -206,6 +206,32 @@ const FORMATS = {
         const title = all ?? own;
         return title ? [{ time, end, title }] : [];
       }),
+  },
+  // Arirang Radio. 날짜별 JSON(사이트 중계 주소로 POST), 00:00~24:00. 끝 시각은 시작 + broadRun(분)
+  arirang: {
+    dayStart: 0,
+    parse: (text) =>
+      json(text).responseBody.dsSchWeek.map((x) => {
+        const start = toMin(hhmm(x.broadHm));
+        return { time: toHhmm(start), end: toHhmm(start + Number(x.broadRun)), title: x.displayNm };
+      }),
+  },
+  // 부산영어방송. 요일 묶음(mon·tue-thu·fri·sat·sun) 고정표, 00:00~24:00, 시작 시각·진행자. 제목 앞 '[ L ]'(자체)·'[ A ]'(아리랑 중계)는 뗀다
+  befm: {
+    dayStart: 0,
+    parse: (html, { kst }) => {
+      const id = ['sun', 'mon', 'tue-thu', 'tue-thu', 'tue-thu', 'fri', 'sat'][kst.getUTCDay()];
+      const box = html.split(`id="${id}"`)[1]?.split('schedule_con_box')[0] ?? '';
+      return [...box.matchAll(/<th scope="row"><span>[^<]*<\/span>(\d{2}:\d{2})<\/th>\s*<td>([\s\S]*?)<\/td>\s*<td>([^<]*)<\/td>/g)]
+        .map(([, time, name, host]) => ({ time, title: name.replace(/<[^>]+>/g, '').replace(/^\s*\[ [A-Z] \]/, ''), host: host.trim() || null }));
+    },
+  },
+  // 글로벌광주방송. 요일별 고정표, 00:00~24:00, 끝 시각 있음
+  ggn: {
+    dayStart: 0,
+    parse: (html) =>
+      [...html.matchAll(/<th scope="row">\s*(\d{2}:\d{2}) ~ (\d{2}:\d{2})\s*<\/th>\s*<td>([\s\S]*?)<\/td>/g)]
+        .map(([, time, end, name]) => ({ time, end, title: name.replace(/<[^>]+>/g, '') })),
   },
   // TBC. 날짜별, 05:00~28:00
   tbc: {

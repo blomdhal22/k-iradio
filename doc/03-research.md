@@ -131,6 +131,18 @@ SBS 라디오 페이지(`https://www.sbs.co.kr/radio`)의 채널은 파워FM·�
 - **설명**: YTN 사이트 메타 설명 "뉴스 전문 방송", OBS 한국어 위키백과 첫 문단 "종합 라디오 방송 채널", KFN 라디오 첫 문단 "대한민국 국방부가 관할하는 라디오 채널"(넘겨주기 이름 `국군방송`), 국악방송 3곳 첫 문단 "국악 전문 공영 (라디오) 방송국". TBS FM·iFM은 성격을 적은 출처를 찾지 못했다.
 - **주의**: 국악방송 옛 주소 `gugakfm.co.kr`은 이제 관계없는 사이트다. 공식은 `igbf.kr`.
 
+### 2.9 외국어방송 (2026-12-15 조사)
+
+| 채널 | 자료 | 판정 |
+|---|---|---|
+| TBS eFM | §2.8 TBS와 같은 첫 화면(`/eFm/index.do`). 중국어 프로그램도 있다 | 사용 |
+| Arirang Radio | 편성 페이지가 부르는 사이트 중계 주소 `POST https://www.arirang.com/v1.0/open/external/proxy`, 본문 `{"address":"https://script.arirang.com/api/v1/bis/listScheduleV3.do", …, "dmParam":{"chanId":"CH_R","broadYmd":"YYYYMMDD","planNo":"1"}}` → `responseBody.dsSchWeek[]`의 `broadHm`(`HHMM`), `broadRun`(분), `displayNm`. 날짜별, 00:00~24:00. `script.arirang.com`을 바로 부르면 403 | 사용 |
+| 부산영어방송 | 편성표 페이지 `https://www.befm.or.kr/sub/template.php?midx=37&lang=ko`. 요일 묶음(`mon`·`tue-thu`·`fri`·`sat`·`sun`) 고정표, 시작 시각·진행자, 제목 앞 `[ L ]`(자체)·`[ A ]`(아리랑 중계). 날짜가 없어 특집·공휴일을 모른다 | 사용(고정표) |
+| 글로벌광주방송 | 요일별 HTML `https://www.ggn.or.kr/sub/content.do?cno=14&menuNo=94&day={1=월 … 7=일}`, 00:00~24:00, 끝 시각 있음. 고정표. `curl` UA는 400 | 사용(고정표) |
+| AFN 3곳 | AFN Pacific 사이트는 403(Akamai), AFN Go 편성 API는 빈 목록, 스트림 메타데이터도 비어 있다 | 불가 |
+
+- **설명**: TBS eFM 한국어 위키백과 첫 문단 "영어 전문 FM 라디오 방송국", 아리랑 라디오 첫 문단 "한국의 시사, 문화, 및 역사에 관한 영어 정보", 부산영어방송재단 "영어 전문 공익 FM 라디오 방송국", 글로벌광주방송 "영어 전문 FM 라디오 방송국", AFN Korea "주한 미군의 방송국".
+
 ## 3. 실행 환경
 
 | 항목 | 확인 결과 |

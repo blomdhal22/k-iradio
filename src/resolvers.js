@@ -7,9 +7,11 @@ const TIMEOUT_MS = 5000;
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
-export async function fetchText(url, headers = {}, method = 'GET') {
+// body: (선택) 요청 본문(POST 등)
+export async function fetchText(url, headers = {}, method = 'GET', body = undefined) {
   const res = await fetch(url, {
     method,
+    body,
     headers: { 'user-agent': USER_AGENT, 'accept-language': 'ko-KR,ko;q=0.9', ...headers },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });

@@ -1,9 +1,10 @@
-// 지역 방송사 홈페이지의 라디오 편성표에서 지금 프로그램을 찾는다.
+// 방송사 홈페이지·앱의 라디오 편성표에서 지금 프로그램을 찾는다.
 //
-// scheduleProgram(format, urlTemplate[, now]) → { title, host, start, end } | null
+// scheduleProgram(format, urlTemplate[, { body, now }]) → { title, host, start, end } | null
 // programAt(items, dayStart, hhmm) → 같은 결과. 이미 받은 편성표 항목(buildPrograms 입력 형식)에서 찾는다.
 //   format       FORMATS의 키
 //   urlTemplate  편성표 주소. {date}(YYYY-MM-DD), {ymd}(YYYYMMDD), {y}·{m}·{d}(0 없이), {weekday}(1=월 … 7=일)
+//   body         (선택) JSON 본문 템플릿(같은 자리 표시). 있으면 POST
 //   start, end   KST 'HH:MM'. 끝 시각은 다음 프로그램의 시작 시각이다.
 
 import { TtlCache } from './cache.js';
@@ -120,6 +121,32 @@ const FORMATS = {
         title: x.pname,
       })),
   },
+  // WBS. 온에어 페이지에 든 오늘 JSON, 00:00~24:00, 끝 시각 있음. 진행자는 man('진행 : 최소영 / 제작 : …')의 '진행' 칸.
+  // 지역 프로그램 제목 끝의 '_부산' 등은 뗀다.
+  wbs: {
+    dayStart: 0,
+    parse: (html) =>
+      JSON.parse(html.match(/<script type="application\/json" class="wbs-onair-day-data">([\s\S]*?)<\/script>/)[1]).items.map((x) => ({
+        time: x.time_start,
+        end: x.time_end,
+        title: x.title.replace(/_[가-힣]+$/, ''),
+        host: x.man?.match(/진행[^:/]*:\s*([^/]+)/)?.[1].trim() || null,
+      })),
+  },
+  // CPBC(본사·지역국 같은 API, 지역 번호). 날짜별 JSON, 05:00~26:00, 끝 시각 있음. '방송시간이 아닙니다'는 쉬는 시간
+  cpbc: {
+    dayStart: 5 * 60,
+    parse: (text) =>
+      json(text).data
+        .filter((x) => x.program?.title !== '방송시간이 아닙니다')
+        .map((x) => ({ time: x.startTime, end: x.endTime, title: x.program.title })),
+  },
+  // BBS(본사·지역국 같은 API, 지역 코드는 body). 지금 프로그램부터 오늘 끝까지, 끝 시각 있음. 끝 23:59는 24:00
+  bbs: {
+    dayStart: 0,
+    parse: (text) =>
+      (json(text).Data ?? []).map((x) => ({ time: x.StartTime, end: x.EndTime === '23:59' ? '24:00' : x.EndTime, title: x.ProgramName })),
+  },
   // TBC. 날짜별, 05:00~28:00
   tbc: {
     dayStart: 5 * 60,
@@ -180,7 +207,7 @@ function kstSlot(now, dayStart) {
   return { kst, date: kst.toISOString().slice(0, 10), min };
 }
 
-const fillUrl = (template, { kst, date }) =>
+const fill = (template, { kst, date }) =>
   template
     .replace('{date}', date)
     .replace('{ymd}', date.replaceAll('-', ''))
@@ -201,15 +228,17 @@ export function programAt(items, dayStart, hhmm) {
 const scheduleCache = new TtlCache(60 * 60 * 1000); // 주소·날짜 → 프로그램 목록
 const EMPTY_CACHE_MS = 10 * 60 * 1000; // 아직 안 올라온 편성표(빈 목록)는 짧게
 
-export async function scheduleProgram(format, urlTemplate, now = new Date()) {
+export async function scheduleProgram(format, urlTemplate, { body, now = new Date() } = {}) {
   const { parse, dayStart } = FORMATS[format];
   const slot = kstSlot(now, dayStart);
-  const url = fillUrl(urlTemplate, slot);
-  const key = `${url}|${slot.date}`; // 날짜가 없는 주소(TJB)도 날마다 새로 읽는다.
+  const url = fill(urlTemplate, slot);
+  const json = body && fill(body, slot);
+  const key = [url, json, slot.date].join('|'); // 날짜가 없는 주소(TJB)도 날마다 새로 읽는다.
 
   let programs = scheduleCache.get(key);
   if (!programs) {
-    programs = buildPrograms(parse(await fetchText(url), slot), dayStart);
+    const text = json ? await fetchText(url, { 'content-type': 'application/json' }, 'POST', json) : await fetchText(url);
+    programs = buildPrograms(parse(text, slot), dayStart);
     scheduleCache.set(key, programs, programs.length ? undefined : EMPTY_CACHE_MS);
   }
   return toResult(findAt(programs, slot.min));

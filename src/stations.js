@@ -16,8 +16,8 @@ import { REGIONS } from './regions.js';
 
 const ALL = ['*'];
 
-// 홈페이지 편성표로 지금 프로그램을 찾는 meta(src/schedule.js)
-const scheduleMeta = (format, url) => ({ meta: { provider: 'schedule', format, url } });
+// 홈페이지 편성표로 지금 프로그램을 찾는 meta(src/schedule.js). extra: { body }
+const scheduleMeta = (format, url, extra = {}) => ({ meta: { provider: 'schedule', format, url, ...extra } });
 
 const G = {
   KBS: 'KBS',
@@ -483,38 +483,63 @@ const FOREIGN_STATIONS = [
 // ---------------------------------------------------------------------------
 // 종교방송
 // ---------------------------------------------------------------------------
+// FEBC: 공식 플레이어(seoul.febc.net/radio/schedule/live/{지사 번호})의 주소. channel: 플레이어의 channelId(지사 번호와 다름)
+const febc = (path, channel) => ({
+  source: `https://mlive3.febc.net/${path}/playlist.m3u8`,
+  desc: '개신교 방송',
+  meta: { provider: 'febc', channel },
+});
+// WBS: area는 온에어 페이지(wbsi.kr/onair_radio.php?r=)의 지역 이름
+const wbs = (source, area) => ({
+  source,
+  desc: '원불교 방송',
+  ...scheduleMeta('wbs', `https://wbsi.kr/onair_radio.php?r=${encodeURIComponent(area)}`),
+});
+// BBS: code는 BBS 온에어 페이지(bbs.or.kr/HOME2/?ACT=ONAIR&pType=RADIO&CODE=)의 지역 코드
+const bbs = (source, code) => ({
+  source,
+  desc: '불교 방송',
+  ...scheduleMeta('bbs', 'https://www.bbs.or.kr/HOME2/controls/', { body: `{"ACT":"SCHEDULE_CUR_NEW","CODE":"${code}","GUBUN":"RADIO"}` }),
+});
+// CPBC: area는 CPBC 라디오 앱의 지역 번호(01 서울, 03 대구, 04 광주, 05 부산)
+const cpbc = (source, area) => ({
+  source,
+  desc: '천주교 방송',
+  ...scheduleMeta('cpbc', `https://apis.cpbc.co.kr/radio-api/schedule/${area}/{ymd}`),
+});
+
 const RELIGION_STATIONS = [
   // FEBC 극동방송
-  { id: 'febc-seoul', name: 'FEBC 서울극동방송', regions: ['seoul'], source: 'http://mlive2.febc.net:1935/live/seoulfm/playlist.m3u8' },
-  { id: 'febc-busan', name: 'FEBC 부산극동방송', regions: ['busan'], source: 'http://mlive2.febc.net:1935/live/bsfebc/playlist.m3u8' },
-  { id: 'febc-ulsan', name: 'FEBC 울산극동방송', regions: ['busan'], source: 'http://mlive2.febc.net:1935/live/uslive/playlist.m3u8' },
-  { id: 'febc-changwon', name: 'FEBC 창원극동방송', regions: ['busan'], source: 'http://mlive2.febc.net:1935/live/cwlive/playlist.m3u8' },
-  { id: 'febc-daegu', name: 'FEBC 대구극동방송', regions: ['daegu'], source: 'https://mlive3.febc.net/live5/daegulive/playlist.m3u8' },
-  { id: 'febc-pohang', name: 'FEBC 포항극동방송', regions: ['daegu'], source: 'http://mlive2.febc.net:1935/live/phlive/playlist.m3u8' },
-  { id: 'febc-gwangju', name: 'FEBC 광주극동방송', regions: ['gwangju'], source: 'http://mlive2.febc.net:1935/live/gjlive/playlist.m3u8' },
-  { id: 'febc-mokpo', name: 'FEBC 목포극동방송', regions: ['gwangju'], source: 'https://mlive3.febc.net/live5/mplive/playlist.m3u8' },
-  { id: 'febc-jeonnam', name: 'FEBC 전남동부극동방송', regions: ['gwangju'], source: 'http://mlive2.febc.net:1935/live/jndblive/playlist.m3u8' },
-  { id: 'febc-jeonbuk', name: 'FEBC 전북극동방송', regions: ['jeonbuk'], source: 'http://mlive2.febc.net:1935/live/jblive/playlist.m3u8' },
-  { id: 'febc-daejeon', name: 'FEBC 대전극동방송', regions: ['daejeon'], source: 'http://mlive2.febc.net:1935/live/djlive/playlist.m3u8' },
-  { id: 'febc-gangwon', name: 'FEBC 강원극동방송', regions: ['gangwon'], source: 'https://mlive3.febc.net/live5/ydlive/playlist.m3u8' },
-  { id: 'febc-jeju', name: 'FEBC 제주극동방송', regions: ['jeju'], source: 'http://mlive2.febc.net:1935/live/jejufm/playlist.m3u8' },
+  { id: 'febc-seoul', name: 'FEBC 서울극동방송', regions: ['seoul'], ...febc('live5/seoulfm', 175) },
+  { id: 'febc-busan', name: 'FEBC 부산극동방송', regions: ['busan'], ...febc('live5/bsfebc', 1219) },
+  { id: 'febc-ulsan', name: 'FEBC 울산극동방송', regions: ['busan'], ...febc('live5/uslive', 1247) },
+  { id: 'febc-changwon', name: 'FEBC 창원극동방송', regions: ['busan'], ...febc('live5/cwlive', 1240) },
+  { id: 'febc-daegu', name: 'FEBC 대구극동방송', regions: ['daegu'], ...febc('live5/daegulive', 1251) },
+  { id: 'febc-pohang', name: 'FEBC 포항극동방송', regions: ['daegu'], ...febc('live5/phlive', 1244) },
+  { id: 'febc-gwangju', name: 'FEBC 광주극동방송', regions: ['gwangju'], ...febc('live5/gjlive', 1254) },
+  { id: 'febc-mokpo', name: 'FEBC 목포극동방송', regions: ['gwangju'], ...febc('live5/mplive', 1227) },
+  { id: 'febc-jeonnam', name: 'FEBC 전남동부극동방송', regions: ['gwangju'], ...febc('live/jndblive', 1257) },
+  { id: 'febc-jeonbuk', name: 'FEBC 전북극동방송', regions: ['jeonbuk'], ...febc('live5/jblive', 1260) },
+  { id: 'febc-daejeon', name: 'FEBC 대전극동방송', regions: ['daejeon'], ...febc('live5/djlive', 1216) },
+  { id: 'febc-gangwon', name: 'FEBC 강원극동방송', regions: ['gangwon'], ...febc('live5/ydlive', 1223) },
+  { id: 'febc-jeju', name: 'FEBC 제주극동방송', regions: ['jeju'], ...febc('live5/jejufm', 1236) },
   // BBS 불교방송
-  { id: 'bbs-seoul', name: 'BBS 서울불교방송', regions: ['seoul'], source: 'https://bbslive.clouducs.com/bbsradio-mlive/radio.stream/playlist.m3u8' },
-  { id: 'bbs-busan', name: 'BBS 부산불교방송', regions: ['busan'], source: 'http://live.cdn.smilecdn.com:1935/bbsfm_live/live.sdp/playlist.m3u8' },
-  { id: 'bbs-daegu', name: 'BBS 대구불교방송', regions: ['daegu'], source: 'http://live.cdn.smilecdn.com:1935/dgbbs_live/live/playlist.m3u8' },
-  { id: 'bbs-gwangju', name: 'BBS 광주불교방송', regions: ['gwangju'], source: 'http://live.cdn.smilecdn.com:1935/kjbbs1_live/live/playlist.m3u8' },
-  { id: 'bbs-jeju', name: 'BBS 제주불교방송', regions: ['jeju'], source: 'http://kdbmobile.clouducs.com:1935/jeju/jeju.stream_aac/playlist.m3u8' },
+  { id: 'bbs-seoul', name: 'BBS 서울불교방송', regions: ['seoul'], ...bbs('https://bbslive.clouducs.com/bbsradio-mlive/radio.stream/playlist.m3u8', 'WWW') },
+  { id: 'bbs-busan', name: 'BBS 부산불교방송', regions: ['busan'], ...bbs('http://live.cdn.smilecdn.com:1935/bbsfm_live/live.sdp/playlist.m3u8', 'BUSAN') },
+  { id: 'bbs-daegu', name: 'BBS 대구불교방송', regions: ['daegu'], ...bbs('http://live.cdn.smilecdn.com:1935/dgbbs_live/live/playlist.m3u8', 'DAEGU') },
+  { id: 'bbs-gwangju', name: 'BBS 광주불교방송', regions: ['gwangju'], ...bbs('http://live.cdn.smilecdn.com:1935/kjbbs1_live/live/playlist.m3u8', 'KWANGJU') },
+  { id: 'bbs-jeju', name: 'BBS 제주불교방송', regions: ['jeju'], ...bbs('http://kdbmobile.clouducs.com:1935/jeju/jeju.stream_aac/playlist.m3u8', 'JEJU') },
   // CPBC 가톨릭평화방송
-  { id: 'cpbc-seoul', name: 'CPBC 가톨릭평화방송', regions: ['seoul'], source: 'http://onair1.cpbc.co.kr:1935/live/_definst_/Instreamer.stream_aac/playlist.m3u8' },
-  { id: 'cpbc-busan', name: 'CPBC 부산가톨릭평화방송', regions: ['busan'], source: 'http://pbcradio.dynamicsmart.com:1935/radio/bscpbc-radio/index.m3u8' },
-  { id: 'cpbc-daegu', name: 'CPBC 대구가톨릭평화방송', regions: ['daegu'], source: 'http://live.dgcpbc.co.kr/dgcpbclive/livestream/playlist.m3u8' },
-  { id: 'cpbc-gwangju', name: 'CPBC 광주가톨릭평화방송', regions: ['gwangju'], source: 'http://pbcradio.dynamicsmart.com:1935/radio/kjpbc2/index.m3u8' },
+  { id: 'cpbc-seoul', name: 'CPBC 가톨릭평화방송', regions: ['seoul'], ...cpbc('http://onair1.cpbc.co.kr:1935/live/_definst_/Instreamer.stream_aac/playlist.m3u8', '01') },
+  { id: 'cpbc-busan', name: 'CPBC 부산가톨릭평화방송', regions: ['busan'], ...cpbc('http://pbcradio.dynamicsmart.com:1935/radio/bscpbc-radio/index.m3u8', '05') },
+  { id: 'cpbc-daegu', name: 'CPBC 대구가톨릭평화방송', regions: ['daegu'], ...cpbc('http://live.dgcpbc.co.kr/dgcpbclive/livestream/playlist.m3u8', '03') },
+  { id: 'cpbc-gwangju', name: 'CPBC 광주가톨릭평화방송', regions: ['gwangju'], ...cpbc('http://pbcradio.dynamicsmart.com:1935/radio/kjpbc2/index.m3u8', '04') },
   // WBS 원음방송 (Icecast MP3)
-  { id: 'wbs-seoul', name: 'WBS 서울원음방송', regions: ['seoul'], source: 'https://wbsradio.kr/wbs-seoul' },
-  { id: 'wbs-busan', name: 'WBS 부산원음방송', regions: ['busan'], source: 'https://wbsradio2.kr/wbs-b' },
-  { id: 'wbs-daegu', name: 'WBS 대구원음방송', regions: ['daegu'], source: 'https://wbsradio2.kr/wbs-d' },
-  { id: 'wbs-gwangju', name: 'WBS 광주원음방송', regions: ['gwangju'], source: 'https://wbsradio2.kr/wbs-g' },
-  { id: 'wbs-jeonbuk', name: 'WBS 전북원음방송', regions: ['jeonbuk'], source: 'https://wbsradio2.kr/wbs-j' },
+  { id: 'wbs-seoul', name: 'WBS 서울원음방송', regions: ['seoul'], ...wbs('https://wbsradio.kr/wbs-seoul', '서울') },
+  { id: 'wbs-busan', name: 'WBS 부산원음방송', regions: ['busan'], ...wbs('https://wbsradio2.kr/wbs-b', '부산') },
+  { id: 'wbs-daegu', name: 'WBS 대구원음방송', regions: ['daegu'], ...wbs('https://wbsradio2.kr/wbs-d', '대구') },
+  { id: 'wbs-gwangju', name: 'WBS 광주원음방송', regions: ['gwangju'], ...wbs('https://wbsradio2.kr/wbs-g', '광주') },
+  { id: 'wbs-jeonbuk', name: 'WBS 전북원음방송', regions: ['jeonbuk'], ...wbs('https://wbsradio2.kr/wbs-j', '전북') },
 ].map((s) => ({ ...s, group: G.RELIGION }));
 
 export const STATIONS = withFreq([

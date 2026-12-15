@@ -106,9 +106,9 @@ const PROVIDERS = {
     };
   },
 
-  // 지역 MBC·지역민방: 홈페이지 편성표. format·url은 schedule.js 참고
-  async schedule({ format, url }) {
-    const program = await scheduleProgram(format, url);
+  // 홈페이지·앱의 편성표. format·url·body는 schedule.js 참고
+  async schedule({ format, url, body }) {
+    const program = await scheduleProgram(format, url, { body });
     return program ? { program } : {};
   },
 
@@ -155,6 +155,14 @@ const PROVIDERS = {
       };
     });
     return program ? { program } : {};
+  },
+
+  // FEBC: 실시간 듣기 플레이어가 부르는 지금 프로그램 API. channel = 플레이어의 channelId
+  // mcName은 진행자, 설교 시간에는 '새문안교회 이상학 담임목사'처럼 설교자다.
+  async febc({ channel }) {
+    const p = await cachedJson(`https://seoul.febc.net/api/stream/current?channelId=${channel}`, 60_000);
+    if (!p?.title) return {};
+    return { program: { title: p.title.trim(), host: p.mcName?.trim() || null, start: p.startTime || null, end: p.endTime || null } };
   },
 
   // CBS: 하루치 편성표(보이는 라디오와 같은 것)에서 지금 프로그램을 찾는다. channel = fm | musicfm | joy4u

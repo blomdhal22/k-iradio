@@ -49,7 +49,7 @@ npm run cf:check   # 배포 설정 검증(실제 배포 안 함)
 ```
 
 - 정적 파일(`public/`)은 Cloudflare가 바로 주고, `/api/*`만 Worker가 처리합니다. API 코드는 Node 서버와 같은 `src/api.js`입니다.
-- HTTPS 주소에서는 방송사가 `http://` 주소만 주는 28개 채널을 페이지 안에서 재생할 수 없습니다(혼합 콘텐츠). 새 탭 아이콘(↗)으로 표시하고, 누르면 새 탭에서 엽니다. 로컬(`npm start`)에서는 모두 페이지 안에서 재생됩니다.
+- HTTPS 주소에서는 방송사가 `http://` 주소만 주는 18개 채널을 페이지 안에서 재생할 수 없습니다(혼합 콘텐츠). 새 탭 아이콘(↗)으로 표시하고, 누르면 새 탭에서 엽니다. 로컬(`npm start`)에서는 모두 페이지 안에서 재생됩니다.
 
 ## 문서
 
@@ -65,8 +65,8 @@ npm run cf:check   # 배포 설정 검증(실제 배포 안 함)
 | `src/stations.js` | 채널 데이터입니다. `source`가 문자열이면 고정 URL이고, 객체면 해석기를 거칩니다. |
 | `src/freq.js` | 채널별 송출 주파수입니다. 재생 바의 상태 뒤에 보입니다. |
 | `src/resolvers.js` | KBS·MBC·SBS·EBS·AFN의 토큰 URL을 받아 오고, 부산MBC의 날짜코드 URL을 만듭니다. |
-| `src/nowplaying.js` | KBS·MBC·SBS·CBS·TBN의 지금 프로그램 이름(과 진행자)을, MBC는 방금 나온 곡도 가져옵니다. |
-| `src/schedule.js` | 지역 MBC 8곳, 지역민방 7곳, EBS, 지역 CBS의 편성표를 읽어 지금 프로그램을 찾습니다. |
+| `src/nowplaying.js` | KBS·MBC·SBS·CBS·TBN·FEBC의 지금 프로그램 이름(과 진행자)을, MBC는 방금 나온 곡도 가져옵니다. |
+| `src/schedule.js` | 지역 MBC 8곳, 지역민방 7곳, EBS, 지역 CBS, 종교방송의 편성표를 읽어 지금 프로그램을 찾습니다. |
 | `src/cache.js` | 토큰 URL을 재사용하는 메모리 캐시입니다. 보관 시간은 주소의 만료 시각에 맞춰 최대 12시간입니다(`src/resolvers.js`의 `cacheTtlMs`). `fresh=1`이 와도 받은 지 1분이 안 된 주소는 그대로 줍니다. |
 | `public/` | 화면(HTML·CSS·JS)입니다. HLS는 hls.js로, MP3·AAC는 `<audio>`로 바로 재생합니다. |
 | `scripts/check-streams.js` | 위의 채널 점검 스크립트입니다. |
@@ -83,6 +83,6 @@ npm run cf:check   # 배포 설정 검증(실제 배포 안 함)
   - KBS 지역국 채널 코드 규칙(지역 코드 + 채널 코드)
   - 주소 발급 방식(KBS·MBC·SBS·EBS·AFN API, 부산MBC 날짜코드)
 - 원본 저장소에는 라이선스가 없어 코드는 가져오지 않았습니다. 위 정보만 참고했고, 코드와 화면은 새로 작성했습니다.
-- 원본에 없는 MBC 보이는 라디오 API, 프로그램·곡 정보 API(KBS·MBC·SBS·CBS·TBN), AFN 마운트 이름 등은
+- 원본에 없는 MBC 보이는 라디오 API, 프로그램·곡 정보 API(KBS·MBC·SBS·CBS·TBN 등 각 방송사 편성 자료), AFN 마운트 이름 등은
   직접 조사했습니다([doc/03-research.md](doc/03-research.md)).
 - 이 저장소와 배포 페이지는 radio.bsod.kr 및 각 방송사와 관계가 없습니다.

@@ -103,6 +103,20 @@ SBS 라디오 페이지(`https://www.sbs.co.kr/radio`)의 채널은 파워FM·�
 - **편성표**: `GET /broadcast/program.tbn?page_code={지역 코드}&area_code={지역 코드}&today={YYYYMMDD}`. 날짜별(평일·주말이 다름) HTML 표에 시작 시각·제목·PD·MC·작가가 있고 끝 시각은 없다. 평일 06:00, 주말 05:00에 시작하고 마지막은 `24:00 tbn플레이리스트`(프로그램 페이지의 방송시간 `24:00~05:47`). `page_code`를 빼면 본부 편성만 나온다. 실시간 듣기 페이지가 끝 시각까지 주므로 이것은 쓰지 않는다.
 - **설명**: TBN 사이트 "13개 FM방송을 운영하는 전국 네트워크를 갖춘 교통전문방송", 한국어 위키백과 `한국교통방송` 첫 문단 "교통정보 전문 FM 방송".
 
+### 2.7 종교방송 (2026-12-15 조사)
+
+모두 지역국 편성에 서울(본사) 중계가 섞여 있고, 각 방송사의 편성 자료가 지역마다 하루 전체(또는 지금부터 끝까지)를 준다.
+
+| 방송사 | 자료 | 판정 |
+|---|---|---|
+| FEBC 13곳 | 실시간 듣기 플레이어(`seoul.febc.net/radio/schedule/live/{지사 번호}`)가 부르는 `GET https://seoul.febc.net/api/stream/current?channelId={채널 번호}` → `title`, `mcName`(진행자, 설교 시간에는 `새문안교회 이상학 담임목사`처럼 설교자), `startTime`·`endTime`. 채널 번호는 지사 번호와 다르다(서울 175, 부산 1219 …). 날짜별 편성표 HTML(`/radio/schedule?searchDate=&searchBranchId=`)도 있으나 시작 시각만 있다. 플레이어의 스트림은 `https://mlive3.febc.net/live5/{이름}`(전남동부만 `/live/jndblive`, `live5`는 404)이고 13개 모두 CORS 허용 | 사용(지금 프로그램 API) |
+| WBS 5곳 | 온에어 페이지 `https://wbsi.kr/onair_radio.php?r={서울\|부산\|대구\|광주\|전북}`에 든 오늘 편성 JSON(`<script class="wbs-onair-day-data">`). 00:00~24:00, 끝 시각 있음, 진행자는 제작진 글(`man`, `진행 : 최소영 / 제작 : …`) 안. 지역 프로그램은 제목 끝에 `_부산` 등. 주간 표(`schedule_radio.php?r=&w=`)는 시작 시각만 | 사용 |
+| BBS 5곳 | 온에어 위젯이 부르는 `POST https://www.bbs.or.kr/HOME2/controls/` JSON `{"ACT":"SCHEDULE_CUR_NEW","CODE":"{코드}","GUBUN":"RADIO"}` → 지금 프로그램부터 오늘 끝까지 `StartTime`·`EndTime`(끝 `23:59`)·`ProgramName`. 진행자 필드 없음. 코드는 `WWW`(서울)·`BUSAN`·`DAEGU`·`KWANGJU`·`JEJU`. 사이트에는 `WWW`만 보이고 나머지는 대입해 찾았다. 같은 코드를 온에어 페이지(`?ACT=ONAIR&pType=RADIO&CODE=`)에 주면 그 지역 스트림 주소가 나와 우리 주소와 같다. 날짜별 편성표 조각(`template/ajaxSchedule.html?CODE=&SchGubun=RADIO&SchDate=`)은 시작 시각만이고 같은 시각에 두 줄인 곳이 있다. 지역 사이트의 편성표는 손으로 고친 주간 표라 쓰지 않는다 | 사용 |
+| CPBC 4곳 | 라디오 앱·홈페이지가 부르는 `GET https://apis.cpbc.co.kr/radio-api/schedule/{지역 번호}/{YYYYMMDD}`(01 서울, 02 대전, 03 대구, 04 광주, 05 부산). 날짜별, 05:00~26:00(`25:00` 표기), 끝 시각 있음, 맨 끝 `방송시간이 아닙니다`(26:00~28:59). 진행자 필드 없음. 대전은 공개 스트림을 찾지 못해 채널이 없다 | 사용 |
+
+- **설명**: FEBC 지역국 한국어 위키백과 첫 문단 "개신교계 방송 중 하나로서"(대전극동방송 문서만 이 말이 없다), WBS 사이트 메타 설명 "원불교 교화 방송", BBS 한국어 위키백과 `BBS불교방송` 첫 문단 "대한민국 최초의 불교 라디오 방송국", CPBC 지역국 첫 문단 "천주교 계통 FM 라디오 방송국".
+- **목록 밖**: BBS 청주·춘천·울산(사이트 지역방송 목록에 있음), CPBC 대전은 우리 목록에 없다.
+
 ## 3. 실행 환경
 
 | 항목 | 확인 결과 |

@@ -201,6 +201,12 @@ footer {
   text-overflow: ellipsis;
 }
 
+/* 채널을 고르기 전: 제목과 안내 두 줄을 빈 셋째 줄의 절반만큼 내려 세로 가운데에 둔다(높이는 그대로). */
+.now.is-empty .now-head,
+.now.is-empty .now-program {
+  transform: translateY(calc(13px * 1.5 / 2));
+}
+
 /* 채널 설명과 곡은 흐리게 */
 .now-program.is-desc,
 .now-song {

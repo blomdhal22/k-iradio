@@ -16,6 +16,7 @@ const NEW_TAB_ICON =
 
 const els = {
   toggleBtn: document.getElementById('toggleBtn'),
+  now: document.querySelector('.now'),
   nowTitle: document.getElementById('nowTitle'),
   nowProgram: document.getElementById('nowProgram'),
   nowStatus: document.getElementById('nowStatus'),
@@ -218,6 +219,7 @@ function updateControls() {
   els.toggleBtn.classList.toggle('is-active', active);
   els.toggleBtn.setAttribute('aria-label', active ? '정지' : '재생');
 
+  els.now.classList.toggle('is-empty', !station);
   els.nowTitle.textContent = station ? station.name : '채널을 선택해 주세요';
   renderNowPlaying(); // 채널이 바뀌면 둘째 줄(설명)도 바뀐다
   renderFreq();
@@ -581,7 +583,7 @@ function renderNowPlaying() {
   const fallback = !programText && !song;
   line.classList.toggle('is-desc', fallback);
   if (fallback) {
-    line.textContent = station?.desc ?? '';
+    line.textContent = station ? station.desc ?? '' : '방송을 누르면 바로 재생됩니다';
     line.title = '';
     return;
   }

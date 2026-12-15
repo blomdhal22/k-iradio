@@ -460,7 +460,7 @@ const OTHER_STATIONS = [
     ...scheduleMeta('ytn', 'https://radio.ytn.co.kr/schedule/daily.php?ymd={ymd}'),
   },
   {
-    id: 'tbs-fm', name: 'TBS FM', regions: ['seoul'],
+    id: 'tbs-fm', name: 'TBS FM', desc: '뉴스·시사·음악', regions: ['seoul'],
     source: 'https://cdnfm.tbs.seoul.kr/tbs/_definst_/tbs_fm_web_360.smil/playlist.m3u8',
     ...scheduleMeta('tbs', 'http://tbs.seoul.kr/fm/index.do'),
   },
@@ -470,7 +470,7 @@ const OTHER_STATIONS = [
     ...scheduleMeta('obs', 'https://www.obs.co.kr/schedule/?type=radio&year={y}&month={m}&day={d}'),
   },
   {
-    id: 'ifm', name: 'iFM 경인방송', regions: ['seoul'],
+    id: 'ifm', name: 'iFM 경인방송', desc: '뉴스·시사·음악', regions: ['seoul'],
     source: 'https://stream.ifm.kr/live/aod1/playlist.m3u8',
     bora: 'https://stream.ifm.kr/live/bora1/playlist.m3u8',
     ...scheduleMeta('ifm', 'https://www.ifm.kr/schedule?date={date}'),

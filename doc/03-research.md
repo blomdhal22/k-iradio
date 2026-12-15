@@ -128,7 +128,7 @@ SBS 라디오 페이지(`https://www.sbs.co.kr/radio`)의 채널은 파워FM·�
 | KFN 라디오(국방FM) | 날짜별 JSON `POST https://radio.dema.mil.kr/web/api/v1/media/radio/fmTimeTableListAjax.do` 본문 `{"program_date":"YYYYMMDD"}`(`Content-Type: application/json` 필요) → `map.resultList[]`의 `program_time`·`program_end_time`(`HHMM`), `program_title`, `movie_actor`(진행자). 00:00~24:00. `curl` UA는 400. 사이트와 플레이어는 `KFN Radio`, 한국어 위키백과는 `KFN 라디오`(국방FM·국군방송은 넘겨주기) | 사용 |
 | 국악방송 3곳 | 날짜별 HTML `https://www.igbf.kr/gugak_web/?sub_num=786&otherDay={YYYYMMDD}` 한 장에 세 채널. 줄마다 `HH:MM ~ HH:MM`(끝 시각 있음), 공통 칸(`col-all`, 전국·광주·대전 공통) 또는 전국 칸(`col-main`)과 지역 칸(`col-region`의 `tag-gj`·`tag-dj`). 지역 표시가 빠진 줄이 있다(12-15 12~14시 광주) | 사용 |
 
-- **설명**: YTN 사이트 메타 설명 "뉴스 전문 방송", OBS 한국어 위키백과 첫 문단 "종합 라디오 방송 채널", KFN 라디오 첫 문단 "대한민국 국방부가 관할하는 라디오 채널"(넘겨주기 이름 `국군방송`), 국악방송 3곳 첫 문단 "국악 전문 공영 (라디오) 방송국". TBS FM·iFM은 성격을 적은 출처를 찾지 못했다.
+- **설명**: YTN 사이트 메타 설명 "뉴스 전문 방송", OBS 한국어 위키백과 첫 문단 "종합 라디오 방송 채널", KFN 라디오 첫 문단 "대한민국 국방부가 관할하는 라디오 채널"(넘겨주기 이름 `국군방송`), 국악방송 3곳 첫 문단 "국악 전문 공영 (라디오) 방송국". TBS FM은 나무위키 `TBS FM` 정보상자 "주요 편성 뉴스·시사·음악·예능·기상/교통정보·재난방송"에서 앞의 셋, iFM은 나무위키 `경인방송` 정보상자 "주요 분야 뉴스·시사·연예·음악·교통·재난정보"에서 TBS FM과 같은 셋(운영자 결정, 2026-12-15).
 - **주의**: 국악방송 옛 주소 `gugakfm.co.kr`은 이제 관계없는 사이트다. 공식은 `igbf.kr`.
 
 ### 2.9 외국어방송 (2026-12-15 조사)

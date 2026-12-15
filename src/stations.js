@@ -492,12 +492,13 @@ const OTHER_STATIONS = [
     id: 'kugak-daejeon', name: '대전국악방송', desc: '국악 전문', regions: ['daejeon'],
     source: 'https://mgugaklive.nowcdn.co.kr/gugakdaejeon/Daejeonradio.stream/playlist.m3u8', ...gugak('dj'),
   },
-  // 공동체라디오. 주소는 공식 홈페이지의 '실시간 방송듣기'(cradio.kr/mapofm)가 재생하는 MP3
+  // 공동체라디오: 웹플레이어 씨알(cradio.kr)의 MP3. 성남FM 공식 듣기 주소는 http라 같은 방송의 씨알 주소를 쓴다.
   {
     id: 'mapofm', name: '마포FM', desc: '수도권 지역 방송', regions: ['seoul'],
     source: 'https://stream.cradio.kr/mapofm',
     ...scheduleMeta('cradio', 'https://cradio.kr/api/schedule/mapofm.json'),
   },
+  { id: 'seongnamfm', name: '성남FM', desc: '수도권 지역 방송', regions: ['seoul'], source: 'https://stream.cradio.kr/seongnamfm' },
 ].map((s) => ({ ...s, group: G.NEWS }));
 
 // ---------------------------------------------------------------------------

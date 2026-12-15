@@ -1,6 +1,6 @@
 # 라디오
 
-국내 라디오 방송(KBS, MBC, SBS·지역민방, EBS, CBS, TBN, 종교방송 등 174개 채널, 9개 권역)을 한 페이지에서 골라 듣는 웹 라디오입니다. 이 PC에서 Node 서버로 실행하거나, Cloudflare Workers에 배포해 HTTPS 주소로 쓸 수 있습니다.
+국내 라디오 방송(KBS, MBC, SBS·지역민방, EBS, CBS, TBN, 종교방송 등 175개 채널, 9개 권역)을 한 페이지에서 골라 듣는 웹 라디오입니다. 이 PC에서 Node 서버로 실행하거나, Cloudflare Workers에 배포해 HTTPS 주소로 쓸 수 있습니다.
 
 배포 주소: https://k-iradio.dhal.kr
 
@@ -66,7 +66,7 @@ npm run cf:check   # 배포 설정 검증(실제 배포 안 함)
 | `src/freq.js` | 채널별 송출 주파수입니다. 재생 바의 상태 뒤에 보입니다. |
 | `src/resolvers.js` | KBS·MBC·SBS·EBS·AFN의 토큰 URL을 받아 오고, 부산MBC의 날짜코드 URL을 만듭니다. |
 | `src/nowplaying.js` | KBS·MBC·SBS·CBS·TBN·FEBC의 지금 프로그램 이름(과 진행자)을, MBC는 방금 나온 곡도 가져옵니다. |
-| `src/schedule.js` | 지역 MBC 8곳, 지역민방 7곳, EBS, 지역 CBS, 종교·보도·외국어 방송, 공동체라디오(마포FM)의 편성표를 읽어 지금 프로그램을 찾습니다. 174개 중 153개 채널에 프로그램 이름이 나옵니다. |
+| `src/schedule.js` | 지역 MBC 8곳, 지역민방 7곳, EBS, 지역 CBS, 종교·보도·외국어 방송, 공동체라디오(마포FM)의 편성표를 읽어 지금 프로그램을 찾습니다. 175개 중 153개 채널에 프로그램 이름이 나옵니다. |
 | `src/cache.js` | 토큰 URL을 재사용하는 메모리 캐시입니다. 보관 시간은 주소의 만료 시각에 맞춰 최대 12시간입니다(`src/resolvers.js`의 `cacheTtlMs`). `fresh=1`이 와도 받은 지 1분이 안 된 주소는 그대로 줍니다. |
 | `public/` | 화면(HTML·CSS·JS)입니다. HLS는 hls.js로, MP3·AAC는 `<audio>`로 바로 재생합니다. |
 | `scripts/check-streams.js` | 위의 채널 점검 스크립트입니다. |

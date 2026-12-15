@@ -148,7 +148,8 @@ SBS 라디오 페이지(`https://www.sbs.co.kr/radio`)의 채널은 파워FM·�
 - **마포FM**: 서울 마포구 전역과 서대문구 일부를 가청권으로 하는 소출력 공동체 라디오, FM 100.7MHz·3W(나무위키 `마포FM`, 공식 사이트 바닥글 "마포FM · 100.7MHz"). 공식 홈페이지(`mapofm.net`)의 `실시간 방송듣기`는 공동체라디오 웹플레이어 씨알(`https://cradio.kr/mapofm/`, 베타)로 이어진다. 그 플레이어가 재생하는 주소는 `https://stream.cradio.kr/mapofm`(Shoutcast MP3 96kbps). CORS 헤더는 없지만 WBS처럼 `<audio>`로 직접 재생한다.
 - **편성**: 씨알 플레이어가 부르는 `GET https://cradio.kr/api/schedule/mapofm.json` → `schedule[]`의 `day`(`월요일` …), `startTime`·`endTime`(`6:50`처럼 앞 0 없음), `programName`. 요일별 고정표이고 끝 시각이 있다. 06:50 `방송개시멘트` ~ 다음 날 00:00~00:10 `방송종료멘트`, 빈 시간은 `BGM`·`MIXTAPE`. 플레이어도 05:00 전은 전날 편성으로 본다. 공식 홈페이지 첫 화면의 편성표(주요 프로그램만, 시작 시각만)와 주요 프로그램이 같다(월·화·토·일 대조).
 - **설명**: `수도권 지역 방송`(운영자 결정).
-- **다른 공동체라디오**: 씨알 채널 목록(`/api/channels.json`)에 10곳이 있다. 이번에는 마포FM만 넣었다(04 ADR-07).
+- **성남FM**: 경기도 성남시 일원을 가청권으로 하는 소출력 공동체 라디오, FM 90.7MHz·3W(나무위키 `성남FM`, 공식 사이트 `fmnara.com` 제목 "성남 FM 90.7 MHz"). iFM과 주파수가 같다. 공식 사이트의 듣기 버튼은 `http://115.85.182.39/seongnamfm`(http, IP 주소)을 열고, 씨알의 `https://stream.cradio.kr/seongnamfm`은 같은 방송(`icy-name: SeongNamFM`, MP3 96kbps)이다. https 페이지 안에서 재생되도록 씨알 주소를 쓴다. 씨알은 성남FM 편성을 꺼 두었고(`schedule_enable: false`), 공식 편성표는 2019년 1월판(공지 게시물)뿐이라 지금 프로그램은 보이지 않는다. 설명은 마포FM과 같다.
+- **다른 공동체라디오**: 씨알 채널 목록(`/api/channels.json`)에 10곳이 있다. 마포FM·성남FM만 넣었다(04 ADR-07).
 
 ## 3. 실행 환경
 

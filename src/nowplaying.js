@@ -15,17 +15,20 @@ import { programAt, scheduleProgram } from './schedule.js';
 
 const responseCache = new Map(); // ttlMs → TtlCache
 
-async function cachedJson(url, ttlMs) {
+// parse(응답 본문)의 결과를 캐시한다.
+async function cached(url, ttlMs, parse) {
   if (!responseCache.has(ttlMs)) responseCache.set(ttlMs, new TtlCache(ttlMs));
   const cache = responseCache.get(ttlMs);
   const hit = cache.get(url);
   if (hit) return hit;
-  const text = await fetchText(url);
-  // JSONP(cb(...))도 받는다.
-  const json = JSON.parse(text.trim().replace(/^[\w$]+\(([\s\S]*)\);?$/, '$1'));
-  cache.set(url, json);
-  return json;
+  const value = parse(await fetchText(url));
+  cache.set(url, value);
+  return value;
 }
+
+// JSONP(cb(...))도 받는다.
+const cachedJson = (url, ttlMs) =>
+  cached(url, ttlMs, (text) => JSON.parse(text.trim().replace(/^[\w$]+\(([\s\S]*)\);?$/, '$1')));
 
 // '14000000'(HHMMSSff) 또는 '1400' → '14:00'
 const toHhmm = (t) => (t ? `${t.slice(0, 2)}:${t.slice(2, 4)}` : null);
@@ -133,6 +136,25 @@ const PROVIDERS = {
         end: info.endtime || null,
       },
     };
+  },
+
+  // TBN: 실시간 듣기 페이지에 나오는 지금 프로그램. area = TBN 지역 코드(area_code)
+  // 'MC : 황순유 │ 방송시간 : 09:00 ~ 10:55'. 진행자가 없으면 'MC : ' 뒤가 비어 있다.
+  async tbn({ area }) {
+    const program = await cached(`https://www.tbn.or.kr/onair/tbnlive.tbn?area_code=${area}`, 60_000, (html) => {
+      const title = html.match(/<b id="forumName">([^<]*)<\/b>/)?.[1].trim();
+      const info = html.match(/<span id="mcInfo"[^>]*>([^<]*)<\/span>/)?.[1] ?? '';
+      const time = info.match(/(\d{1,2}):(\d{2})\s*~\s*(\d{1,2}):(\d{2})/);
+      if (!title || !time) return null;
+      const hhmm = (h, m) => `${String(h % 24).padStart(2, '0')}:${m}`; // '24:00' → '00:00'
+      return {
+        title,
+        host: info.match(/MC :([^│]*)/)?.[1].trim() || null,
+        start: hhmm(Number(time[1]), time[2]),
+        end: hhmm(Number(time[3]), time[4]),
+      };
+    });
+    return program ? { program } : {};
   },
 
   // CBS: 하루치 편성표(보이는 라디오와 같은 것)에서 지금 프로그램을 찾는다. channel = fm | musicfm | joy4u

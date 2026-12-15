@@ -421,27 +421,30 @@ const CBS_STATIONS = [
 
 // ---------------------------------------------------------------------------
 // TBN 교통방송: www.tbn.it.kr/{지역}/myStream/playlist.m3u8
+// area: TBN 지역 코드(실시간 듣기 페이지의 area_code). 이름은 TBN 사이트 표기(광주 → 전남광주)
 // ---------------------------------------------------------------------------
 const TBN_STATIONS = [
-  ['gyeongin', '경인', 'seoul'],
-  ['busan', '부산', 'busan'],
-  ['ulsan', '울산', 'busan'],
-  ['gyeongnam', '경남', 'busan'],
-  ['daegu', '대구', 'daegu'],
-  ['kyungbuk', '경북', 'daegu'],
-  ['gwangju', '광주', 'gwangju'],
-  ['jeonbuk', '전북', 'jeonbuk'],
-  ['daejeon', '대전', 'daejeon'],
-  ['chungnam', '충남', 'daejeon'],
-  ['chungbuk', '충북', 'chungbuk'],
-  ['gangwon', '강원', 'gangwon'],
-  ['jeju', '제주', 'jeju'],
-].map(([path, name, region]) => ({
+  ['gyeongin', '경인', 'seoul', 6],
+  ['busan', '부산', 'busan', 2],
+  ['ulsan', '울산', 'busan', 9],
+  ['gyeongnam', '경남', 'busan', 10],
+  ['daegu', '대구', 'daegu', 4],
+  ['kyungbuk', '경북', 'daegu', 11],
+  ['gwangju', '전남광주', 'gwangju', 3],
+  ['jeonbuk', '전북', 'jeonbuk', 8],
+  ['daejeon', '대전', 'daejeon', 5],
+  ['chungnam', '충남', 'daejeon', 14],
+  ['chungbuk', '충북', 'chungbuk', 13],
+  ['gangwon', '강원', 'gangwon', 7],
+  ['jeju', '제주', 'jeju', 12],
+].map(([path, name, region, area]) => ({
   id: `tbn-${path}`,
   name: `TBN ${name}교통방송`,
+  desc: '교통정보 전문',
   group: G.TBN,
   regions: [region],
   source: `https://www.tbn.it.kr/${path}/myStream/playlist.m3u8`,
+  meta: { provider: 'tbn', area },
 }));
 
 // ---------------------------------------------------------------------------

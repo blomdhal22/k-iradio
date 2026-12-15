@@ -11,6 +11,10 @@
   --danger: #c62f2f;
   --radius: 12px;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 16px rgb(0 0 0 / 0.06);
+  --switch-track: #ebe9e3;
+  --switch-knob: #ffffff;
+  --switch-inset: inset 1px 2px 4px rgb(0 0 0 / 0.14), inset -1px -1px 2px rgb(255 255 255 / 0.9);
+  --switch-raise: 0 1px 2px rgb(0 0 0 / 0.12), 1px 3px 6px rgb(0 0 0 / 0.14);
   color-scheme: light;
 }
 
@@ -30,6 +34,10 @@
     --accent-soft: #3a211b;
     --danger: #ff6b6b;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.3);
+    --switch-track: #121211;
+    --switch-knob: #3b3a36;
+    --switch-inset: inset 1px 2px 4px rgb(0 0 0 / 0.6), inset -1px -1px 2px rgb(255 255 255 / 0.05);
+    --switch-raise: 0 1px 2px rgb(0 0 0 / 0.5), 1px 3px 6px rgb(0 0 0 / 0.4);
     color-scheme: dark;
   }
 }
@@ -46,6 +54,10 @@
   --accent-soft: #3a211b;
   --danger: #ff6b6b;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.3);
+  --switch-track: #121211;
+  --switch-knob: #3b3a36;
+  --switch-inset: inset 1px 2px 4px rgb(0 0 0 / 0.6), inset -1px -1px 2px rgb(255 255 255 / 0.05);
+  --switch-raise: 0 1px 2px rgb(0 0 0 / 0.5), 1px 3px 6px rgb(0 0 0 / 0.4);
   color-scheme: dark;
 }
 
@@ -361,35 +373,94 @@ footer {
 }
 
 /* ---------- 화면 테마 전환(위 막대 오른쪽 끝) ----------
-   누르면 바뀔 모드를 보인다: 라이트로 보이면 "다크 모드", 다크로 보이면 "라이트 모드".
-   팔레트와 같은 조건(OS 설정 + data-theme)으로 고르므로 첫 화면부터 맞게 나온다. */
+   좌우 슬라이드 스위치: 오목한 홈 안에서 둥근 손잡이가 움직인다. 라이트면 왼쪽(해), 다크면 오른쪽(달).
+   손잡이 반대쪽에 지금 모드 이름을, 폰 폭에서는 바뀔 모드 아이콘을 흐리게 둔다.
+   손잡이 위치·보일 것은 팔레트와 같은 조건(OS 설정 + data-theme)으로 정하므로 첫 화면부터 맞게 나온다. */
 .theme-btn {
+  --sw-w: 110px;
+  --sw-h: 36px;
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 11px 5px 9px;
-  border: 1px solid var(--border);
+  position: relative;
+  width: var(--sw-w);
+  height: var(--sw-h);
+  padding: 0;
+  border: none;
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 13px;
-  white-space: nowrap;
+  background: var(--switch-track);
+  box-shadow: var(--switch-inset);
+  color: var(--muted);
 }
 
 .theme-btn:hover {
-  border-color: var(--accent);
+  color: var(--text);
+}
+
+/* 손잡이 반대쪽 자리: 라이트면 오른쪽, 다크면 왼쪽 */
+.theme-side {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.2s;
+}
+
+.theme-side-light {
+  left: calc(var(--sw-h) - 3px);
+  right: 3px;
+}
+
+.theme-side-dark {
+  left: 3px;
+  right: calc(var(--sw-h) - 3px);
+  opacity: 0;
+}
+
+.theme-text {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.theme-hint {
+  display: none;
+  width: 14px;
+  height: 14px;
+}
+
+/* 손잡이: 홈 높이에서 위아래 3px씩 뺀 원. 다크면 (폭 - 높이)만큼 오른쪽. */
+.theme-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc(var(--sw-h) - 6px);
+  height: calc(var(--sw-h) - 6px);
+  border-radius: 50%;
+  background: var(--switch-knob);
+  box-shadow: var(--switch-raise);
+  transition: transform 0.25s ease;
+}
+
+.theme-knob svg {
+  position: absolute;
+  inset: 0;
+  width: 60%;
+  height: 60%;
+  margin: auto;
+  transition: opacity 0.2s;
+}
+
+.knob-sun {
   color: var(--accent);
 }
 
-.theme-btn span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.knob-moon {
+  color: var(--text);
+  opacity: 0;
 }
 
 .theme-btn svg {
-  width: 16px;
-  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -397,26 +468,42 @@ footer {
   stroke-linejoin: round;
 }
 
-.theme-btn .to-light {
-  display: none;
-}
-
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .theme-btn .to-dark {
-    display: none;
+  :root:not([data-theme='light']) .theme-knob {
+    transform: translateX(calc(var(--sw-w) - var(--sw-h)));
   }
 
-  :root:not([data-theme='light']) .theme-btn .to-light {
-    display: inline-flex;
+  :root:not([data-theme='light']) .theme-side-light,
+  :root:not([data-theme='light']) .knob-sun {
+    opacity: 0;
+  }
+
+  :root:not([data-theme='light']) .theme-side-dark,
+  :root:not([data-theme='light']) .knob-moon {
+    opacity: 1;
   }
 }
 
-:root[data-theme='dark'] .theme-btn .to-dark {
-  display: none;
+:root[data-theme='dark'] .theme-knob {
+  transform: translateX(calc(var(--sw-w) - var(--sw-h)));
 }
 
-:root[data-theme='dark'] .theme-btn .to-light {
-  display: inline-flex;
+:root[data-theme='dark'] .theme-side-light,
+:root[data-theme='dark'] .knob-sun {
+  opacity: 0;
+}
+
+:root[data-theme='dark'] .theme-side-dark,
+:root[data-theme='dark'] .knob-moon {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-knob,
+  .theme-knob svg,
+  .theme-side {
+    transition: none;
+  }
 }
 
 .video {
@@ -648,18 +735,23 @@ footer p {
   }
 }
 
-/* 폰 폭: 권역 탭 자리를 지키려고 테마 버튼은 아이콘만, 채널명·프로그램·주파수 자리를 지키려고 볼륨은 음소거 버튼만 둔다(음량은 기기 버튼). */
+/* 폰 폭: 권역 탭 자리를 지키려고 테마 스위치는 글자 없이, 채널명·프로그램·주파수 자리를 지키려고 볼륨은 음소거 버튼만 둔다(음량은 기기 버튼). */
 @media (max-width: 480px) {
   .volume input {
     display: none;
   }
 
-  /* 테마 버튼은 아이콘만(이름은 aria-label "다크 모드로 전환"이 그대로 알린다). */
+  /* 테마 스위치는 글자 대신 바뀔 모드 아이콘(이름은 aria-label이 그대로 알린다). */
   .theme-btn {
-    padding: 7px;
+    --sw-w: 58px;
+    --sw-h: 32px;
   }
 
-  .theme-btn .theme-text {
+  .theme-text {
     display: none;
+  }
+
+  .theme-hint {
+    display: block;
   }
 }

@@ -46,10 +46,11 @@
     <header class="topbar">
       <div class="topbar-inner">
         <nav id="regionTabs" class="regions" aria-label="권역 선택"></nav>
-        <!-- 화면 테마 전환. 누르면 바뀔 모드를 보여 준다(지금 라이트면 "다크 모드"). 어느 쪽을 보일지는 CSS가 정한다. -->
-        <button id="themeBtn" class="theme-btn" type="button" aria-label="다크 모드로 전환" title="누르면 다크 모드로 바뀝니다">
-          <span class="to-dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" /></svg><span class="theme-text">다크 모드</span></span>
-          <span class="to-light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg><span class="theme-text">라이트 모드</span></span>
+        <!-- 화면 테마 전환: 좌우 슬라이드 스위치. 손잡이는 라이트면 왼쪽(해), 다크면 오른쪽(달)이고, 반대쪽에 지금 모드 이름(폰 폭은 바뀔 모드 아이콘)을 둔다. 어느 쪽을 보일지는 CSS가 정한다. -->
+        <button id="themeBtn" class="theme-btn" type="button" aria-label="라이트 모드, 다크 모드로 전환" title="누르면 다크 모드로 바뀝니다">
+          <span class="theme-side theme-side-light"><span class="theme-text">라이트 모드</span><svg class="theme-hint" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" /></svg></span>
+          <span class="theme-side theme-side-dark"><span class="theme-text">다크 모드</span><svg class="theme-hint" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg></span>
+          <span class="theme-knob"><svg class="knob-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg><svg class="knob-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" /></svg></span>
         </button>
       </div>
     </header>

@@ -73,9 +73,10 @@ function save(key, value) {
 }
 
 // ---------------------------------------------------------------------------
-// 화면 테마: 라이트 모드 / 다크 모드. 버튼은 "누르면 바뀔 모드"를 보여 준다.
+// 화면 테마: 라이트 모드 / 다크 모드. 버튼은 좌우 슬라이드 스위치(라이트면 손잡이 왼쪽, 다크면 오른쪽)이고, 누르면 반대 모드로 바뀐다.
 // 고른 적이 없으면 OS 설정(prefers-color-scheme)을 따르고, 누르면 그 모드를 저장한다.
-// <html data-theme="light|dark">가 있으면 CSS가 그 색으로 고정한다. 버튼 글자·아이콘도 CSS가 고른다.
+// <html data-theme="light|dark">가 있으면 CSS가 그 색으로 고정한다. 손잡이 위치·모드 이름도 CSS가 정한다.
+// 접근 이름은 지금 모드와 할 일("라이트 모드, 다크 모드로 전환"), 툴팁은 할 일을 알린다.
 // 저장된 값은 첫 화면 깜빡임을 막으려고 index.html <head>의 짧은 스크립트가 먼저 적용한다.
 // ---------------------------------------------------------------------------
 
@@ -97,8 +98,9 @@ function applyTheme() {
   const saved = savedTheme();
   if (saved) document.documentElement.dataset.theme = saved;
   else delete document.documentElement.dataset.theme;
-  const next = THEME_NAMES[shownTheme() === 'dark' ? 'light' : 'dark'];
-  els.themeBtn.setAttribute('aria-label', `${next}로 전환`);
+  const shown = shownTheme();
+  const next = THEME_NAMES[shown === 'dark' ? 'light' : 'dark'];
+  els.themeBtn.setAttribute('aria-label', `${THEME_NAMES[shown]}, ${next}로 전환`);
   els.themeBtn.title = `누르면 ${next}로 바뀝니다`;
 }
 

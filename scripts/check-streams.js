@@ -12,6 +12,7 @@
 
 import { writeFileSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFile, spawn } from 'node:child_process';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -23,6 +24,11 @@ const TIMEOUT_MS = 8000;
 const CONCURRENCY = 8;
 
 const RETRY_DELAY_MS = 20000;
+
+// 주소가 여러 개인 서버에서 주소 하나의 연결을 기다리는 시간. Node 기본값(250ms)은 집 NAS를 거치는 정기 점검에서
+// 먼 서버(씨알, Cloudflare LAX)에 연결하기에 짧다. TIMEOUT_MS보다 짧아야 다음 주소도 시도한다.
+const CONNECT_ATTEMPT_MS = 3000;
+net.setDefaultAutoSelectFamilyAttemptTimeout(CONNECT_ATTEMPT_MS);
 
 // 인자: [채널 id 일부] [--retry] [--json 파일]
 const args = process.argv.slice(2);
@@ -345,9 +351,16 @@ async function check(station, variant) {
     if (TLS_CHAIN_ERRORS.has(err.cause?.code)) {
       return { ok: true, warn: true, id: station.id, variant, label, note: '중간 인증서 누락 (브라우저에서 확인 필요)', ms };
     }
-    const reason = err.name === 'TimeoutError' ? (err.detail ? `시간 초과(${err.detail})` : '시간 초과') : err.message;
+    const reason = err.name === 'TimeoutError' ? (err.detail ? `시간 초과(${err.detail})` : '시간 초과') : withCauseCodes(err);
     return { ok: false, id: station.id, variant, label, note: reason, ms };
   }
+}
+
+// fetch 오류의 실제 원인은 cause에 있다. 주소를 여러 개 시도했으면 cause.errors에 주소별로 들어 있다.
+// 예: fetch failed(ETIMEDOUT, EHOSTUNREACH)
+function withCauseCodes(err) {
+  const codes = new Set([err.cause?.code, ...(err.cause?.errors ?? []).map((e) => e.code)].filter(Boolean));
+  return codes.size ? `${err.message}(${[...codes].join(', ')})` : err.message;
 }
 
 const TLS_CHAIN_ERRORS = new Set(['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY']);

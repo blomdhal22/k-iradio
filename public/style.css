@@ -365,9 +365,11 @@ footer {
   color: var(--muted);
 }
 
-.icon-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-  color: var(--text);
+@media (hover: hover) {
+  .icon-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    color: var(--text);
+  }
 }
 
 .icon-btn:disabled {
@@ -400,7 +402,8 @@ footer {
   display: block;
 }
 
-.bora-btn.is-on-air {
+.bora-btn.is-on-air,
+.bora-btn.is-on-air:hover:not(:disabled) {
   color: var(--accent-ink);
 }
 
@@ -502,8 +505,10 @@ footer {
   color: var(--muted);
 }
 
-.theme-btn:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .theme-btn:hover {
+    color: var(--text);
+  }
 }
 
 /* 손잡이 반대쪽 자리: 라이트면 오른쪽, 다크면 왼쪽 */
@@ -818,8 +823,10 @@ footer {
   color: var(--muted);
 }
 
-:root[data-skin='orange'] .regions button:hover {
-  color: var(--text);
+@media (hover: hover) {
+  :root[data-skin='orange'] .regions button:hover {
+    color: var(--text);
+  }
 }
 
 :root[data-skin='orange'] .regions button[aria-current='true'] {
@@ -862,9 +869,11 @@ footer {
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.channel:hover {
-  border-color: var(--accent-line);
-  box-shadow: var(--shadow);
+@media (hover: hover) {
+  .channel:hover {
+    border-color: var(--accent-line);
+    box-shadow: var(--shadow);
+  }
 }
 
 .channel[aria-pressed='true'] {

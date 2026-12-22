@@ -133,7 +133,7 @@ npm run check -- --json r.json   # 결과를 JSON으로도 저장(정기 점검 
 | "재생 버튼을 눌러 주세요" | 브라우저 자동재생 차단. 재생 버튼을 누르면 된다 |
 | 오래 듣다가 끊김 | 토큰 만료. 자동으로 1회 재시도한다. 계속 끊기면 재생 버튼으로 다시 연결 |
 | curl로는 되는데 점검·브라우저에서 시간 초과 | 서버가 특정 헤더를 거부할 수 있음. `-H "sec-fetch-mode: cors"`를 붙여 curl로 비교(ISS-02 사례) |
-| HTTPS 주소(배포)에서 새 탭(↗) 채널이 새 탭에서도 재생되지 않음 | 브라우저 내장 플레이어가 그 스트림을 못 다루는 경우다(Firefox는 HLS 전부. Linux Chrome은 FEBC 등 일부, ADR-11). 로컬(`npm start`)에서 듣거나, 채널명 옆 링크 아이콘으로 URL을 복사해 VLC 등으로 연다 |
+| HTTPS 주소(배포)에서 새 탭(↗) 채널이 새 탭에서도 재생되지 않음 | 브라우저 내장 플레이어가 그 스트림을 못 다루는 경우다(Firefox는 HLS 전부. Linux Chrome은 FEBC 등 일부, ADR-11). 로컬(`npm start`)에서 듣거나, 채널명 옆 복사 아이콘으로 URL을 복사해 VLC 등으로 연다 |
 | 로컬 Node에서는 되는데 Worker에서만 안 되는 채널 | `npm run check:api -- {Worker 주소}`로 비교. TLS 오류면 방송사 서버의 TLS 설정 문제일 수 있다(ISS-13 사례). Worker 로그의 `[stream]` 줄 확인 |
 | 원인을 직접 보고 싶음 | 브라우저 `F12` → Network 탭에서 `/api/stream/{id}` → `.m3u8` → 조각 파일 요청의 상태를 본다 |
 

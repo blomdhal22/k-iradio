@@ -95,7 +95,7 @@
       </ul>
     </footer>
 
-    <section class="player" aria-label="재생">
+    <section id="player" class="player" aria-label="재생">
       <div class="player-inner">
         <video id="video" class="video" controls playsinline hidden></video>
         <div class="player-row">
@@ -122,7 +122,7 @@
             </div>
           </div>
 
-          <!-- 오른쪽 도구: 지금 곡 보기, 보이는 라디오, 음소거, 볼륨을 한 묶음으로 같은 간격에 둔다 -->
+          <!-- 오른쪽 도구: 지금 곡 보기, 보이는 라디오, 음소거, 볼륨, 작은 창을 한 묶음으로 같은 간격에 둔다 -->
           <div class="tools">
             <!-- 지금 곡 보기. 누를 때마다 지금 곡을 묻는다. 글자는 768px 이상만. -->
             <button id="songBtn" class="icon-btn song-btn" type="button" hidden>
@@ -142,12 +142,27 @@
               </button>
               <input id="volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="볼륨" />
             </div>
+            <!-- 작은 창(PC의 Chrome·Edge·Firefox만). 창 조작이라 맨 오른쪽(영상 플레이어 관례).
+                 작은 창 안에서는 숨긴다. 되돌리기는 브라우저 창 막대의 탭으로 돌아가기·닫기 버튼이 한다. -->
+            <button id="pipBtn" class="icon-btn pip-btn" type="button" aria-label="작은 창으로 띄우기" title="작은 창으로 띄우기" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.75" y="4.75" width="18.5" height="14.5" rx="3" /><rect class="fill" x="11.5" y="11.5" width="7" height="5.25" rx="1.25" /></svg>
+            </button>
           </div>
         </div>
-
-        <audio id="audio" preload="none"></audio>
       </div>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
     </section>
+
+    <!-- 재생 영역이 작은 창에 있는 동안 그 자리에 둔다 -->
+    <section id="pipNote" class="player pip-note" aria-label="작은 창" hidden>
+      <div class="player-inner">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.75" y="4.75" width="18.5" height="14.5" rx="3" /><rect class="fill" x="11.5" y="11.5" width="7" height="5.25" rx="1.25" /></svg>
+        <span>작은 창에 띄워 두었습니다</span>
+        <button id="pipBackBtn" class="pip-back" type="button">여기로 되돌리기</button>
+      </div>
+    </section>
+
+    <!-- 소리 요소는 재생 영역 밖에 둔다. 재생 영역을 작은 창으로 옮겨도 따라가지 않아 소리가 끊기지 않는다. -->
+    <audio id="audio" preload="none"></audio>
   </body>
 </html>

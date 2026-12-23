@@ -35,6 +35,11 @@ const els = {
   regionTabs: document.getElementById('regionTabs'),
   channelList: document.getElementById('channelList'),
   toast: document.getElementById('toast'),
+  player: document.getElementById('player'),
+  playerRow: document.querySelector('.player-row'),
+  pipBtn: document.getElementById('pipBtn'),
+  pipNote: document.getElementById('pipNote'),
+  pipBackBtn: document.getElementById('pipBackBtn'),
   httpNote: document.getElementById('httpNote'),
   themeBtn: document.getElementById('themeBtn'),
   moreBtn: document.getElementById('moreBtn'),
@@ -478,6 +483,7 @@ function updateControls() {
   }
   els.boraBtn.hidden = !station;
   renderBoraButton();
+  renderPipButton();
 
   for (const btn of els.channelList.querySelectorAll('.channel')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.id === station?.id));
@@ -661,6 +667,7 @@ function playUrl(url, seq, useVideo, onFatal) {
   state.onFatal = onFatal;
   applyVolume();
   els.video.hidden = !useVideo;
+  fitPip(useVideo);
 
   const isHls = url.includes('.m3u8');
 
@@ -1016,9 +1023,9 @@ function startNowPlaying() {
       renderBoraButton();
       updateMediaSession();
     }
-    // 탭이 안 보이면 다음 차례를 잡지 않는다. 다시 보이면 onVisibilityChange가 이어서 부른다.
+    // 탭도 작은 창도 안 보이면 다음 차례를 잡지 않는다. 다시 보이면 onVisibilityChange가 이어서 부른다.
     const delay = nextNowPlayingDelay(station, info);
-    if (!document.hidden && delay !== null) {
+    if (!pageHidden() && delay !== null) {
       clearTimeout(nowPlayingTimer); // 타이머는 언제나 하나만 둔다.
       nowPlayingTimer = setTimeout(poll, delay);
     }
@@ -1028,6 +1035,7 @@ function startNowPlaying() {
 }
 
 function onVisibilityChange() {
+  if (pip.win) return; // 작은 창이 보이는 동안은 갱신을 그대로 이어 간다.
   if (document.hidden) {
     // 갱신만 멈추고 보이던 정보는 그대로 둔다.
     clearTimeout(nowPlayingTimer);
@@ -1175,6 +1183,98 @@ function setupMediaSession() {
 }
 
 // ---------------------------------------------------------------------------
+// 작은 창(04 ADR-37): 재생 영역을 다른 창 위에 뜨는 작은 창(Document Picture-in-Picture)으로 옮긴다.
+// 이 API가 있는 브라우저(PC의 Chrome·Edge·Firefox, HTTPS나 localhost)에서만 버튼을 보인다.
+// 같은 요소를 옮기므로 버튼과 표시는 그대로 동작한다. 소리 요소는 옮기지 않고 보이는 라디오 영상은 함께 옮긴다.
+// 작은 창을 닫으면(창 막대의 탭으로 돌아가기·닫기, 큰 창의 안내 막대) 재생 영역이 제자리(안내 막대 앞)로 돌아온다.
+// 큰 창이 안 보여도 작은 창이 열려 있으면 방송 정보를 계속 갱신한다(pageHidden).
+// ---------------------------------------------------------------------------
+
+const CAN_PIP = 'documentPictureInPicture' in window;
+const PIP_WIDTH = 520;
+const PIP_PAD = { block: 12, inline: 14 }; // style.css의 :root.is-pip .player-inner 여백
+const pip = { win: null, video: false, opening: false }; // 열린 작은 창, 창 높이가 영상용인지, 여는 중인지
+
+// 큰 창이 안 보이고 작은 창도 없을 때만 숨긴 것으로 본다.
+const pageHidden = () => document.hidden && !pip.win;
+
+// 재생 줄 높이 + 위아래 여백. 영상이면 폭에 맞춘 16:9 영상과 그 아래 간격(.video의 margin-bottom)을 더한다.
+function pipHeight(video, width) {
+  const row = els.playerRow.offsetHeight + PIP_PAD.block * 2;
+  return video ? row + Math.round(((width - PIP_PAD.inline * 2) * 9) / 16) + 12 : row;
+}
+
+function renderPipButton() {
+  els.pipBtn.hidden = !CAN_PIP || !state.station;
+}
+
+// 큰 창의 <html> 속성(화면 모드·테마 등)을 작은 창에 그대로 옮긴다.
+function syncPipRoot() {
+  if (!pip.win) return;
+  const root = pip.win.document.documentElement;
+  for (const { name } of [...root.attributes]) root.removeAttribute(name);
+  for (const { name, value } of document.documentElement.attributes) root.setAttribute(name, value);
+  root.classList.add('is-pip');
+}
+
+function pipStyles() {
+  return [...document.styleSheets]
+    .flatMap((sheet) => {
+      try {
+        return [...sheet.cssRules].map((rule) => rule.cssText);
+      } catch {
+        return []; // 읽을 수 없는 스타일시트(다른 출처)는 건너뛴다.
+      }
+    })
+    .join('\n');
+}
+
+async function openPip() {
+  if (pip.win || pip.opening) return; // 두 번 눌러도 한 번만 연다.
+  const video = !els.video.hidden;
+  let win;
+  pip.opening = true;
+  try {
+    win = await documentPictureInPicture.requestWindow({ width: PIP_WIDTH, height: pipHeight(video, PIP_WIDTH) });
+  } catch {
+    showToast('작은 창을 열지 못했습니다');
+    return;
+  } finally {
+    pip.opening = false;
+  }
+  pip.win = win;
+  pip.video = video;
+  const style = win.document.createElement('style');
+  style.textContent = pipStyles();
+  win.document.head.append(style);
+  syncPipRoot();
+  win.document.body.append(els.player);
+  els.pipNote.hidden = false;
+  win.addEventListener('pagehide', closedPip, { once: true });
+  renderFreq();
+}
+
+function closedPip() {
+  pip.win = null;
+  els.pipNote.before(els.player);
+  els.pipNote.hidden = true;
+  renderFreq();
+  if (document.hidden) onVisibilityChange(); // 큰 창이 숨어 있으면 갱신을 멈춘다.
+}
+
+// 작은 창에서 영상 ↔ 소리가 바뀌면 창 높이를 맞춘다. 사용자 동작 없이 불리면 브라우저가 막을 수 있는데,
+// 그때는 창 크기를 그대로 두고 영상이 남는 높이를 쓴다.
+function fitPip(video) {
+  if (!pip.win || pip.video === video) return;
+  pip.video = video;
+  try {
+    pip.win.resizeBy(0, pipHeight(video, pip.win.innerWidth) - pip.win.innerHeight);
+  } catch {
+    // 위와 같다.
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 이벤트 연결
 // ---------------------------------------------------------------------------
 
@@ -1286,6 +1386,9 @@ function bindEvents() {
   els.nowFreq.addEventListener('click', () => showToast(freqDetail(currentFreq()), 4000));
   els.sleepChip.addEventListener('click', () => showToast(els.sleepChip.title));
   els.songBtn.addEventListener('click', checkSong);
+  els.pipBtn.addEventListener('click', openPip);
+  els.pipBackBtn.addEventListener('click', () => pip.win?.close());
+  if (CAN_PIP) new MutationObserver(syncPipRoot).observe(document.documentElement, { attributes: true });
   els.nowProgram.addEventListener('click', (event) => {
     if (event.target.closest('.song-now, .program-now')) flipSongLine();
   });

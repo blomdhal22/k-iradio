@@ -433,7 +433,9 @@ footer {
 
 /* 보이는 라디오: 영상 아이콘(듣는 중) / 헤드폰 아이콘(영상 보는 중). 지금 곡 보기(음표)도 같은 선 그림. */
 .bora-btn svg,
-.song-btn svg {
+.song-btn svg,
+.pip-btn svg,
+.pip-note svg {
   width: 22px;
   height: 22px;
   fill: none;
@@ -443,9 +445,16 @@ footer {
   stroke-linejoin: round;
 }
 
-.bora-btn .fill {
+.bora-btn .fill,
+.pip-btn .fill,
+.pip-note .fill {
   fill: currentColor;
   stroke: none;
+}
+
+/* 작은 창 버튼: 볼륨 슬라이더 오른쪽. 슬라이더~아이콘을 음소거 아이콘~슬라이더(약 14px)와 같게 띄운다. */
+.pip-btn {
+  margin-left: 7px;
 }
 
 .bora-btn .icon-audio,
@@ -1122,6 +1131,84 @@ footer p {
   transform: translate(-50%, 0);
 }
 
+/* ---------- 작은 창(Document Picture-in-Picture, 04 ADR-37) ---------- */
+/* 큰 창: 재생 영역이 작은 창에 있는 동안 그 자리에 두는 안내 막대 */
+.pip-note .player-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.pip-back {
+  margin-left: auto;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .pip-back:hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--surface));
+  }
+}
+
+/* 작은 창: 재생 영역이 창을 채운다. 영상은 남는 높이를 쓰고, 없으면 재생 줄이 세로 가운데.
+   여백은 app.js의 PIP_PAD와 같아야 한다(창 높이 계산). */
+:root.is-pip,
+:root.is-pip body {
+  height: 100%;
+  overflow: hidden;
+}
+
+:root.is-pip .player {
+  position: relative;
+  height: 100%;
+  border-top: 0;
+  background: var(--surface);
+  backdrop-filter: none;
+}
+
+:root.is-pip .player-inner {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  max-width: none;
+  padding: 12px 14px;
+}
+
+:root.is-pip .video {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+}
+
+/* URL 복사·편성표 링크는 큰 창에서 쓴다(제목 자리를 지킨다). 되돌리기는 브라우저 창 막대의 버튼이 한다. */
+:root.is-pip .copy-btn,
+:root.is-pip .pip-btn {
+  display: none;
+}
+
+/* 알림은 창 위쪽 안에 띄운다 */
+:root.is-pip .toast {
+  top: 8px;
+  bottom: auto;
+  max-width: calc(100vw - 16px);
+  transform: translate(-50%, -8px);
+}
+
+:root.is-pip .toast.is-visible {
+  transform: translate(-50%, 0);
+}
+
 @media (max-width: 560px) {
   .topbar-inner,
   .player-inner,
@@ -1146,6 +1233,10 @@ footer p {
 /* 폰 폭: 권역 탭 자리를 지키려고 테마 스위치는 글자 없이, 채널명·프로그램·주파수 자리를 지키려고 볼륨은 음소거 버튼만 둔다(음량은 기기 버튼). */
 @media (max-width: 480px) {
   .volume input {
+    display: none;
+  }
+
+  .pip-btn {
     display: none;
   }
 

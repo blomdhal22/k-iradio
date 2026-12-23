@@ -17,7 +17,7 @@ npm start        # http://localhost:3000
   - 시작 메시지에 다른 기기에서 열 주소(`http://192.168.x.x:3000`)가 함께 나옵니다.
   - 방화벽(ufw)을 쓰면 포트를 열어야 합니다: `sudo ufw allow from 192.168.0.0/24 to any port 3000 proto tcp`
 - `FEATURE_NOW_PLAYING=off npm start`: 지금 프로그램 이름을 끕니다(기본 켬). 프로그램 이름은 재생을 시작할 때와 프로그램이 끝날 때만 새로 받습니다.
-- `FEATURE_SONG_INFO=off npm start`: 곡 정보(MBC)만 끕니다(기본 켬). 곡 정보는 재생 중 30초마다 요청이 생겨 Cloudflare 배포에서는 꺼 두었습니다(`wrangler.jsonc`의 `vars`, doc/12 §8.8).
+- `FEATURE_SONG_INFO=off npm start`: 곡 정보("지금 곡 보기" 아이콘, 13개 채널)만 끕니다(기본 켬). 아이콘을 누를 때만 방송사에 물어서 Cloudflare 배포에서도 켜 두었습니다(`wrangler.jsonc`의 `vars`, doc/12 §8.8).
 - 화면 위 오른쪽 끝(권역 탭 옆)의 버튼으로 라이트 모드와 다크 모드를 바꿉니다. 버튼에는 누르면 바뀔 모드가 보입니다. 고른 적이 없으면 OS 설정을 따릅니다.
 - 맨 오른쪽 ⋮ 메뉴에서 테마(파랑·오렌지)를 고르고, 페이지 주소를 공유합니다(휴대폰은 공유 창, PC는 주소 복사).
 

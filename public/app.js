@@ -41,6 +41,11 @@ const els = {
   moreMenu: document.getElementById('moreMenu'),
   themeItem: document.getElementById('themeItem'),
   themeMenu: document.getElementById('themeMenu'),
+  sleepItem: document.getElementById('sleepItem'),
+  sleepLeft: document.getElementById('sleepLeft'),
+  sleepMenu: document.getElementById('sleepMenu'),
+  sleepChip: document.getElementById('sleepChip'),
+  sleepChipText: document.getElementById('sleepChipText'),
   shareItem: document.getElementById('shareItem'),
 };
 
@@ -60,6 +65,9 @@ const state = {
   features: {}, // /api/stations의 features
   muted: false, // 음소거. 새로고침하면 풀린다(볼륨 값만 기억한다).
   lastVolume: 1, // 0이 아닌 마지막 볼륨(슬라이더 위치). 볼륨 0에서 음소거를 풀 때 되돌릴 값
+  sleepEnd: 0, // 수면 타이머가 정지할 시각(Date.now 기준). 0이면 꺼짐
+  sleepMinutes: 0, // 고른 수면 타이머 항목(분). 0이면 끄기
+  fade: 1, // 수면 타이머 끝의 소리 줄임 배율(볼륨 위치에 곱한다). 1이면 그대로
 };
 
 // ---------------------------------------------------------------------------
@@ -128,18 +136,22 @@ function bindThemeButton() {
 }
 
 // ---------------------------------------------------------------------------
-// 더 보기(⋮) 메뉴(위 막대 맨 오른쪽): [테마 ›] [페이지 공유]. 테마 줄은 하위 메뉴(파랑 / 오렌지)를 왼쪽에 펼친다.
+// 더 보기(⋮) 메뉴(위 막대 맨 오른쪽): [테마 ›] [수면 타이머 ›] [페이지 공유]. › 줄은 하위 메뉴를 왼쪽에 펼친다.
 // 테마(색 묶음)는 화면 모드(라이트 / 다크, 위)와 따로 정한다. 화면 모드는 바로 누를 수 있게 메뉴 밖 스위치로 둔다.
 // CSS의 기본 팔레트가 파랑이고, 다른 테마면 <html data-skin="orange">처럼 이름을 넣는다. 기본이면 속성을 지운다.
 // 저장된 값은 첫 화면 깜빡임을 막으려고 index.html <head>의 짧은 스크립트가 먼저 적용한다.
-// 키보드는 WAI-ARIA 메뉴 버튼 방식: ↑↓·Home·End로 옮기고, 테마 줄에서 Enter·Space·←·→로 하위 메뉴를 열고,
-// 하위 메뉴에서 Esc·←·→로 테마 줄로 돌아온다. Esc(위 메뉴)·Tab·바깥 누르기로 모두 닫는다.
+// 키보드는 WAI-ARIA 메뉴 버튼 방식: ↑↓·Home·End로 옮기고, › 줄에서 Enter·Space·←·→로 하위 메뉴를 열고,
+// 하위 메뉴에서 Esc·←·→로 그 줄로 돌아온다. Esc(위 메뉴)·Tab·바깥 누르기로 모두 닫는다.
 // ---------------------------------------------------------------------------
 
 const SKINS = ['blue', 'orange'];
 const DEFAULT_SKIN = 'blue';
 const SUBMENU_GAP = 4; // 위 메뉴와 하위 메뉴 사이(px)
-const SUBMENU_CLOSE_MS = 250; // 다른 줄에 마우스를 올린 뒤 하위 메뉴를 닫기까지. 대각선으로 옮겨 갈 틈을 준다.
+const SUBMENU_CLOSE_MS = 250; // 다른 줄에 마우스를 올린 뒤 하위 메뉴를 바꾸거나 닫기까지. 대각선으로 옮겨 갈 틈을 준다.
+const SUBMENUS = new Map([
+  [els.themeItem, els.themeMenu],
+  [els.sleepItem, els.sleepMenu],
+]); // › 줄 → 하위 메뉴
 
 // 저장된 테마. 고른 적이 없거나 모르는 값이면 기본(파랑).
 function savedSkin() {
@@ -190,47 +202,65 @@ function closeMenu(returnFocus) {
   if (returnFocus) els.moreBtn.focus();
 }
 
-// 하위 메뉴: 첫 줄이 테마 줄과 같은 높이, 위 메뉴 왼쪽에 둔다. 왼쪽 자리가 모자라면(좁은 폰) 화면 안으로 당겨 겹친다.
-function placeSubmenu() {
-  const sub = els.themeMenu;
+// 하위 메뉴: 첫 줄이 › 줄과 같은 높이, 위 메뉴 왼쪽에 둔다. 왼쪽 자리가 모자라면(좁은 폰) 화면 안으로 당겨 겹친다.
+function placeSubmenu(item, sub) {
   const inset = parseFloat(getComputedStyle(sub).paddingTop) + sub.clientTop;
-  sub.style.top = `${els.moreMenu.offsetTop + els.moreMenu.clientTop + els.themeItem.offsetTop - inset}px`;
+  sub.style.top = `${els.moreMenu.offsetTop + els.moreMenu.clientTop + item.offsetTop - inset}px`;
   const right = els.moreMenu.offsetWidth + SUBMENU_GAP;
   sub.style.right = `${right}px`;
   const overflow = 8 - sub.getBoundingClientRect().left;
   if (overflow > 0) sub.style.right = `${right - overflow}px`;
 }
 
+let openParent = null; // 하위 메뉴가 열린 › 줄
 let submenuCloseTimer = null;
 function cancelSubmenuClose() {
   clearTimeout(submenuCloseTimer);
   submenuCloseTimer = null;
 }
 
-// focusItem: 하위 메뉴의 고른 항목으로 포커스를 옮길지(마우스를 올려 열 때는 테마 줄에 둔다)
-function openSubmenu(focusItem) {
+// focusItem: 하위 메뉴의 고른 항목으로 포커스를 옮길지(마우스를 올려 열 때는 › 줄에 둔다). 쓸 수 없는 줄은 열지 않는다.
+function openSubmenu(item, focusItem) {
   cancelSubmenuClose();
-  if (els.themeMenu.hidden) {
-    els.themeMenu.hidden = false;
-    els.themeItem.setAttribute('aria-expanded', 'true');
-    placeSubmenu();
+  if (item.getAttribute('aria-disabled') === 'true') {
+    closeSubmenu(false);
+    return;
+  }
+  const sub = SUBMENUS.get(item);
+  if (openParent !== item) {
+    closeSubmenu(false);
+    openParent = item;
+    sub.hidden = false;
+    item.setAttribute('aria-expanded', 'true');
+    placeSubmenu(item, sub);
   }
   if (!focusItem) return;
-  const items = itemsOf(els.themeMenu);
-  (items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0]).focus();
+  const items = itemsOf(sub);
+  (items.find((i) => i.getAttribute('aria-checked') === 'true') ?? items[0]).focus();
 }
 
+// returnFocus: 닫은 뒤 › 줄로 포커스를 돌릴지
 function closeSubmenu(returnFocus) {
   cancelSubmenuClose();
-  if (els.themeMenu.hidden) return;
-  els.themeMenu.hidden = true;
-  els.themeItem.setAttribute('aria-expanded', 'false');
-  if (returnFocus) els.themeItem.focus();
+  if (!openParent) return;
+  const item = openParent;
+  openParent = null;
+  SUBMENUS.get(item).hidden = true;
+  item.setAttribute('aria-expanded', 'false');
+  if (returnFocus) item.focus();
+}
+
+// 다른 줄에 올린 뒤 SUBMENU_CLOSE_MS가 지나면: 지금 포커스된 줄이 › 줄이면 그 하위 메뉴로 바꾸고, 아니면 닫는다.
+function switchSubmenu() {
+  submenuCloseTimer = null;
+  const item = document.activeElement;
+  if (SUBMENUS.has(item)) openSubmenu(item, false);
+  else closeSubmenu(false);
 }
 
 function onMenuKeydown(event) {
   const menu = event.currentTarget;
-  const isSub = menu === els.themeMenu;
+  const isSub = menu !== els.moreMenu;
   const items = itemsOf(menu);
   const index = items.indexOf(document.activeElement);
   const moveTo = (i) => {
@@ -245,7 +275,7 @@ function onMenuKeydown(event) {
     case 'ArrowLeft':
     case 'ArrowRight':
       if (isSub) closeSubmenu(true);
-      else if (document.activeElement === els.themeItem) openSubmenu(true);
+      else if (SUBMENUS.has(document.activeElement)) openSubmenu(document.activeElement, true);
       else return;
       break;
     case 'Escape':
@@ -267,27 +297,33 @@ function bindMoreMenu() {
     openMenu(event.key === 'ArrowDown' ? 'first' : 'last');
   });
   els.moreMenu.addEventListener('keydown', onMenuKeydown);
-  els.themeMenu.addEventListener('keydown', onMenuKeydown);
 
-  // 마우스를 올린 줄로 포커스를 옮겨 강조 줄이 하나만 보이게 한다. 테마 줄에 올리면 하위 메뉴를 연다.
+  // 마우스를 올린 줄로 포커스를 옮겨 강조 줄이 하나만 보이게 한다. 하위 메뉴가 닫혀 있으면 › 줄에 올릴 때 바로 열고,
+  // 다른 하위 메뉴가 열려 있으면 SUBMENU_CLOSE_MS 뒤에 바꾼다(그 사이 열린 하위 메뉴로 들어가면 그대로).
   els.moreMenu.addEventListener('pointermove', (event) => {
     const item = event.target.closest('[role^="menuitem"]');
     if (!item) return;
     if (item !== document.activeElement) item.focus();
-    if (item === els.themeItem) openSubmenu(false);
-    else if (!els.themeMenu.hidden && !submenuCloseTimer) {
-      submenuCloseTimer = setTimeout(() => closeSubmenu(false), SUBMENU_CLOSE_MS);
-    }
+    if (item === openParent) cancelSubmenuClose();
+    else if (!openParent) {
+      if (SUBMENUS.has(item)) openSubmenu(item, false);
+    } else if (!submenuCloseTimer) submenuCloseTimer = setTimeout(switchSubmenu, SUBMENU_CLOSE_MS);
   });
-  els.themeMenu.addEventListener('pointermove', (event) => {
-    cancelSubmenuClose();
-    const item = event.target.closest('[role^="menuitem"]');
-    if (item && item !== document.activeElement) item.focus();
-  });
+  for (const sub of SUBMENUS.values()) {
+    sub.addEventListener('keydown', onMenuKeydown);
+    sub.addEventListener('pointermove', (event) => {
+      cancelSubmenuClose();
+      const item = event.target.closest('[role^="menuitem"]');
+      if (item && item !== document.activeElement) item.focus();
+    });
+  }
 
   els.moreMenu.addEventListener('click', (event) => {
     const item = event.target.closest('[role^="menuitem"]');
-    if (item === els.themeItem) openSubmenu(true);
+    if (item?.getAttribute('aria-disabled') === 'true') {
+      closeSubmenu(false);
+      showToast(item.title); // 터치에는 툴팁이 없다
+    } else if (SUBMENUS.has(item)) openSubmenu(item, true);
     else if (item === els.shareItem) {
       closeMenu(true);
       sharePage();
@@ -299,6 +335,12 @@ function bindMoreMenu() {
     closeMenu(true);
     save(STORAGE_KEYS.skin, item.dataset.value);
     applySkin();
+  });
+  els.sleepMenu.addEventListener('click', (event) => {
+    const item = event.target.closest('[data-minutes]');
+    if (!item) return;
+    closeMenu(true);
+    setSleep(Number(item.dataset.minutes), item.textContent);
   });
   document.addEventListener('pointerdown', (event) => {
     if (!event.target.closest('.more')) closeMenu(false);
@@ -357,7 +399,10 @@ const PHASE_TEXT = {
 
 function setPhase(phase, message) {
   state.phase = phase;
-  if (phase === 'idle' || phase === 'stopped' || phase === 'error') stopNowPlaying();
+  if (phase === 'idle' || phase === 'stopped' || phase === 'error') {
+    stopNowPlaying();
+    clearSleep(); // 수면 타이머는 재생 중에만 센다
+  }
   els.nowStatus.textContent = message ?? (phase === 'playing' && state.bora ? '보이는 라디오 재생 중' : PHASE_TEXT[phase]);
   els.nowStatus.classList.toggle('is-playing', phase === 'playing');
   els.nowStatus.classList.toggle('is-error', phase === 'error');
@@ -389,15 +434,19 @@ function freqDetail(list) {
     .join(' · ');
 }
 
-// 상태 뒤에 주파수를 붙인다. 한 줄에 들어가는 가장 긴 문구를 쓰고, 다 안 들어가거나 오류일 때는 숨긴다.
+// 상태 뒤에 수면 타이머 남은 시간과 주파수를 붙인다. 남은 시간은 한 줄에 안 들어가면 숨긴다(320px의 보이는 라디오).
+// 주파수는 남은 자리에 들어가는 가장 긴 문구를 쓰고, 다 안 들어가거나 오류일 때는 숨긴다.
 function renderFreq() {
+  const metaRight = () => els.nowMeta.getBoundingClientRect().right;
+  els.sleepChip.hidden = !els.sleepChipText.textContent;
+  if (!els.sleepChip.hidden && els.sleepChip.getBoundingClientRect().right > metaRight()) els.sleepChip.hidden = true;
   const list = currentFreq();
   els.nowFreq.hidden = list.length === 0 || state.phase === 'error';
   if (els.nowFreq.hidden) return;
   els.nowFreq.title = freqDetail(list);
   const fits = (text) => {
     els.nowFreq.textContent = text;
-    return els.nowFreq.getBoundingClientRect().right <= els.nowMeta.getBoundingClientRect().right;
+    return els.nowFreq.getBoundingClientRect().right <= metaRight();
   };
   if (!freqTexts(list).some(fits)) els.nowFreq.hidden = true;
 }
@@ -413,6 +462,7 @@ function updateControls() {
   els.now.classList.toggle('is-empty', !station);
   els.nowTitle.textContent = station ? station.name : '채널을 선택해 주세요';
   renderNowPlaying(); // 채널이 바뀌면 둘째 줄(설명)도 바뀐다
+  renderSleep();
   renderFreq();
   document.title = station && state.phase !== 'idle' ? `${station.name} | k-iradio` : SITE_TITLE;
 
@@ -585,13 +635,15 @@ if (!CAN_SET_VOLUME) document.documentElement.classList.add('no-volume-control')
 const VOLUME_CURVE = 2;
 const volumeGain = (position) => position ** VOLUME_CURVE;
 const volumePosition = (gain) => Math.round(gain ** (1 / VOLUME_CURVE) * 100) / 100;
+// 미디어 요소에 넣는 배율: 슬라이더 위치에 수면 타이머의 소리 줄임(state.fade)을 곱한다.
+const mediaGain = () => volumeGain(Number(els.volume.value) * state.fade);
 
 // 볼륨과 음소거를 두 미디어 요소와 화면에 반영한다. 볼륨 0도 음소거 아이콘으로 보여 준다.
 function applyVolume() {
   const volume = Number(els.volume.value);
   const silent = state.muted || volume === 0;
   for (const media of [els.audio, els.video]) {
-    media.volume = volumeGain(volume);
+    media.volume = mediaGain();
     media.muted = state.muted;
   }
   const percent = `${Math.round(volume * 100)}%`;
@@ -980,16 +1032,113 @@ function onVisibilityChange() {
     // 갱신만 멈추고 보이던 정보는 그대로 둔다.
     clearTimeout(nowPlayingTimer);
     nowPlayingTimer = null;
-  } else if (nowPlayingPoll) {
-    clearTimeout(nowPlayingTimer);
-    nowPlayingPoll();
+  } else {
+    if (nowPlayingPoll) {
+      clearTimeout(nowPlayingTimer);
+      nowPlayingPoll();
+    }
+    if (state.sleepEnd) sleepTick(); // 숨긴 동안 타이머가 멈췄으면(휴대폰 잠금) 지금 시각으로 다시 잰다
   }
 }
 
-function stop() {
+function stop(message) {
   state.seq++;
   stopMedia();
-  setPhase('stopped');
+  setPhase('stopped', message);
+}
+
+// ---------------------------------------------------------------------------
+// 수면 타이머(⋮ › 수면 타이머): 고른 시간이 지나면 마지막 SLEEP_FADE_MS 동안 소리를 줄이고 정지한다.
+// 재생 중(연결 중 포함)에만 켤 수 있고, 채널을 바꿔도 이어서 센다. 정지·오류면 꺼진다(setPhase). 저장하지 않는다.
+// 남은 시간은 ⋮ 메뉴 줄과 상태 줄에 분 단위(올림)로 보인다. 상태 줄에 다 안 들어가면 숨긴다(renderFreq).
+// 숨긴 탭에서 타이머가 늦게 불려도 시각으로 다시 잰다.
+// 아이폰·아이패드는 페이지가 음량을 바꿀 수 없어(CAN_SET_VOLUME) 줄이지 않고 바로 정지한다.
+// ---------------------------------------------------------------------------
+
+const SLEEP_FADE_MS = 30_000;
+const SLEEP_FADE_STEP_MS = 250;
+const SLEEP_STOPPED_TEXT = '수면 타이머로 정지됨';
+let sleepTimer = null;
+
+// 남은 시간 글자: 분만 쓴다(올림). "28분", "90분". 세는 동안 단위가 바뀌지 않고 좁은 상태 줄에 들어간다.
+const sleepText = (ms) => `${Math.ceil(ms / 60_000)}분`;
+
+const clockText = (time) => {
+  const d = new Date(time);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+// 메뉴 줄(쓸 수 있는지, 남은 시간), 고른 항목(✓), 상태 줄의 남은 시간 글자(보일지는 renderFreq가 정한다)
+function renderSleep() {
+  const usable = isActive();
+  els.sleepItem.setAttribute('aria-disabled', String(!usable));
+  els.sleepItem.title = usable ? '' : '재생 중에 쓸 수 있습니다';
+  if (!usable && openParent === els.sleepItem) closeSubmenu(false);
+  for (const item of els.sleepMenu.querySelectorAll('[data-minutes]')) {
+    item.setAttribute('aria-checked', String(Number(item.dataset.minutes) === state.sleepMinutes));
+  }
+  const on = state.sleepEnd > 0;
+  els.sleepLeft.hidden = !on;
+  if (!on) {
+    els.sleepItem.removeAttribute('aria-label');
+    els.sleepChipText.textContent = '';
+    return;
+  }
+  const text = sleepText(state.sleepEnd - Date.now());
+  els.sleepLeft.textContent = text;
+  els.sleepChipText.textContent = text;
+  els.sleepItem.setAttribute('aria-label', `수면 타이머, ${text} 남음`);
+  els.sleepChip.setAttribute('aria-label', `수면 타이머 ${text} 남음`);
+  els.sleepChip.title = `${clockText(state.sleepEnd)}에 정지합니다`;
+}
+
+// minutes: 0이면 끈다. label: 고른 항목 글자("1시간 30분"). 같은 시간을 다시 고르면 처음부터 센다.
+function setSleep(minutes, label) {
+  state.sleepMinutes = minutes;
+  state.sleepEnd = minutes ? Date.now() + minutes * 60_000 : 0;
+  showToast(minutes ? `${label} 뒤에 정지합니다` : '수면 타이머를 껐습니다');
+  sleepTick();
+}
+
+// 남은 시간을 다시 재서 화면·소리를 맞추고, 다음에 바뀔 때(분이 바뀜, 줄이기 시작·단계, 끝)를 잡는다.
+function sleepTick() {
+  clearTimeout(sleepTimer);
+  sleepTimer = null;
+  if (!state.sleepEnd) {
+    clearSleep();
+    return;
+  }
+  const left = state.sleepEnd - Date.now();
+  if (left <= 0) {
+    stop(SLEEP_STOPPED_TEXT); // setPhase가 clearSleep을 부른다
+    return;
+  }
+  const fadeMs = CAN_SET_VOLUME ? SLEEP_FADE_MS : 0;
+  const fade = left < fadeMs ? left / fadeMs : 1;
+  if (fade !== state.fade) {
+    state.fade = fade;
+    applyVolume();
+  }
+  const shown = els.sleepChipText.textContent;
+  renderSleep();
+  if (els.sleepChipText.textContent !== shown) renderFreq(); // 글자 폭이 바뀌면 주파수 문구를 다시 고른다
+  const nextMinute = ((left - 1) % 60_000) + 1;
+  const next = left <= fadeMs ? Math.min(SLEEP_FADE_STEP_MS, left) : Math.min(nextMinute, left - fadeMs);
+  sleepTimer = setTimeout(sleepTick, next);
+}
+
+// 타이머를 끄고 소리 줄임을 되돌린다.
+function clearSleep() {
+  clearTimeout(sleepTimer);
+  sleepTimer = null;
+  state.sleepEnd = 0;
+  state.sleepMinutes = 0;
+  if (state.fade !== 1) {
+    state.fade = 1;
+    applyVolume();
+  }
+  renderSleep();
+  renderFreq();
 }
 
 // OS 미디어 컨트롤(잠금 화면 등)에 곡 → 프로그램 → 채널 이름 순으로 보여 준다.
@@ -1013,8 +1162,8 @@ function setupMediaSession() {
   if (!('mediaSession' in navigator)) return;
   const handlers = {
     play: () => state.station && !isActive() && tune(state.station, state.bora),
-    pause: stop,
-    stop,
+    pause: () => stop(),
+    stop: () => stop(),
   };
   for (const [action, handler] of Object.entries(handlers)) {
     try {
@@ -1094,7 +1243,7 @@ function bindEvents() {
   els.video.addEventListener('volumechange', () => {
     const { muted } = els.video;
     const volume = volumePosition(els.video.volume);
-    if (muted === state.muted && Math.abs(els.video.volume - volumeGain(Number(els.volume.value))) < 1e-6) return; // applyVolume이 바꾼 것
+    if (muted === state.muted && Math.abs(els.video.volume - mediaGain()) < 1e-6) return; // applyVolume이 바꾼 것
     state.muted = muted;
     els.volume.value = String(volume);
     if (volume > 0) state.lastVolume = volume;
@@ -1135,6 +1284,7 @@ function bindEvents() {
   });
 
   els.nowFreq.addEventListener('click', () => showToast(freqDetail(currentFreq()), 4000));
+  els.sleepChip.addEventListener('click', () => showToast(els.sleepChip.title));
   els.songBtn.addEventListener('click', checkSong);
   els.nowProgram.addEventListener('click', (event) => {
     if (event.target.closest('.song-now, .program-now')) flipSongLine();

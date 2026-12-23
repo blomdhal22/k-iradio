@@ -322,9 +322,35 @@ footer {
   cursor: pointer;
 }
 
-.now-status:not(:empty) + .now-freq::before {
+/* 수면 타이머 남은 시간: 상태와 주파수 사이. 켜진 설정이라 "재생 중"과 같은 강조 글자(04 ADR-36) */
+.now-sleep {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+  vertical-align: bottom;
+  cursor: pointer;
+}
+
+.now-sleep svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.now-status:not(:empty) + .now-sleep::before,
+.now-status:not(:empty) ~ .now-freq::before {
   content: '·';
   margin: 0 5px;
+  color: var(--muted);
 }
 
 .now-status.is-playing {
@@ -737,6 +763,7 @@ footer {
   color: var(--text);
   font-size: 14px;
   text-align: left;
+  white-space: nowrap;
 }
 
 .menu-item:focus {
@@ -793,6 +820,34 @@ footer {
   margin-left: auto;
   opacity: 0.6;
   stroke-width: 2.2;
+}
+
+/* 수면 타이머 줄 오른쪽의 남은 시간 */
+.menu-value {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.menu-item:focus .menu-value {
+  color: inherit;
+}
+
+.menu-value:not([hidden]) + .menu-chevron {
+  margin-left: 0;
+}
+
+/* 쓸 수 없는 줄(재생 중이 아닐 때 수면 타이머): 흐리게, 포커스는 강조색 대신 옅은 바탕 */
+.menu-item[aria-disabled='true'] {
+  color: color-mix(in srgb, var(--text) 40%, transparent);
+  cursor: default;
+}
+
+.more-menu .menu-item[aria-disabled='true']:focus {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: color-mix(in srgb, var(--text) 40%, transparent);
 }
 
 .menu-sep {

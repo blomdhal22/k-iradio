@@ -5,5 +5,6 @@ Allow: /
 Disallow: /api/stream/
 Disallow: /api/listen/
 Disallow: /api/nowplaying/
+Disallow: /api/song/
 
 Sitemap: https://k-iradio.dhal.kr/sitemap.xml

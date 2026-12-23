@@ -28,6 +28,7 @@ const els = {
   muteBtn: document.getElementById('muteBtn'),
   copyBtn: document.getElementById('copyBtn'),
   boraBtn: document.getElementById('boraBtn'),
+  songBtn: document.getElementById('songBtn'),
   audio: document.getElementById('audio'),
   video: document.getElementById('video'),
   regionTabs: document.getElementById('regionTabs'),
@@ -737,14 +738,15 @@ async function tune(station, bora = false, { retried = false, url: knownUrl } = 
 
 // ---------------------------------------------------------------------------
 // 방송 정보: 재생을 시작할 때와 프로그램이 끝날 때(program.secondsLeft 뒤) 묻는다.
-// 곡 정보 채널(hasSong)은 30초마다. 탭이 안 보이면 멈추고 다시 보이면 바로 묻는다.
+// 탭이 안 보이면 멈추고 다시 보이면 바로 묻는다.
 // 탭이 안 보이는 동안(다른 탭, 창 최소화, 화면 잠금)은 묻지 않고, 다시 보이면 바로 새로 받는다.
 // ---------------------------------------------------------------------------
 
 const PROGRAM_END_MARGIN_MS = 5_000; // 방송사 쪽 전환이 늦을 때를 위한 여유
 const PROGRAM_STALE_RETRY_MS = 60_000; // 끝난 프로그램이 또 오면
 const PROGRAM_UNKNOWN_RETRY_MS = 10 * 60_000; // 끝 시각을 모르거나 실패하면
-const SONG_INTERVAL_MS = 30_000;
+const SONG_SHOW_MS = 3 * 60_000; // 곡 줄 보이는 시간
+const SONG_RECHECK_MS = 10_000; // 곡 다시 묻지 않는 시간
 
 const wantsNowPlaying = (station) =>
   Boolean(station?.hasNowPlaying || (station?.hasBora && state.features.nowPlaying));
@@ -757,41 +759,145 @@ function nextNowPlayingDelay(station, info) {
   if (typeof left !== 'number') delay = PROGRAM_UNKNOWN_RETRY_MS;
   else if (left <= 0) delay = PROGRAM_STALE_RETRY_MS;
   else delay = left * 1000 + PROGRAM_END_MARGIN_MS;
-  return station.hasSong ? Math.min(delay, SONG_INTERVAL_MS) : delay;
+  return delay;
 }
 
 let nowPlayingTimer = null;
 let nowPlayingPoll = null; // 지금 채널의 갱신 함수. 탭이 다시 보이면 이어서 부른다.
+let songView = null; // 받아 둔 곡(3분) { stationId, text, flipped }. flipped면 둘째 줄은 프로그램 쪽
+let songTimer = null; // 곡 줄을 끝내는 타이머
+let songChecking = null; // /api/song을 묻는 중인 채널 id, 아니면 null
+let lastSong = null; // { stationId, at, result } 마지막 요청. result: 곡 글자 | null(곡 없음) | false(실패)
 
-// 둘째 줄은 늘 자리를 둔다(재생 영역 높이 고정, 04 ADR-29). 프로그램(· ♪ 곡) → 채널 설명(흐리게) → 빈 줄.
+function clearSongView() {
+  clearTimeout(songTimer);
+  songTimer = null;
+  songView = null;
+}
+
+// 지금 곡 보기 아이콘(04 ADR-33). 누를 수 있으면 보통 색, 아니면 비활성. 곡 정보를 끈 서버면 숨긴다.
+function renderSongButton() {
+  const { station } = state;
+  els.songBtn.hidden = !station || !state.features.song;
+  if (els.songBtn.hidden) return;
+  let label = '지금 나오는 곡 보기';
+  if (songChecking) label = '곡 확인 중';
+  else if (!station.hasSong) label = '곡 정보를 주지 않는 채널입니다';
+  else if (!isActive()) label = '재생 중에 볼 수 있습니다';
+  els.songBtn.disabled = label !== '지금 나오는 곡 보기';
+  els.songBtn.setAttribute('aria-label', label);
+  els.songBtn.title = label;
+}
+
+// 둘째 줄은 늘 자리를 둔다(재생 영역 높이 고정, 04 ADR-29). 곡 줄 → 확인 중 → 프로그램 → 설명.
+// 받아 둔 곡이 있으면 곡 줄과 프로그램 줄 모두 누르는 버튼이다(07 §4).
 function renderNowPlaying() {
+  renderSongButton();
   const { station, nowPlaying } = state;
-  const { program, song } = nowPlaying && nowPlaying.stationId === station?.id ? nowPlaying : {};
-  const programText = program ? [program.title, program.host].filter(Boolean).join(' · ') : '';
   const line = els.nowProgram;
-  const fallback = !programText && !song;
-  line.classList.toggle('is-desc', fallback);
-  if (fallback) {
-    line.textContent = station ? station.desc ?? '' : '방송을 누르면 바로 재생됩니다';
+  line.className = 'now-program';
+  const held = Boolean(songView && songView.stationId === station?.id && isActive());
+  if (held && !songView.flipped) {
+    const text = songView.text;
+    const button = document.createElement('button');
+    button.className = 'song-now';
+    button.type = 'button';
+    button.textContent = '♪ ' + text;
+    button.title = '♪ ' + text + String.fromCharCode(10) + '누르면 프로그램 이름';
+    button.setAttribute('aria-label', '지금 곡 ' + text + ', 누르면 프로그램 이름 보기');
+    line.replaceChildren(button);
     line.title = '';
     return;
   }
-  line.replaceChildren(programText);
-  if (song) {
-    const songEl = document.createElement('span');
-    songEl.className = 'now-song';
-    songEl.textContent = `${programText ? ' · ' : ''}♪ ${song}`;
-    line.append(songEl);
+  if (songChecking && songChecking === station?.id && isActive()) {
+    line.classList.add('is-checking');
+    line.textContent = '♪ 확인 중…';
+    line.title = '';
+    return;
   }
+  const { program } = nowPlaying && nowPlaying.stationId === station?.id ? nowPlaying : {};
+  const programText = program ? [program.title, program.host].filter(Boolean).join(' · ') : '';
+  const fallback = !programText;
+  const text = fallback ? (station ? station.desc ?? '' : '방송을 누르면 바로 재생됩니다') : programText;
   const time = program?.start && program?.end ? ` (${program.start}~${program.end})` : '';
-  line.title = [programText && programText + time, song && `♪ ${song}`].filter(Boolean).join('\n');
+  line.classList.toggle('is-desc', fallback);
+  if (held) {
+    const button = document.createElement('button');
+    button.className = 'program-now';
+    button.type = 'button';
+    button.textContent = text;
+    button.title = text + time + String.fromCharCode(10) + '누르면 지금 곡';
+    button.setAttribute('aria-label', text + ', 누르면 지금 곡 보기');
+    line.replaceChildren(button);
+    line.title = '';
+    return;
+  }
+  line.textContent = text;
+  line.title = programText ? programText + time : '';
+}
+
+// 받아 둔 곡이 있으면 둘째 줄을 누를 때마다 곡 ↔ 프로그램. 묻지 않고 3분도 새로 세지 않는다.
+function flipSongLine() {
+  if (!songView) return;
+  songView.flipped = !songView.flipped;
+  renderNowPlaying();
+  updateMediaSession();
+}
+
+function showSongResult(result, fresh) {
+  if (typeof result === 'string' && (fresh || !songView)) {
+    clearSongView();
+    songView = { stationId: state.station.id, text: result, flipped: false };
+    songTimer = setTimeout(() => {
+      songView = null;
+      songTimer = null;
+      renderNowPlaying();
+      updateMediaSession();
+    }, SONG_SHOW_MS);
+  } else if (typeof result === 'string') {
+    songView.flipped = false; // 프로그램 쪽에 넘겨 둔 곡을 다시 보인다
+  }
+  if (result === null) {
+    showToast('지금 나오는 곡 정보가 없습니다');
+  } else if (result === false) {
+    showToast('곡 정보를 가져오지 못했습니다');
+  }
+  renderNowPlaying();
+  updateMediaSession();
+}
+
+async function checkSong() {
+  const station = state.station;
+  if (!station?.hasSong || songChecking || !isActive()) return;
+  if (lastSong && lastSong.stationId === station.id && Date.now() - lastSong.at < SONG_RECHECK_MS) {
+    showSongResult(lastSong.result, false);
+    return;
+  }
+  clearSongView();
+  songChecking = station.id;
+  const at = Date.now();
+  renderNowPlaying();
+  updateMediaSession();
+  let result;
+  try {
+    const res = await fetch('/api/song/' + encodeURIComponent(station.id));
+    result = res.ok ? ((await res.json()).song ?? null) : false;
+  } catch {
+    result = false;
+  }
+  songChecking = null;
+  lastSong = { stationId: station.id, at, result };
+  if (state.station?.id !== station.id || !isActive()) {
+    renderNowPlaying();
+    return;
+  }
+  showSongResult(result, true);
 }
 
 let boraChecking = false; // 전환 버튼을 눌러 영상 주소를 받는 중
 
-// 아이콘은 바꿀 쪽을 보인다(듣는 중이면 영상, 영상이면 소리). 영상이 나오는 동안은 강조색:
-// 듣는 중 영상이 방송 중이거나, 보이는 라디오를 재생 중일 때. 안 나오는 시간이나 보이는 라디오가
-// 없는 채널이면 비활성(04 ADR-22·ADR-28).
+// 아이콘은 바꿀 쪽을 보인다(듣는 중이면 영상, 영상이면 소리). 안 나오는 시간이나 보이는 라디오가
+// 없는 채널이면 비활성, 아니면 보통 색. 강조색은 쓰지 않는다(04 ADR-22·ADR-28·ADR-33).
 function renderBoraButton() {
   const { station, nowPlaying } = state;
   if (!station) return;
@@ -804,7 +910,6 @@ function renderBoraButton() {
     : known ? '지금은 보이는 라디오 방송 시간이 아닙니다'
     : '보이는 라디오로 전환';
   els.boraBtn.classList.toggle('is-video', state.bora || Boolean(station.video));
-  els.boraBtn.classList.toggle('is-on-air', station.hasBora && ((state.bora && isActive()) || (known && onAir)));
   els.boraBtn.disabled = !station.hasBora || boraChecking || (known && !onAir);
   els.boraBtn.setAttribute('aria-label', label);
   els.boraBtn.title = label;
@@ -814,7 +919,9 @@ function stopNowPlaying() {
   clearTimeout(nowPlayingTimer);
   nowPlayingTimer = null;
   nowPlayingPoll = null;
-  if (state.nowPlaying) {
+  const hadSong = songView !== null;
+  clearSongView();
+  if (state.nowPlaying || hadSong) {
     state.nowPlaying = null;
     renderNowPlaying();
     renderBoraButton();
@@ -829,6 +936,7 @@ function startNowPlaying() {
   const { station, seq } = state;
   // 같은 채널(보이는 라디오 전환, 재시도)이면 보이던 정보를 그대로 두고 새로 받는다.
   if (state.nowPlaying && state.nowPlaying.stationId !== station?.id) stopNowPlaying();
+  if (songView && songView.stationId !== station?.id) clearSongView();
   if (!wantsNowPlaying(station)) return;
 
   const poll = async () => {
@@ -883,8 +991,8 @@ function updateMediaSession() {
     navigator.mediaSession.metadata = null;
     return;
   }
+  const song = songView && songView.stationId === station.id && !songView.flipped ? songView.text : null;
   const program = state.nowPlaying?.program?.title;
-  const song = state.nowPlaying?.song;
   navigator.mediaSession.metadata = new MediaMetadata({
     title: song ?? program ?? station.name,
     artist: song || program ? [station.name, song && program].filter(Boolean).join(' · ') : station.group,
@@ -1018,6 +1126,10 @@ function bindEvents() {
   });
 
   els.nowFreq.addEventListener('click', () => showToast(freqDetail(currentFreq()), 4000));
+  els.songBtn.addEventListener('click', checkSong);
+  els.nowProgram.addEventListener('click', (event) => {
+    if (event.target.closest('.song-now, .program-now')) flipSongLine();
+  });
   new ResizeObserver(renderFreq).observe(els.nowMeta);
 
   for (const media of [els.audio, els.video]) {

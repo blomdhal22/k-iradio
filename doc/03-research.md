@@ -45,7 +45,7 @@
 | AFN | `https://np.tritondigital.com/public/nowplaying?mountName=...` | 응답은 오지만 비어 있음 |
 | WBS(Icecast) | `Icy-MetaData: 1` 요청 | `StreamTitle`이 비어 있음 |
 
-곡 정보는 MBC만 준다. KBS·SBS·CBS는 프로그램 이름까지만 확인했다.
+곡 정보는 MBC만 준다. KBS·SBS·CBS는 프로그램 이름까지만 확인했다. → 2026-12-22 KBS·SBS·CBS의 곡 정보도 찾았다(§2.11).
 
 ### 2.2 지역 MBC 라디오 편성표 (2026-12-14 조사)
 
@@ -154,6 +154,21 @@ SBS 라디오 페이지(`https://www.sbs.co.kr/radio`)의 채널은 파워FM·�
 - **단원FM**: 경기도 안산시 단원구의 공동체 라디오, FM 88.7MHz. 운영 법인은 `(사)안산공동체미디어`(공식 사이트 `dwfm.communityradio.kr` 방송국 소개 "(사)안산공동체미디어 상호문화도시 안산 단원FM88.7MHz"). 이 사이트는 공동체라디오 여러 곳(단원FM·전주FM·광주FM 등)이 함께 쓰는 `communityradio.kr` 플랫폼이다. 공식 듣기 주소는 `http://radiostream.communityradio.kr:80/dwfm1`(Icecast, https 없음)이고, 씨알의 `https://stream.cradio.kr/dwfm1`은 같은 마운트·같은 방송 정보(`icy-name: RadioBOSS Stream`, 128kbps)라 씨알 주소를 쓴다. 편성표는 게시판 글인데 방송국을 고른 세션이 있어야 목록이 나오고, 씨알도 편성을 꺼 두어 지금 프로그램은 보이지 않는다. 설명은 법인 이름 `안산공동체미디어`(운영자 결정).
 - **공동체라디오 13곳 추가**: 방송국 목록·주파수·가청권은 나무위키 `공동체 라디오`의 방송국 표와 한국공동체라디오방송협회 플랫폼(`fm.namhaefm.com/stations`, 24곳)을 맞춰 봤다. 스트림은 두 서버에서 고른다. 씨알(`stream.cradio.kr`, 플랫폼의 `streamUrl`과 같은 주소): 세종FM `sejongfm`, 옥천FM `obn`, 전주FM `jcfm1`(플랫폼의 `jcfm`은 404, 단원FM처럼 `communityradio.kr`의 마운트 이름), SCN성서FM `scnfm`, 대구동구FM `daegufm`, 연제FM `yeonjefm`. `icecast.radios.kr`(서대문FM과 같은 서버, 마운트 이름이 방송국 이름): 관악FM `gwanakfm`, GO구리FM `gurifm`, GBS고려방송 `crfm`(나무위키 GBS고려방송 문서의 듣기 링크 `crfm.radios.kr`), 순천FM `suncheonfm`, 영주FM `yeongjufm`, 상주FM `sangjufm`, 남해FM `namhaefm`. 이름은 나무위키 표의 이름(연제FM은 별칭 우리FM 대신, SCN 성서공동체FM은 플랫폼의 짧은 이름), 설명은 앞 5곳과 같은 `지역+공동체라디오`(GBS고려방송은 `고려인마을 공동체라디오`). 편성표는 보지 않아 지금 프로그램이 없다.
 - **넣지 않은 곳**: 금강FM(2026-08-20 방송 종료, 나무위키), 태백FM·영월FM·한밭FM·광주FM·성주FM(두 서버에 이름이 맞는 마운트가 없고, `icecast.radios.kr`의 `sjfm`·`medialife`는 어느 방송인지 모름), 허가를 반납한 연수공동체FM·인천FM·화성FM.
+
+### 2.11 지금 나오는 곡 (2026-12-22 조사)
+
+방송사 앱·웹 플레이어가 부르는 API를 찾아 직접 불러 확인했다(13:35~14:55 KST, 곡이 바뀌는 것까지 지켜봄). 스트림(HLS)에는 네 곳 모두 곡 정보가 없다(ID3에 `PRIV` 시각만, `#EXTINF` 제목 빈칸).
+
+| 방송사 | API | 쓸 것 | 채널 | CORS |
+|---|---|---|---|---|
+| MBC | `https://miniapi.imbc.com/music/somitem?rtype=jsonp&callback=cb` (§2.1) | `[{ Channel, RegDate, SomItem }]`. 곡이 최근에 등록된 채널만 들어 있다. `RegDate`는 등록(시작) 시각뿐이라 끝을 모른다 | 표준FM `STFM`, FM4U `FM4U`. 올댓뮤직 `CHAM`은 한 번도 나오지 않는다 | 없음(JSONP) |
+| SBS | `https://gorealrainteraction.radio.sbs.co.kr/simple/{powerfm\|lovefm\|gorealram}` | `data.playlist`의 `SONG_TITLE`, `ARTIST_NAME`, `START_TIME`·`END_TIME`(숫자 `YYYYMMDDHHmmss` KST), `DISPLAY_YN`. 곡이 나오는 동안 `END_TIME`이 지금+3초쯤으로 계속 밀리고, 곡이 끝나면 멈춘다. 공식 플레이어는 `END_TIME`이 30초 넘게 지나면 곡을 숨기고 60초마다 다시 묻는다 | 파워FM(S07), 러브FM(S08), 고릴라M(S19) | `*` |
+| KBS | `https://kong2017.kbs.co.kr/api/mobile/select_song_list?rtype=json&program_code={코드}` | `items[]`(최신 먼저)의 `song_title`, `artist`, `timestamp`(시작, `YYYYMMDDHHmmss` KST 문자열), `duration`(초, 문자열). 프로그램 코드는 §2.1 `onair_now`의 `schedules[0].program_code`. 곡이 시작되고 8~51초 뒤에 목록에 들어온다. 여러 코드를 한 번에 물으면 40개로 잘리고 순서가 섞이므로 지금 프로그램 하나만 묻는다 | 1·2·3라디오, 2FM, 한민족방송(21·22·23·25·26). 1FM(24)은 어느 날짜·코드로도 0건(선곡표는 게시판 글뿐) | 없음(JSONP 가능) |
+| CBS | `https://appradio.cbs.co.kr/50/01/InfoCache_OnAirSong.asp?ch={0\|1\|2}` | `{ CH, ChangeTC, PID, TITLE }`. `TITLE`은 `제목 - 가수` 한 줄이고 곡이 없으면(말, 광고) `""`. `ChangeTC`는 바뀐 시각(KST 자정부터 초), 실제 시작보다 5초쯤 늦다. 본문은 JSON인데 `content-type`이 `text/html`. CBS 레인보우 앱(`com.droid.artes`)의 문자열에서 찾았다 | ch 0 음악FM, 1 표준FM, 2 JOY4U(서울만, `station`은 무시된다) | `*` |
+
+- **스트림 지연**: HLS로 들으면 소리가 방송보다 20~40초 늦다. 그래서 곡이 끝난 뒤 60초까지는 지금 곡으로 본다(06 §10).
+- **다른 곳**: CBS `GetInfo_Song_List.asp?pid=&fetchDate=`(프로그램별 그날 곡 목록, 제목·가수 따로)와 SBS `apis.sbs.co.kr/radio-api/playlist/{vodId}/{YYYYMMDD}`(프로그램별 그날 목록)도 있다. 지금 곡은 위 API로 충분해 쓰지 않는다.
+- **실시간 곡 정보가 없는 곳**(같은 날 확인): TBN(프로그램별 선곡표 게시판, 곡마다 시각이 없고 방송 중인 프로그램은 아직 안 올라옴), KNN(뮤직클라우드 선곡표를 전날 미리 올림), UBC·TBC(편성표뿐), EBS(세계 음악 기행 선곡표 게시판뿐, 반디는 강좌). 지역민방이 SBS 프로그램을 중계하는 시간에는 SBS 곡 정보가 맞을 수 있으나 지역 광고·시간 차이가 있어 쓰지 않았다.
 
 ## 3. 실행 환경
 

@@ -45,11 +45,11 @@
     }
   ],
 
-  // 기능 스위치("on" | "off", src/api.js readFeatures). 곡 정보는 재생 중 30초마다 요청이 생겨 끈다.
+  // 기능 스위치("on" | "off", src/api.js readFeatures). 곡 정보는 사용자가 버튼을 누를 때만 묻는다(doc/04 ADR-33).
   // 로컬 Worker에서만 바꾸려면 .dev.vars에 적는다(예: FEATURE_SONG_INFO=on). doc/12 §8.8
   "vars": {
     "FEATURE_NOW_PLAYING": "on",
-    "FEATURE_SONG_INFO": "off"
+    "FEATURE_SONG_INFO": "on"
   },
 
   // Workers 로그(대시보드에서 console.error 출력과 CPU 시간 확인)

@@ -1,11 +1,10 @@
-// 지금 방송 중인 프로그램과 곡 정보
+// 지금 방송 중인 프로그램
 //
 // 채널의 meta가 { provider: '<이름>', ...옵션 } 형식이다.
-// 결과: { program: { title, host, start, end, secondsLeft } | null, song: string | null }
+// 결과: { program: { title, host, start, end, secondsLeft } | null }
 //   host         진행자 | null
 //   start, end   KST 'HH:MM'
 //   secondsLeft  끝날 때까지 남은 초. 끝났으면 0, 모르면 null
-//   song         방금 나온 곡 '제목 - 가수'. MBC 본사만, withSong일 때만
 //
 // 방송사 API 응답은 짧게 캐시해서, 여러 사람이 같은 채널을 들어도 방송사에 요청이 몰리지 않게 한다.
 
@@ -26,8 +25,8 @@ async function cached(url, ttlMs, parse) {
   return value;
 }
 
-// JSONP(cb(...))도 받는다.
-const cachedJson = (url, ttlMs) =>
+// JSONP(cb(...))도 받는다. 내보내서 §10.1이 같은 캐시를 쓴다.
+export const cachedJson = (url, ttlMs) =>
   cached(url, ttlMs, (text) => JSON.parse(text.trim().replace(/^[\w$]+\(([\s\S]*)\);?$/, '$1')));
 
 // '14000000'(HHMMSSff) 또는 '1400' → '14:00'
@@ -58,11 +57,6 @@ export function secondsLeft({ start, end }, now = new Date()) {
   return elapsed >= length ? 0 : length - elapsed;
 }
 
-export const hasSongInfo = (meta) => meta?.provider === 'mbc';
-
-// 곡 정보가 이보다 오래됐으면 지금 나오는 곡이 아니라고 보고 숨긴다.
-const SONG_MAX_AGE_MS = 10 * 60 * 1000;
-
 const PROVIDERS = {
   // KBS: 채널 코드와 지역국 코드(본사 00)로 지금 프로그램을 준다.
   async kbs({ code, local }) {
@@ -82,13 +76,10 @@ const PROVIDERS = {
     };
   },
 
-  // MBC 본사: 주간 편성표(요일·시각)에서 프로그램을, 곡 API에서 방금 나온 곡을 찾는다.
+  // MBC 본사: 주간 편성표(요일·시각)에서 프로그램을 찾는다.
   // channel = STFM | FM4U | CHAM
-  async mbc({ channel, withSong }) {
-    const [schedule, songs] = await Promise.all([
-      cachedJson('https://miniapi.imbc.com/Schedule/schedulelist', 60 * 60_000),
-      withSong ? cachedJson('https://miniapi.imbc.com/music/somitem?rtype=jsonp&callback=cb', 20_000) : [],
-    ]);
+  async mbc({ channel }) {
+    const schedule = await cachedJson('https://miniapi.imbc.com/Schedule/schedulelist', 60 * 60_000);
     const { day, hhmm } = kstParts();
     const now = hhmm.replace(':', '');
     const p = schedule.find((item) => {
@@ -96,14 +87,7 @@ const PROVIDERS = {
       const end = item.EndTime <= item.StartTime ? '2400' : item.EndTime; // 자정을 넘기는 프로그램
       return item.StartTime <= now && now < end;
     });
-
-    const s = songs.find((item) => item.Channel === channel);
-    const songAge = s ? Date.now() - new Date(`${s.RegDate.replace(' ', 'T')}+09:00`).getTime() : Infinity;
-
-    return {
-      program: p && { title: p.ProgramTitle?.trim(), host: null, start: toHhmm(p.StartTime), end: toHhmm(p.EndTime) },
-      song: songAge <= SONG_MAX_AGE_MS ? s.SomItem.replace(/^♬\s*/, '').trim() || null : null,
-    };
+    return { program: p && { title: p.ProgramTitle?.trim(), host: null, start: toHhmm(p.StartTime), end: toHhmm(p.EndTime) } };
   },
 
   // 홈페이지·앱의 편성표. format·url·body·channel은 schedule.js 참고
@@ -178,17 +162,15 @@ const PROVIDERS = {
   },
 };
 
-// withSong: 곡 정보도 줄지(FEATURE_SONG_INFO)
-export async function getNowPlaying(meta, { withSong = true } = {}) {
+export async function getNowPlaying(meta) {
   const provider = PROVIDERS[meta?.provider];
-  if (!provider) return { program: null, song: null };
-  const { program = null, song = null } = await provider({ ...meta, withSong });
+  if (!provider) return { program: null };
+  const { program = null } = await provider({ ...meta });
   return {
     program: program && {
       ...program,
       host: program.host && program.title?.includes(program.host) ? null : program.host, // 제목에 이미 있으면 뺀다
       secondsLeft: secondsLeft(program),
     },
-    song: withSong ? song : null,
   };
 }

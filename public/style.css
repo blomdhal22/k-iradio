@@ -274,10 +274,38 @@ footer {
   transform: translateY(calc(13px * 1.5 / 2));
 }
 
-/* 채널 설명과 곡은 흐리게 */
+/* 채널 설명과 곡 확인 중은 흐리게 */
 .now-program.is-desc,
-.now-song {
+.now-program.is-checking {
   color: var(--muted);
+}
+
+/* 곡 줄과 넘긴 프로그램 줄: 누르면 서로 바뀐다(04 ADR-33) */
+.song-now,
+.program-now {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* 넘긴 프로그램 줄은 둘째 줄 글자색 그대로(설명이면 흐리게) */
+.program-now {
+  color: inherit;
+}
+@media (hover: hover) {
+  .song-now:hover,
+  .program-now:hover {
+    text-decoration: underline;
+  }
 }
 
 .now-status {
@@ -377,8 +405,9 @@ footer {
   cursor: default;
 }
 
-/* 보이는 라디오: 영상 아이콘(듣는 중) / 음표 아이콘(영상 보는 중). 지금 영상이 나오면 강조색. */
-.bora-btn svg {
+/* 보이는 라디오: 영상 아이콘(듣는 중) / 헤드폰 아이콘(영상 보는 중). 지금 곡 보기(음표)도 같은 선 그림. */
+.bora-btn svg,
+.song-btn svg {
   width: 22px;
   height: 22px;
   fill: none;
@@ -400,11 +429,6 @@ footer {
 
 .bora-btn.is-video .icon-audio {
   display: block;
-}
-
-.bora-btn.is-on-air,
-.bora-btn.is-on-air:hover:not(:disabled) {
-  color: var(--accent-ink);
 }
 
 /* 글자는 넓은 화면에서만(아래 미디어 쿼리). 두 문구를 한 칸에 겹쳐 두어 전환해도 버튼 폭이 같다. */
@@ -441,6 +465,29 @@ footer {
 
   .bora-text {
     display: grid;
+  }
+}
+
+/* 지금 곡 보기: 글자는 768px 이상만(640px에서 붙이면 채널명 칸이 76px로 줄어든다). */
+.song-text {
+  display: none;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .song-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    padding: 0 11px 0 5px;
+    border-radius: 999px;
+  }
+
+  .song-text {
+    display: block;
   }
 }
 

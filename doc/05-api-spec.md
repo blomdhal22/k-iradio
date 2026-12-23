@@ -67,11 +67,11 @@ GET /api/stations
 | `stations[].regions` | string[] | 표시할 권역 id. `["*"]`는 모든 권역 |
 | `stations[].hasBora` | boolean | 보이는 라디오 지원 여부 |
 | `stations[].video` | boolean | 기본 소스가 영상 스트림인지 여부 |
-| `stations[].hasNowPlaying` | boolean | 지금 프로그램·곡 정보를 주는 채널인지 여부(§3). 방송 정보를 끈 서버(`FEATURE_NOW_PLAYING=off`)에서는 모두 `false`라 화면이 묻지 않는다 |
-| `stations[].hasSong` | boolean | 곡 정보를 주는 채널인지 여부(MBC 본사 3채널). 화면은 이 채널만 30초마다 묻는다. 곡 정보를 끈 서버(`FEATURE_SONG_INFO=off`, Cloudflare 배포)에서는 모두 `false` |
+| `stations[].hasNowPlaying` | boolean | 지금 프로그램 정보를 주는 채널인지 여부(§3). 방송 정보를 끈 서버(`FEATURE_NOW_PLAYING=off`)에서는 모두 `false`라 화면이 묻지 않는다 |
+| `stations[].hasSong` | boolean | 지금 나오는 곡을 주는 채널인지 여부(§3.1, 13개). 화면은 이 채널에서만 "지금 곡 보기" 아이콘을 누를 수 있게 한다. 곡 정보를 끈 서버(`FEATURE_SONG_INFO=off`)에서는 모두 `false` |
 | `stations[].httpOnly` | boolean | 방송사가 `http://` 주소만 주는 채널(18개). HTTPS 페이지에서는 브라우저가 막으므로 화면이 새 탭에서 `/api/listen/{id}`를 연다(§2.1, 07 §4) |
 | `features.nowPlaying` | boolean | 이 서버에서 방송 정보(§3)가 켜져 있는지. 기능 스위치 `FEATURE_NOW_PLAYING`(04 ADR-15). 로컬 Node 기본 `true`, Cloudflare 배포 `true`(2026-12-14부터) |
-| `features.song` | boolean | 곡 정보가 켜져 있는지. 기능 스위치 `FEATURE_SONG_INFO`(04 ADR-21). 로컬 Node 기본 `true`, Cloudflare 배포 `false` |
+| `features.song` | boolean | 곡 정보(§3.1)가 켜져 있는지. 기능 스위치 `FEATURE_SONG_INFO`(04 ADR-21·ADR-33). 로컬 Node 기본 `true`, Cloudflare 배포 `true`(2026-12-22부터, 그 전 `false`) |
 
 ## 2. 스트림 주소
 
@@ -149,7 +149,7 @@ $ curl -sI localhost:3000/api/listen/febc-seoul | grep -i location
 location: http://mlive2.febc.net:1935/live/seoulfm/playlist.m3u8
 ```
 
-## 3. 지금 프로그램·곡 정보
+## 3. 지금 프로그램
 
 ```
 GET /api/nowplaying/{id}
@@ -159,7 +159,7 @@ GET /api/nowplaying/{id}
 
 | 상태 | 본문 | 경우 |
 |---|---|---|
-| 200 | `{ "program": { "title", "host", "start", "end", "secondsLeft" } \| null, "song": string \| null, "bora": boolean \| null }` | 성공. 정보가 없는 채널은 모두 `null` |
+| 200 | `{ "program": { "title", "host", "start", "end", "secondsLeft" } \| null, "bora": boolean \| null }` | 성공. 정보가 없는 채널은 모두 `null`. 곡은 §3.1(2026-12-22까지는 `song`도 있었다) |
 | 404 | `{ "error": "없는 채널입니다." }` | 없는 id |
 | 404 | `{ "error": "이 서버는 방송 정보를 제공하지 않습니다." }` | 방송 정보를 끈 서버(`FEATURE_NOW_PLAYING=off`, Cloudflare 배포). 방송사에 묻지 않는다 |
 | 502 | `{ "error": "방송 정보를 가져오지 못했습니다." }` | 방송사 API 오류. 서버 콘솔에 `[nowplaying] {id}: {원인}` |
@@ -167,15 +167,44 @@ GET /api/nowplaying/{id}
 - `host`는 진행자(모르면 `null`), `start`·`end`는 `HH:MM`(KST).
 - `secondsLeft`는 프로그램이 끝날 때까지 남은 초(서버 시계 기준). 이미 끝났으면 `0`, 끝 시각을 모르면 `null`. 자정을 넘기는 프로그램(`23:00`~`01:00`, 끝 `25:00`)도 계산한다.
 - `bora`는 보이는 라디오가 지금 나오는지(`true`·`false`). 보이는 라디오가 없는 채널이거나 확인하지 못하면 `null`. 확인은 `/api/stream/{id}?bora=1`과 같고 결과를 30초 함께 쓴다(04 ADR-22).
-- `song`은 방금 나온 곡 `제목 - 가수`. MBC 본사 표준FM·FM4U만 준다. 등록된 지 10분이 넘은 곡은 지금 곡이 아니라고 보고 `null`. 곡 정보를 끈 서버(`FEATURE_SONG_INFO=off`, Cloudflare 배포)는 늘 `null`이고 MBC 곡 API를 부르지 않는다.
-- 방송사 응답은 짧게 캐시한다(프로그램 60초, MBC 곡 20초, MBC 주간 편성표 1시간, CBS 편성표는 하루). 화면은 재생을 시작할 때와 `secondsLeft` + 5초 뒤(프로그램이 바뀔 때) 다시 묻고, 곡 정보 채널(`hasSong`)은 30초마다 묻는다(07 §4, 04 ADR-21).
+- 방송사 응답은 짧게 캐시한다(프로그램 60초, MBC 주간 편성표 1시간, CBS 편성표는 하루). 화면은 재생을 시작할 때와 `secondsLeft` + 5초 뒤(프로그램이 바뀔 때) 다시 묻는다(07 §4, 04 ADR-21).
 
 ```
 $ curl -s localhost:3000/api/nowplaying/mbc-sfm
-{"program":{"title":"손태진의 트로트라디오","host":null,"start":"14:20","end":"16:00","secondsLeft":3540},"song":"99881234 - 나영","bora":false}
+{"program":{"title":"손태진의 트로트라디오","host":null,"start":"14:20","end":"16:00","secondsLeft":3540},"bora":false}
 
 $ curl -s localhost:3000/api/nowplaying/ytn
-{"program":null,"song":null,"bora":null}
+{"program":null,"bora":null}
+```
+
+## 3.1 지금 나오는 곡
+
+```
+GET /api/song/{id}
+```
+
+"지금 곡 보기" 아이콘을 누를 때만 부른다(04 ADR-33). 곡 정보를 주는 채널은 13개다(`hasSong`, 06 §10.1).
+
+### 응답
+
+| 상태 | 본문 | 경우 |
+|---|---|---|
+| 200 | `{ "song": "제목 - 가수" }` | 지금 곡이 있음 |
+| 200 | `{ "song": null }` | 지금 곡이 없음(말·광고 시간, 끝난 지 오래된 곡) |
+| 404 | `{ "error": "이 서버는 곡 정보를 제공하지 않습니다." }` | 곡 정보를 끈 서버(`FEATURE_SONG_INFO=off` 또는 `FEATURE_NOW_PLAYING=off`). 채널을 찾기 전에 답하고 방송사에 묻지 않는다 |
+| 404 | `{ "error": "없는 채널입니다." }` | 없는 id |
+| 404 | `{ "error": "이 채널은 곡 정보를 제공하지 않습니다." }` | `hasSong`이 아닌 채널. 방송사에 묻지 않는다 |
+| 502 | `{ "error": "곡 정보를 가져오지 못했습니다." }` | 방송사 API 오류. 서버 콘솔에 `[song] {id}: {원인}` |
+
+- 판정 순서: 스위치 → 채널 → `hasSong` → 방송사.
+- 방송사 곡 응답은 10초 캐시한다(KBS 지금 프로그램 코드는 §3과 같은 60초 캐시를 함께 쓴다). 지금 곡인지의 규칙은 06 §10.1.
+- `public/robots.txt`에서 `/api/nowplaying`처럼 수집 제외한다.
+
+```
+$ curl -s localhost:3000/api/song/sbs-gorealra
+{"song":"NEVER EVER - ALL SAINTS"}
+$ curl -s localhost:3000/api/song/kbs-1fm
+{"error":"이 채널은 곡 정보를 제공하지 않습니다."}
 ```
 
 ## 4. hls.js 제공

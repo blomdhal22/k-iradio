@@ -19,7 +19,7 @@ npm start        # 실행 → http://localhost:3000
 | `PORT` | `PORT=8080 npm start` | 다른 포트로 실행 |
 | `HOST` | `HOST=0.0.0.0 npm start` | 같은 네트워크의 다른 기기(휴대폰 등)에서 `http://{PC의 IP}:3000`으로 접속. 쓰지 않을 때는 기본값(127.0.0.1)으로 되돌린다 |
 | `FEATURE_NOW_PLAYING` | `FEATURE_NOW_PLAYING=off npm start` | 지금 프로그램 이름을 끈다(기본 켬). 끄면 곡 정보도 꺼진다(§8.8) |
-| `FEATURE_SONG_INFO` | `FEATURE_SONG_INFO=off npm start` | 곡 정보만 끈다(기본 켬). Cloudflare 배포와 같은 동작을 보려면 이렇게 실행한다(§8.8) |
+| `FEATURE_SONG_INFO` | `FEATURE_SONG_INFO=off npm start` | 곡 정보("지금 곡 보기" 아이콘)만 끈다(기본 켬, Cloudflare 배포도 켬, §8.8) |
 
 ### 같은 네트워크의 다른 기기에서 접속
 
@@ -271,7 +271,7 @@ git merge main
 
 | 항목 | 한도 | 이 앱 |
 |---|---|---|
-| Worker 요청 | 하루 10만 건(UTC 0시 = KST 09:00에 초기화). 넘어도 요금은 나가지 않고 API가 멈춘다 | `/api/*`만. 정적 파일은 무료·무제한. 배포에서는 페이지를 열 때 1건 + 채널을 고를 때 1건 + 방송 정보 채널을 들을 때 1시간에 2~3건 정도. 곡 정보(30초마다)는 끔(§8.8) |
+| Worker 요청 | 하루 10만 건(UTC 0시 = KST 09:00에 초기화). 넘어도 요금은 나가지 않고 API가 멈춘다 | `/api/*`만. 정적 파일은 무료·무제한. 배포에서는 페이지를 열 때 1건 + 채널을 고를 때 1건 + 방송 정보 채널을 들을 때 1시간에 2~3건 정도 + "지금 곡 보기"를 누를 때 1건(같은 채널 10초에 한 번까지, §8.8) |
 | CPU 시간 | 요청당 10ms(방송사 응답을 기다리는 시간은 포함 안 됨) | 대부분 1ms 안팎. CBS 편성표 첫 해석만 수 ms(R-15) |
 | 외부 요청 | 요청당 50개 | 최대 5개 안팎(MBC 보이는 라디오: 편성·주소 API, HTTP 재시도, 영상 확인) |
 | KV | 읽기 하루 10만, 쓰기 하루 1,000 | 쓰기 설계상 최대 약 260번(06 §7) |
@@ -284,18 +284,18 @@ C의 `#ifdef`처럼 실행 환경마다 기능을 켜고 끈다(04 ADR-15). 값�
 | 스위치 | 기능 | 로컬 Node(`npm start`) | 로컬 Worker(`npm run cf:dev`) | Cloudflare 배포 |
 |---|---|---|---|---|
 | `FEATURE_NOW_PLAYING` | 지금 프로그램 이름(재생 시작과 프로그램이 끝날 때 요청, 1시간에 2~3건) | 켬(환경 변수로 끔) | 켬(`wrangler.jsonc`) | 켬(`wrangler.jsonc`, 2026-12-14부터) |
-| `FEATURE_SONG_INFO` | 방금 나온 곡(MBC 본사 3채널, 재생 중 30초마다 요청). `FEATURE_NOW_PLAYING`이 꺼지면 함께 꺼짐 | 켬(환경 변수로 끔) | 끔(`wrangler.jsonc`) | 끔(`wrangler.jsonc`) |
+| `FEATURE_SONG_INFO` | 지금 나오는 곡(13개 채널, "지금 곡 보기"를 누를 때 `/api/song` 1건, 04 ADR-33). `FEATURE_NOW_PLAYING`이 꺼지면 함께 꺼짐 | 켬(환경 변수로 끔) | 켬(`wrangler.jsonc`) | 켬(`wrangler.jsonc`, 2026-12-22부터. 그 전 끔) |
 
-- **배포에서 켜고 끄기**: `wrangler.jsonc`의 `"vars": { "FEATURE_NOW_PLAYING": "on", "FEATURE_SONG_INFO": "off" }`에서 값을 바꿔 push한다. 곡 정보를 켜면 재생 중 30초마다 요청이 생겨 하루 한도에 가까워질 수 있다(11 R-16). 대시보드(Settings → Variables and secrets)에서 바꾼 값은 다음 배포 때 이 파일 값으로 돌아간다.
-- **로컬 Worker에서만 바꿔 보기**: 프로젝트 폴더에 `.dev.vars` 파일을 만들고 `FEATURE_SONG_INFO=on`처럼 적은 뒤 `npm run cf:dev`(이 파일은 커밋되지 않는다).
+- **배포에서 켜고 끄기**: `wrangler.jsonc`의 `"vars": { "FEATURE_NOW_PLAYING": "on", "FEATURE_SONG_INFO": "on" }`에서 값을 바꿔 push한다. 하루 한도(11 R-16)에 가까워지면 `FEATURE_SONG_INFO`를 `off`로 바꿔 버튼을 없앤다. 대시보드(Settings → Variables and secrets)에서 바꾼 값은 다음 배포 때 이 파일 값으로 돌아간다.
+- **로컬 Worker에서만 바꿔 보기**: 프로젝트 폴더에 `.dev.vars` 파일을 만들고 `FEATURE_SONG_INFO=off`처럼 적은 뒤 `npm run cf:dev`(이 파일은 커밋되지 않는다).
 - **지금 값 확인**:
 
   ```bash
-  curl -s $APP/api/stations | jq .features        # {"nowPlaying": true, "song": false}
+  curl -s $APP/api/stations | jq .features        # {"nowPlaying": true, "song": true}
   ```
 
 - `FEATURE_NOW_PLAYING`이 꺼져 있으면 화면은 방송 정보를 묻지 않고, 직접 `/api/nowplaying/{id}`를 불러도 방송사에 묻지 않고 404를 준다.
-- `FEATURE_SONG_INFO`가 꺼져 있으면 `/api/nowplaying`의 `song`은 늘 `null`이고 MBC 곡 API를 부르지 않는다. 화면은 30초마다 묻지 않고 프로그램이 끝날 때만 묻는다.
+- `FEATURE_SONG_INFO`가 꺼져 있으면 `/api/stations`의 `hasSong`이 모두 `false`라 "지금 곡 보기" 아이콘이 없고, 직접 `/api/song/{id}`를 불러도 방송사에 묻지 않고 404를 준다.
 
 ### 8.9 자체 도메인 (2026-12-11 추가)
 

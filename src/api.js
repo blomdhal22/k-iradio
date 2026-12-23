@@ -11,7 +11,8 @@ import { REGIONS } from './regions.js';
 import { STATIONS, findStation } from './stations.js';
 import { resolveSource, resolveVideoSource, isDynamic, cacheTtlMs, OffAirError } from './resolvers.js';
 import { TtlCache } from './cache.js';
-import { getNowPlaying, hasSongInfo } from './nowplaying.js';
+import { getNowPlaying } from './nowplaying.js';
+import { getSong, hasSongInfo } from './song.js';
 
 // fresh=1(주소를 새로 받아 달라는 요청)이 와도, 그 채널 주소를 받은 지 1분이 안 됐으면 방금 받은 주소를 준다.
 // 재생 실패 뒤 한 번 다시 시도하는 원래 용도에는 지장이 없고, 같은 요청을 되풀이해서
@@ -25,7 +26,7 @@ const videoCache = new TtlCache(VIDEO_CACHE_MS); // 키 → { url } | { offAir: 
 
 // 기능 스위치(배포마다 켜고 끄는 #ifdef). 값은 on(기본) | off. get(name) → 문자열 | undefined
 //   FEATURE_NOW_PLAYING  프로그램 이름(/api/nowplaying)
-//   FEATURE_SONG_INFO    곡 정보(MBC). FEATURE_NOW_PLAYING이 꺼지면 함께 꺼진다
+//   FEATURE_SONG_INFO    곡 정보(/api/song, 13개 채널). FEATURE_NOW_PLAYING이 꺼지면 함께 꺼진다
 export function readFeatures(get) {
   const isOn = (name) => !/^(off|false|0)$/i.test(String(get(name) ?? '').trim());
   const nowPlaying = isOn('FEATURE_NOW_PLAYING');
@@ -165,18 +166,31 @@ async function boraOnAir(station) {
   }
 }
 
-async function handleNowPlaying(id, features) {
+async function handleNowPlaying(id) {
   const station = findStation(id);
   if (!station) return json(404, { error: '없는 채널입니다.' });
   try {
     const [info, bora] = await Promise.all([
-      getNowPlaying(station.meta, { withSong: features.song }),
+      getNowPlaying(station.meta),
       boraOnAir(station),
     ]);
     return json(200, { ...info, bora });
   } catch (err) {
     console.error(`[nowplaying] ${id}: ${err.message}`);
     return json(502, { error: '방송 정보를 가져오지 못했습니다.' });
+  }
+}
+
+async function handleSong(id) {
+  const station = findStation(id);
+  if (!station) return json(404, { error: '없는 채널입니다.' });
+  if (!hasSongInfo(station.meta)) return json(404, { error: '이 채널은 곡 정보를 제공하지 않습니다.' });
+  try {
+    const song = await getSong(station.meta);
+    return json(200, { song });
+  } catch (err) {
+    console.error(`[song] ${id}: ${err.message}`);
+    return json(502, { error: '곡 정보를 가져오지 못했습니다.' });
   }
 }
 
@@ -202,7 +216,13 @@ export async function handleApi(request, { store, allowFresh = async () => true,
   if (nowMatch) {
     // 꺼져 있으면 방송사에 묻지 않고, 그런 API가 없는 것처럼 답한다.
     if (!features.nowPlaying) return json(404, { error: '이 서버는 방송 정보를 제공하지 않습니다.' });
-    return handleNowPlaying(nowMatch[1], features);
+    return handleNowPlaying(nowMatch[1]);
+  }
+
+  const songMatch = pathname.match(/^\/api\/song\/([\w-]+)$/);
+  if (songMatch) {
+    if (!features.song) return json(404, { error: '이 서버는 곡 정보를 제공하지 않습니다.' });
+    return handleSong(songMatch[1]);
   }
 
   return json(404, { error: '없는 API입니다.' });

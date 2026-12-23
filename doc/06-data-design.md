@@ -242,12 +242,12 @@ KST(UTC+9) 기준 오늘 날짜 `yymmdd`의 각 숫자를 아래 문자로 바�
 
 자세한 절차와 예시는 [12 운영·유지보수 가이드](12-operations-guide.md)를 따른다.
 
-## 10. 프로그램·곡 정보 제공자 (`src/nowplaying.js`)
+## 10. 프로그램 정보 제공자 (`src/nowplaying.js`)
 
 | 제공자 | 옵션 | 쓰는 채널 | 가져오는 것 | 캐시 |
 |---|---|---|---|---|
 | `kbs` | `code`(21~26, `wink11`, `I92`), `local`(본사 `00`, 지역국은 주소 코드 앞부분) | KBS 48개 전부 | 프로그램, 진행자, 시각 | 60초 |
-| `mbc` | `channel`(`STFM`·`FM4U`·`CHAM`) | `mbc-sfm`, `mbc-fm4u`, `mbc-chm` | 주간 편성표에서 KST 요일·시각으로 프로그램을 찾는다(끝 시각이 시작보다 작으면 자정까지). 곡 API에서 방금 나온 곡(10분 이내) | 편성표 1시간, 곡 20초 |
+| `mbc` | `channel`(`STFM`·`FM4U`·`CHAM`) | `mbc-sfm`, `mbc-fm4u`, `mbc-chm` | 주간 편성표에서 KST 요일·시각으로 프로그램을 찾는다(끝 시각이 시작보다 작으면 자정까지) | 편성표 1시간 |
 | `mbcBora` | 없음 | `mbc-bora` | 지금 영상이 나가는 프로그램 `제목 (채널)` | 없음 |
 | `sbs` | `channel`(`S07`·`S08`·`S19`) | `sbs-powerfm`, `sbs-lovefm`, `sbs-gorealra` | 프로그램, 시각. `guest_name`은 그날 출연자라 쓰지 않는다(`host`는 늘 `null`) | 60초 |
 | `tbn` | `area`(TBN 지역 코드, 03 §2.6) | TBN 13개 | 실시간 듣기 페이지 HTML의 프로그램, 진행자(`MC :`), 방송시간(끝 시각 있음). `24:00`은 `00:00` | 60초 |
@@ -255,9 +255,27 @@ KST(UTC+9) 기준 오늘 날짜 `yymmdd`의 각 숫자를 아래 문자로 바�
 | `cbs` | `channel`(`fm`·`musicfm`·`joy4u`) | `cbs-sfm`, `cbs-mfm`, `cbs-joy4u` | 하루 편성표에서 프로그램. 5분 뉴스·같은 제목은 `schedule`과 같은 규칙으로 합친다(`programAt`). 끝 `23:59`는 24:00 | KST 날짜 단위(`cbsBora`와 공유) |
 | `schedule` | `format`(`cms`·`pohang`·`chuncheon`·`gangneung`·`bis`·`tbc`·`kbc`·`ubc`·`tjb`·`cjb`·`jibs`·`ebs`·`cbsApp`·`wbs`·`bbs`·`cpbc`·`ytn`·`tbs`·`obs`·`ifm`·`kfn`·`gugak`·`arirang`·`befm`·`ggn`·`cradio`), `url`(`{date}`·`{ymd}`·`{y}`·`{m}`·`{d}`·`{weekday}` 자리), `body`(선택, JSON 본문. 있으면 POST, 같은 자리 표시), `channel`(선택, 한 표의 여러 채널 중 하나: 국악방송 `main`·`gj`·`dj`) | 69개: 종교 14개(WBS 5, BBS 5, CPBC 4), 보도·기타 9개(YTN, TBS FM, OBS, iFM, KFN, 국악방송 3, 마포FM), 외국어 4개(TBS eFM, 아리랑, 부산영어방송, 글로벌광주방송), 지역 MBC 8곳 16개(제주·여수·대전·광주·목포·포항·강원영동·춘천, `MBC_LOCALS`의 `schedule`), 지역민방 8개(KNN 2, UBC, TBC, KBC, TJB, CJB, JIBS), EBS 2개, CBS 지역 16개(CBS 앱 API, 지역국 번호는 03 §2.5) | 홈페이지·앱 편성표 HTML·JSON(`src/schedule.js`, 03 §2). 끝 시각은 다음 프로그램의 시작(편성표에 끝 시각이 있으면 그보다 늦지 않게). 5분 이하 토막(매시 뉴스)은 앞 프로그램에 붙이고, 같은 제목(`1,2부`·`(3부)`·`1~2부`는 뗌)은 합친다. `정파`(`정파1` 등)는 쉬는 시간. `(1부)(재)`는 `(재)`만 남긴다. 끝 시각 없는 마지막 항목은 최대 2시간. 05:00 전에는 전날 편성표(00:00 시작 형식 제외) | 주소·본문·채널·날짜별 1시간(빈 목록 10분) |
 
-- 결과 형식: `{ program: { title, host, start, end, secondsLeft } | null, song: string | null }`
+- 결과 형식: `{ program: { title, host, start, end, secondsLeft } | null }`. 곡은 §10.1(2026-12-22까지는 `song`도 여기서 줬다)
 - `secondsLeft`(끝날 때까지 남은 초)는 제공자가 아니라 `getNowPlaying`이 `start`·`end`로 계산한다(`secondsLeft()`). 화면은 이 시간이 지나면 다음 프로그램을 묻는다(04 ADR-21).
-- 곡 정보는 `mbc` 제공자만 준다(`hasSongInfo`). 곡 정보 스위치가 꺼져 있으면 곡 API를 부르지 않는다.
+- 응답 캐시 `cachedJson(url, ttlMs)`(JSONP `cb(...)`도 받음)는 내보내서 §10.1이 같은 캐시를 쓴다. 같은 주소·같은 TTL이면 캐시를 함께 쓴다(KBS `onair_now` 60초).
 - 진행자 이름이 제목에 이미 있으면(`2시의 데이트 안영미입니다` · 안영미) `host`를 뺀다.
 - `meta`가 없는 채널 38개(편성표가 이미지·PDF인 지역 MBC 7곳과 원주 16개, 손으로 만든 고정표뿐인 JTV·G1, 자료가 없는 AFN 3, 최신 편성표가 없는 성남FM, 편성표가 이미지인 서대문FM·수원FM, 편성표 게시판이 세션을 요구하는 단원FM, 편성표를 보지 않은 공동체라디오 13곳)는 둘 다 `null`이고, 화면은 그 자리에 채널 설명을 보인다(03 §2.2·§2.3·§2.9·§2.10, 04 ADR-29).
 - 새 방송사를 넣으려면 `PROVIDERS`에 함수를 추가하고 `stations.js`의 채널에 `meta`를 단다.
+
+### 10.1 지금 나오는 곡 (`src/song.js`)
+
+`/api/song/{id}`(05 §3.1)가 부른다. 채널의 `meta`(§10과 같은 것)로 방송사를 고른다. 출처는 03 §2.11.
+
+| 제공자 | 곡을 주는 채널(`hasSongInfo`) | 묻는 주소 | 해석 함수 | 지금 곡으로 보는 조건 | 보이는 글자 |
+|---|---|---|---|---|---|
+| `mbc` | `channel` `STFM`·`FM4U`(`mbc-sfm`, `mbc-fm4u`). `CHAM`은 아님 | `https://miniapi.imbc.com/music/somitem?rtype=jsonp&callback=cb` (모든 채널 한 번에) | `mbcSong(items, channel, now)` | 그 채널 항목이 있고 `now` − `RegDate`(`YYYY-MM-DD HH:mm:ss` KST)가 10분 이하(`MBC_SONG_MAX_AGE_MS`, 같으면 포함). 방송사 시계가 조금 빨라 `RegDate`가 `now`보다 뒤여도 곡 | `SomItem` 앞의 `♬`와 공백을 떼고 앞뒤 공백 정리. 빈 글자면 없음 |
+| `sbs` | 3개 모두(`S07` 파워FM, `S08` 러브FM, `S19` 고릴라M) | `https://gorealrainteraction.radio.sbs.co.kr/simple/{slug}`, slug는 S07 `powerfm`, S08 `lovefm`, S19 `gorealram` | `sbsSong(json, now)` | `json.data.playlist`가 있고, `DISPLAY_YN`이 `N`이 아니고, `now` ≤ `END_TIME` + 60초(`SONG_GRACE_SEC`) | `${SONG_TITLE} - ${ARTIST_NAME}`(각각 앞뒤 공백 정리). 제목이 비면 없음, 가수가 비면 제목만 |
+| `kbs` | `local` `00`이고 `code` `21`·`22`·`23`·`25`·`26`(`kbs-1radio`, `kbs-2radio`, `kbs-3radio`, `kbs-2fm`, `kbs-hanminjok`). 1FM(24)·KBS WORLD·지역국은 아님 | 1) §10 `kbs`와 같은 `onair_now` 주소(60초 캐시)에서 `[0].schedules[0].program_code` 2) `https://kong2017.kbs.co.kr/api/mobile/select_song_list?rtype=json&program_code={코드}`. 코드가 없으면 2)를 묻지 않고 없음 | `kbsSong(json, now)` | `json.items[0]`이 있고 `now` ≤ `timestamp` + `duration`초 + 60초 | `${song_title} - ${artist}`(sbs와 같은 규칙) |
+| `cbs` | 3개 모두(`channel` `fm`·`musicfm`·`joy4u` = `cbs-sfm`, `cbs-mfm`, `cbs-joy4u`). 지역 CBS(`schedule` 제공자)는 아님 | `https://appradio.cbs.co.kr/50/01/InfoCache_OnAirSong.asp?ch={n}`, n은 fm `1`, musicfm `0`, joy4u `2` | `cbsSong(json)` | `TITLE`이 앞뒤 공백을 뺀 뒤 비어 있지 않음 | `TITLE` 그대로(앞뒤 공백 정리, 이미 `제목 - 가수`) |
+
+- **시각**: SBS `END_TIME`(숫자)·KBS `timestamp`(문자열)는 `YYYYMMDDHHmmss` KST, MBC `RegDate`는 `YYYY-MM-DD HH:mm:ss` KST다. 모두 KST(UTC+9)로 읽어 `now`(`Date`)와 비교한다. 서버 시간대와 상관없어야 한다.
+- **여유 60초**: HLS로 들으면 소리가 방송보다 20~40초 늦어, 방송에서 곡이 막 끝나도 듣는 사람에게는 아직 나온다.
+- **해석 함수**는 네트워크 없이 시험할 수 있게 순수 함수로 내보낸다. 받은 값의 모양이 다르면(필드 없음, `null`, 배열·글자가 아닌 값) 예외 없이 `null`을 돌려준다. 시각·길이를 읽지 못하면 지금 곡이 아니다.
+- **`getSong(meta, now = new Date())`** → `Promise<string | null>`. 위 표의 주소를 `cachedJson`(§10)으로 10초(`SONG_CACHE_MS`) 캐시해 받고 해석 함수에 `now`를 넘긴다. `hasSongInfo(meta)`가 아니면 묻지 않고 `null`. 방송사 응답 오류(HTTP 오류, JSON 아님)는 예외로 올려 `/api/song`이 502로 답한다.
+- **`hasSongInfo(meta)`** → boolean. 위 표의 13개만 `true`. `/api/stations`의 `hasSong`이 이 값이다(스위치가 꺼지면 `false`).
+- 새 방송사를 넣으려면 해석 함수와 `getSong`의 분기, `hasSongInfo`의 조건을 더한다.

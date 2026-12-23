@@ -35,7 +35,7 @@ export function readFeatures(get) {
 const ALL_FEATURES = readFeatures(() => undefined);
 
 // 클라이언트에는 스트림 URL을 빼고 목록에 필요한 정보만 보낸다.
-const stationList = STATIONS.map(({ id, name, desc, freq, group, regions, source, bora, video, meta }) => ({
+const stationList = STATIONS.map(({ id, name, desc, freq, group, regions, source, bora, video, meta, home, timetable }) => ({
   id,
   name,
   ...(desc && { desc }),
@@ -48,6 +48,8 @@ const stationList = STATIONS.map(({ id, name, desc, freq, group, regions, source
   hasSong: hasSongInfo(meta),
   // 방송사가 http:// 주소만 주는 채널. HTTPS 페이지에서는 브라우저가 막는다(혼합 콘텐츠).
   httpOnly: typeof source === 'string' && source.startsWith('http://'),
+  ...(home && { home }),
+  ...(timetable && { timetable }),
 }));
 // 꺼진 기능은 목록에서도 false로 내린다(화면이 묻지 않게).
 const stationListByFeatures = new Map(); // 'nowPlaying:song' → 목록

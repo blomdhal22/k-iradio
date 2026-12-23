@@ -57,6 +57,7 @@
 | FR-24 | 매일 전체 채널을 자동으로 점검하고, 지난번과 달라진 것(새로 실패·복구)을 GitHub 이슈로 알린다. 고치는 일은 이슈 댓글로 AI(Claude)에 요청할 수 있고, 병합은 사람이 한다. | 선택 |
 | FR-26 | 위 막대 맨 오른쪽 더 보기(⋮) 메뉴의 "테마 ›" 하위 메뉴에서 테마(색 묶음)를 파랑(기본)·오렌지 중에 고른다. 하위 메뉴는 마우스를 올리거나 누르면(터치) 열린다. 테마는 화면 모드(FR-23)와 따로 정하고, 화면 모드 스위치는 메뉴 밖에 그대로 둔다. 파랑 테마는 Apple 회색 바탕과 파랑 강조색, 세그먼트 모양 권역 탭이고 투명 처리는 더하지 않는다. 오렌지 테마는 이전 기본 색(베이지 바탕과 코랄 강조색, 알약 탭)이다. 글자 대비는 WCAG 기준(작은 글자 4.5)을 지킨다. 고른 값은 기억하고, 새로고침할 때 다른 테마가 잠깐 보이지 않게 한다. 메뉴는 키보드(화살표·Esc)와 화면 낭독기로 쓸 수 있다. (2026-12-15 추가) | 선택 |
 | FR-27 | 더 보기(⋮) 메뉴의 "페이지 공유"로 사이트 대표 주소(`https://k-iradio.dhal.kr/`)를 알린다. 터치 기기는 OS 공유 창을 열고, 그 밖(PC)은 주소를 복사하고 알림을 띄운다. 공유 창을 그냥 닫으면 아무것도 하지 않고, 공유 창을 쓸 수 없거나 실패하면 복사한다. 채널별 주소는 없어 첫 화면을 공유한다. 스트림 URL 복사(FR-13)와는 다른 기능이다. (2026-12-15 추가) | 선택 |
+| FR-28 | 재생 영역 채널명 옆(URL 복사 다음)에 그 채널의 라디오 편성표를 새 탭으로 여는 링크(목록 아이콘)를 둔다. 편성표가 없으면 방송사 공식 페이지(지구본)를 열고, 둘 다 없으면 숨긴다. 툴팁은 열리는 페이지 이름(예: "MBC FM4U 편성표", "KBS부산 홈페이지"). 편성표 주소에는 날짜를 넣지 않는다. (2026-12-23 추가) | 선택 |
 
 ## 2. 비기능 요구사항
 
@@ -107,6 +108,7 @@
 | FR-25 | 04 ADR-25·ADR-30, 05 §1, 06 §2, 07 §2·§7 | `src/freq.js` `AREA_REGION`, `src/stations.js` `withFreq`, `public/app.js` `renderFreq`·`freqTexts` | TC-API-31, TC-API-32, TC-UI-44, TC-UI-45, TC-UI-52 |
 | FR-26 | 07 §2·§4·§7·§8, 04 ADR-31·ADR-32, 06 §8 | `public/index.html` `<head>` 스크립트·`#moreBtn`·`#moreMenu`·`#themeItem`·`#themeMenu`, `public/style.css` `data-skin`·`--accent-line`·`--accent-ink`·`.more-menu`·`.sub-menu`, `public/app.js` `applySkin`·`bindMoreMenu`·`openSubmenu`·`placeSubmenu` | TC-UI-57, TC-UI-58 |
 | FR-27 | 07 §2·§4·§8, 04 ADR-32 | `public/index.html` `#shareItem`·canonical, `public/app.js` `SHARE_URL`·`sharePage`·`copyText` | TC-UI-58, TC-MAN-10 |
+| FR-28 | 03 §2.12·§2.13, 04 ADR-34·ADR-35, 05 §1, 06 §2, 07 §1·§2 | `src/stations.js` `home`·`timetable`, `src/api.js` `stationList`, `public/index.html` `#homeLink`, `public/app.js` `updateControls`, `public/style.css` `.home-link` | TC-API-44, TC-UI-61 |
 | NFR-01 | 04 §4 | `package.json` | TC-MAN-05 |
 | NFR-02 | 04 §7 | `server.js` `handleStatic`, `HOST` | TC-API-10, TC-API-11, TC-API-13 |
 | NFR-03 | 06 §7 | `src/cache.js`, `src/resolvers.js` `TIMEOUT_MS`·`cacheTtlMs`, `src/worker.js` `kvStore` | TC-API-05, TC-API-18, TC-API-20, TC-CF-04 |

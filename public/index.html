@@ -100,6 +100,11 @@
               <button id="copyBtn" class="icon-btn copy-btn" type="button" aria-label="스트림 URL 복사" title="스트림 URL 복사" hidden>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.25" y="2.25" width="10.5" height="13.5" rx="2.5" /><path d="M3.75 6.75v10.5a3 3 0 0 0 3 3h7.5" /></svg>
               </button>
+              <!-- 편성표(목록 아이콘), 없으면 방송사 홈페이지(지구본). 새 탭. 둘 다 없으면 숨긴다. -->
+              <a id="homeLink" class="icon-btn copy-btn home-link" target="_blank" rel="noopener" hidden>
+                <svg class="icon-globe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="11.5" r="8.5" /><path d="M12 3a12.75 12.75 0 0 0 0 17a12.75 12.75 0 0 0 0-17" /><path d="M3.5 11.5h17" /></svg>
+                <svg class="icon-list" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3" width="17" height="17" rx="3.5" /><path d="M8 7.5h8M8 11.5h8M8 15.5h8" stroke-width="1.6" /></svg>
+              </a>
             </div>
             <div id="nowProgram" class="now-program is-desc">방송을 누르면 바로 재생됩니다</div>
             <div class="now-meta">

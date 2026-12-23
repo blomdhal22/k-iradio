@@ -170,6 +170,28 @@ SBS 라디오 페이지(`https://www.sbs.co.kr/radio`)의 채널은 파워FM·�
 - **다른 곳**: CBS `GetInfo_Song_List.asp?pid=&fetchDate=`(프로그램별 그날 곡 목록, 제목·가수 따로)와 SBS `apis.sbs.co.kr/radio-api/playlist/{vodId}/{YYYYMMDD}`(프로그램별 그날 목록)도 있다. 지금 곡은 위 API로 충분해 쓰지 않는다.
 - **실시간 곡 정보가 없는 곳**(같은 날 확인): TBN(프로그램별 선곡표 게시판, 곡마다 시각이 없고 방송 중인 프로그램은 아직 안 올라옴), KNN(뮤직클라우드 선곡표를 전날 미리 올림), UBC·TBC(편성표뿐), EBS(세계 음악 기행 선곡표 게시판뿐, 반디는 강좌). 지역민방이 SBS 프로그램을 중계하는 시간에는 SBS 곡 정보가 맞을 수 있으나 지역 광고·시간 차이가 있어 쓰지 않았다.
 
+
+### 2.12 방송사 홈페이지 (2026-12-23 조사)
+
+채널 191개마다 방송사가 운영하는 공식 페이지 하나를 찾았다(04 ADR-34, 06 §2 `home`). 로컬 모델(Qwen)이 방송사 그룹별 8묶음으로 조사하고, 묶음마다 결과를 대조해 고쳤다. 주소는 모두 같은 날 다시 접속해 200을 확인했다. 조사 원본(저장한 페이지, 묶음별 보고)은 저장소 밖 `build/research/homepage/`에 있다.
+
+- **결과**: 185개에 주소(채널 페이지 13, 라디오 페이지 58, 홈페이지 112, 공식 유튜브 2), 6개 없음. 서로 다른 주소 120개.
+- **채널 페이지**: TBN 13곳(`tbn.or.kr/main.tbn?area_code=N`, 첫 화면 지역 메뉴의 번호와 대조).
+- **라디오 페이지**: 본사 KBS(`radio.kbs.co.kr`, 채널별 페이지는 재생 화면뿐)·MBC(`imbc.com/broad/radio/`)·SBS·EBS·CBS, 지역민방 대부분, CBS 지역국 9곳(첫 화면 "라디오" 메뉴가 가리키는 `/weekly_schedule`. 주소에 radio가 든 `/radio`는 설교 게시판이다).
+- **지역국**: KBS 18곳(`도시.kbs.co.kr`), 지역 MBC 16곳, CBS 14곳, 극동방송 13곳(`도시.febc.net`. 광주 `gj`·전북 `jb`·전남동부 `jndb`는 페이지 본문의 방송국 이름으로 확인), 불교방송·평화방송 부산·대구·광주는 자체 사이트. 자체 사이트가 없어 본사를 쓴 곳: 제주불교방송(`jejubbs.com`은 다른 사이트), 원음방송 지역국 4곳, 광주·대전국악방송(본사 사이트에서 지역 프로그램을 보임), TBS eFM(TBS 라디오 페이지).
+- **http만 되는 곳** 6개(https는 인증서 오류나 연결 안 됨): 성남FM, GO구리FM, SCN성서FM, TBS, 부산평화방송, 강원영동CBS.
+- **공식 유튜브**: 대구동구FM, 영주FM(사이트 없음).
+- **없음**: AFN 3곳(공식 `afnpacific.net`은 자동 조회에 403), 옥천FM·순천FM·상주FM(공식 사이트·계정을 찾지 못함).
+
+### 2.13 라디오 편성표 페이지 (2026-12-23 조사)
+- 191개 중 138개에 편성표 주소를 찾았다(그 채널만 `channel` 109, 여러 채널 `group` 29). 서로 다른 주소 124개는 모두 200(같은 날 다시 확인). http만 되는 곳 6(TBS FM·eFM, 강원영동CBS, 제주불교방송, 부산평화방송, SCN성서FM).
+- 날짜 없이 오늘이 열리는지 확인했다. KBS는 `search_day`가 없으면 여는 날, TBN은 `today`가 없으면 오늘이다. GGN은 `day=0`이 오늘이다(페이지 스크립트 "현재 요일 보여주기", 1~7이 월~일). 원음방송 `w`, 광주평화방송 `ymd`, MBC강원영동 `d`는 빼도 오늘이 열린다.
+- 본사: KBS 라디오 편성표 한 페이지(8채널, `group`), MBC `schedule.imbc.com/schedule.html?chcode=`, SBS `schedule/index.html?type=ra&channel=`, CBS `schedule?type=fm|musicFm|joy4u`, EBS `schedule?channelCd=`.
+- 지역: KBS 지역국 40개는 없다. `schedule.kbs.co.kr`의 지역 탭(`type=localList&area_type=`)은 지역 TV 편성만 보인다. 지역 MBC 32개는 모두 자체 편성표가 있다. 다만 울산·MBC경남·대구·MBC충북 8개는 주마다 올리는 게시판 목록이라 표는 한 번 더 눌러야 한다. CBS 지역국은 `weekly_schedule`(표준·음악FM 한 페이지), TBN 13곳은 `program.tbn?page_code=N&area_code=N`(N은 meta의 area), FEBC 13곳은 `/radio/schedule`이다. 광주·대전국악방송은 본사 페이지의 지역 칸(`group`)을 쓴다.
+- 스크립트로만 그리는 페이지(아리랑 등)는 헤드리스 Chrome으로 그린 HTML을 증거로 남겼다.
+- 날짜 없는 고정 주간표·이미지라 특집·결방이 안 보일 수 있는 곳: 부산MBC(PDF), 원주MBC, G1, 강원CBS, 강원영동CBS, BBS 부산·대구·광주·제주, 부산·대구평화방송, 관악FM, GBS고려방송, 수원FM, 전주FM, SCN성서FM. 연제FM은 주간 게시가 늦어 지난주가 보일 수 있다. 제주불교방송(`jejubbs.co.kr`)은 본사 편성표 페이지가 잇는 곳이지만 표가 오래됐을 수 있다.
+- 없음 53: KBS 지역국 40, AFN 3(봇에 403), 공동체라디오 10(서대문·성남·단원·구리·옥천·순천·대구동구·영주·상주·남해: 편성표 페이지가 없거나 오래됨). 원본·보고: `build/research/timetable/`(저장소 밖).
+
 ## 3. 실행 환경
 
 | 항목 | 확인 결과 |

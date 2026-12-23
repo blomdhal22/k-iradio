@@ -27,6 +27,7 @@ const els = {
   volume: document.getElementById('volume'),
   muteBtn: document.getElementById('muteBtn'),
   copyBtn: document.getElementById('copyBtn'),
+  homeLink: document.getElementById('homeLink'),
   boraBtn: document.getElementById('boraBtn'),
   songBtn: document.getElementById('songBtn'),
   audio: document.getElementById('audio'),
@@ -417,6 +418,14 @@ function updateControls() {
 
   els.copyBtn.hidden = !station;
   els.copyBtn.disabled = !state.url;
+  const page = station?.timetable || station?.home; // 편성표가 먼저(04 ADR-35)
+  els.homeLink.hidden = !page;
+  if (page) {
+    els.homeLink.classList.toggle('is-timetable', page === station.timetable);
+    els.homeLink.href = page.url;
+    els.homeLink.title = page.label;
+    els.homeLink.setAttribute('aria-label', `${page.label}, 새 탭에서 열림`);
+  }
   els.boraBtn.hidden = !station;
   renderBoraButton();
 

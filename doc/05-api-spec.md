@@ -36,7 +36,9 @@ GET /api/stations
       "video": false,
       "hasNowPlaying": true,
       "hasSong": false,
-      "httpOnly": false
+      "httpOnly": false,
+      "home": { "url": "https://...", "label": "KBS 1FM 홈페이지" },
+      "timetable": { "url": "https://...", "label": "KBS 1FM 편성표" }
     },
     {
       "id": "ebs-fm",
@@ -70,6 +72,8 @@ GET /api/stations
 | `stations[].hasNowPlaying` | boolean | 지금 프로그램 정보를 주는 채널인지 여부(§3). 방송 정보를 끈 서버(`FEATURE_NOW_PLAYING=off`)에서는 모두 `false`라 화면이 묻지 않는다 |
 | `stations[].hasSong` | boolean | 지금 나오는 곡을 주는 채널인지 여부(§3.1, 13개). 화면은 이 채널에서만 "지금 곡 보기" 아이콘을 누를 수 있게 한다. 곡 정보를 끈 서버(`FEATURE_SONG_INFO=off`)에서는 모두 `false` |
 | `stations[].httpOnly` | boolean | 방송사가 `http://` 주소만 주는 채널(18개). HTTPS 페이지에서는 브라우저가 막으므로 화면이 새 탭에서 `/api/listen/{id}`를 연다(§2.1, 07 §4) |
+| `stations[].home` | object(선택) | `{ url, label }`. 그 채널의 공식 페이지 주소와 툴팁 이름(06 §2). 화면은 재생 영역에 지구본 링크로 보인다(07 §2). 찾지 못한 채널은 필드가 빠진다 |
+| `stations[].timetable` | object(선택) | `{ url, label }`. 그 채널의 라디오 편성표 페이지와 툴팁 이름(06 §2). 있으면 지구본 링크가 `home` 대신 연다. 없는 채널은 필드가 빠진다 |
 | `features.nowPlaying` | boolean | 이 서버에서 방송 정보(§3)가 켜져 있는지. 기능 스위치 `FEATURE_NOW_PLAYING`(04 ADR-15). 로컬 Node 기본 `true`, Cloudflare 배포 `true`(2026-12-14부터) |
 | `features.song` | boolean | 곡 정보(§3.1)가 켜져 있는지. 기능 스위치 `FEATURE_SONG_INFO`(04 ADR-21·ADR-33). 로컬 Node 기본 `true`, Cloudflare 배포 `true`(2026-12-22부터, 그 전 `false`) |
 

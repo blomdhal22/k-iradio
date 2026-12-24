@@ -45,7 +45,7 @@ function card(station, currentId) {
     ? `<span class="channel-desc">${station.desc.split(' · ').map((part) => `<span>${esc(part)}</span>`).join(' · ')}</span>`
     : '';
   return (
-    `<a class="${cls}" href="/ch/${station.id}" data-id="${station.id}"${current}${tip}>` +
+    `<a class="${cls}" href="/ch/${station.id}" data-id="${station.id}"${tip}${current}>` + // 속성 순서도 app.js와 같다
     `<span class="channel-label"><span class="channel-head"><span class="channel-name">${esc(station.name)}</span>${badge}</span>${desc}</span></a>`
   );
 }

@@ -6,3 +6,7 @@ public/vendor/
 # wrangler 로컬 상태·빌드 결과, 로컬 비밀값
 .wrangler/
 .dev.vars*
+
+# npm run build가 만드는 채널·권역 페이지(doc/04 ADR-38)
+public/ch/
+public/region/

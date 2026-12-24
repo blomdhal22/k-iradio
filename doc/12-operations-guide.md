@@ -436,7 +436,7 @@ GitHub Actions 서버 ──Tailscale(임시 기기 tag:ci)──▶ 집 Synolog
 
 ## 10. 검색 노출 (2026-12-11 추가)
 
-페이지에는 검색엔진이 읽을 정보가 들어 있다(04 ADR-20): 제목·설명(`public/index.html`), 대표 주소(canonical), `public/robots.txt`, `public/sitemap.xml`. 검색엔진에 사이트를 알리는 등록은 계정이 필요해 사람이 한다.
+페이지에는 검색엔진이 읽을 정보가 들어 있다(04 ADR-20): 제목·설명(`public/index.html`), 대표 주소(canonical), `public/robots.txt`, `public/sitemap.xml`. 2026-12-24부터 채널 페이지 191개(`/ch/{id}`)와 권역 페이지 8개(`/region/{id}`)가 더 있다(04 ADR-38). 이 페이지들과 `sitemap.xml`은 `npm run build`(`scripts/build-pages.js`)가 만들고 배포 때 자동으로 만들어진다. 검색엔진에 사이트를 알리는 등록은 계정이 필요해 사람이 한다.
 
 ### 10.1 Google Search Console
 1. https://search.google.com/search-console 에서 **속성 추가** → **도메인** 유형에 `dhal.kr` 입력(하위 주소 전체가 포함된다).
@@ -445,18 +445,25 @@ GitHub Actions 서버 ──Tailscale(임시 기기 tag:ci)──▶ 집 Synolog
 4. Search Console로 돌아와 **확인**. 바로 안 되면 몇 분 뒤 다시 누른다.
 5. 왼쪽 **Sitemaps**에 `https://k-iradio.dhal.kr/sitemap.xml` 제출.
 6. 위쪽 검색창(URL 검사)에 `https://k-iradio.dhal.kr/` → **색인 생성 요청**.
+7. 채널·권역 페이지를 처음 배포한 뒤(2026-12-24~): **Sitemaps**에서 `sitemap.xml`을 다시 제출하고(발견된 URL 200), 지역 채널 몇 개(예: `/ch/kbs-1radio-changwon`, `/region/busan`)를 URL 검사 → **색인 생성 요청**. 요청은 하루 몇 개로 제한되므로 나머지는 sitemap에 맡긴다.
 
 ### 10.2 네이버 서치어드바이저 (선택)
 국내 검색은 네이버 비중이 커서 함께 등록하면 좋다.
 1. https://searchadvisor.naver.com → 웹마스터 도구 → 사이트 등록에 `https://k-iradio.dhal.kr`.
 2. 소유 확인에서 **HTML 태그** 방식을 고르고, 받은 `<meta name="naver-site-verification" …>` 줄을 `index.html` `<head>`에 넣어 배포한 뒤 **소유확인**(2026-12-14 등록. 이 줄을 지우면 소유 확인이 풀린다).
-3. 요청 → 사이트맵 제출에 `https://k-iradio.dhal.kr/sitemap.xml`.
+3. 요청 → 사이트맵 제출에 `https://k-iradio.dhal.kr/sitemap.xml`. 채널·권역 페이지를 처음 배포한 뒤 다시 제출하고, 요청 → **웹 페이지 수집**에 지역 채널 몇 개를 넣는다.
+
+### 10.2.1 Daum 웹마스터도구 (선택)
+1. https://webmaster.daum.net → 사이트 등록에 `https://k-iradio.dhal.kr`.
+2. 안내대로 소유 확인용 줄을 `public/robots.txt`에 넣어 배포한 뒤 확인한다(이 줄을 지우면 확인이 풀린다).
+3. 사이트맵 제출에 `https://k-iradio.dhal.kr/sitemap.xml`.
 
 ### 10.3 운영
 | 할 일 | 방법 |
 |---|---|
-| 채널 수·방송사가 크게 바뀜 | `index.html`의 설명(`description`, `og:description`, JSON-LD)에 적힌 채널 수("191개")를 고친다 |
-| 페이지가 바뀌었음을 알림 | `sitemap.xml`의 `lastmod` 날짜를 고친다(필수 아님) |
+| 채널 수·방송사가 크게 바뀜 | `index.html`의 설명(`description`, `og:description`, JSON-LD)에 적힌 채널 수("191개")를 고친다. 채널·권역 페이지와 sitemap은 빌드가 채널 데이터로 다시 만든다 |
+| 채널을 더하거나 빼거나 `index.html`을 고침 | `npm run build`를 돌리고 바뀐 `index.html`(첫 목록)·`sitemap.xml`을 함께 커밋한다 |
+| 채널 페이지 중복 판정 | 배포 2~3주 뒤 Search Console **페이지**에서 채널 페이지가 "중복"(Google이 다른 표준 페이지를 선택함 등)으로 많이 빠지면 채널 페이지에 소개 칸을 더한다(04 ADR-38 대안 가) |
 | 노출 확인 | Search Console의 **실적**(검색어별 노출·클릭), **페이지**(색인 여부) |
 | robots.txt | Cloudflare가 자체 안내문(content signals)을 앞에 붙여 내보낸다. 우리 규칙과 `Sitemap:` 줄은 그 뒤에 그대로 있다 |
 

@@ -33,9 +33,9 @@ export function readFeatures(get) {
   return { nowPlaying, song: nowPlaying && isOn('FEATURE_SONG_INFO') };
 }
 const ALL_FEATURES = readFeatures(() => undefined);
-
+// 클라이언트에는 스트림 URL을 빼고 목록에 필요한 정보만 보낸다. 채널·권역 페이지(scripts/build-pages.js)도 이 목록으로 만든다.
 // 클라이언트에는 스트림 URL을 빼고 목록에 필요한 정보만 보낸다.
-const stationList = STATIONS.map(({ id, name, desc, freq, group, regions, source, bora, video, meta, home, timetable }) => ({
+export const stationList = STATIONS.map(({ id, name, desc, freq, group, regions, source, bora, video, meta, home, timetable }) => ({
   id,
   name,
   ...(desc && { desc }),

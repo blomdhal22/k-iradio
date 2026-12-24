@@ -7,7 +7,7 @@
 ## 실행
 
 ```bash
-npm install      # 처음 한 번 (hls.js, wrangler 설치. hls.js를 public/vendor/로 복사)
+npm install      # 처음 한 번 (hls.js, wrangler 설치. npm run build로 hls.js 복사와 채널·권역 페이지 생성)
 npm start        # http://localhost:3000
 ```
 
@@ -74,6 +74,7 @@ npm run cf:check   # 배포 설정 검증(실제 배포 안 함)
 | `scripts/check-streams.js` | 위의 채널 점검 스크립트입니다. |
 | `scripts/check-api.js` | 실행 중인 서버의 주소 API를 전체 채널에 대해 점검합니다. |
 | `scripts/build-assets.js` | hls.js를 `public/vendor/`로 복사합니다(Cloudflare 정적 파일용). |
+| `scripts/build-pages.js` | 검색용 채널 페이지(`/ch/{id}`)·권역 페이지(`/region/{id}`)와 `sitemap.xml`을 만들고, `index.html`의 첫 채널 목록을 채웁니다. 채널 데이터나 `index.html`을 바꾸면 `npm run build`를 다시 돌립니다. |
 
 ## 만든 과정과 출처
 

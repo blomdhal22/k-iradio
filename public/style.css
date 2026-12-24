@@ -917,9 +917,10 @@ footer {
   scrollbar-width: thin;
 }
 
-.regions button {
+.regions a {
   flex: none;
   padding: 7px 14px;
+  text-decoration: none; /* 탭은 권역 페이지 링크(04 ADR-38) */
   border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
@@ -927,7 +928,7 @@ footer {
   font-size: 14px;
 }
 
-.regions button[aria-current='true'] {
+.regions a[aria-current='true'] {
   background: var(--seg-knob);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
   font-weight: 600;
@@ -943,19 +944,19 @@ footer {
   background: none;
 }
 
-:root[data-skin='orange'] .regions button {
+:root[data-skin='orange'] .regions a {
   border-color: var(--border);
   background: var(--surface);
   color: var(--muted);
 }
 
 @media (hover: hover) {
-  :root[data-skin='orange'] .regions button:hover {
+  :root[data-skin='orange'] .regions a:hover {
     color: var(--text);
   }
 }
 
-:root[data-skin='orange'] .regions button[aria-current='true'] {
+:root[data-skin='orange'] .regions a[aria-current='true'] {
   border-color: var(--text);
   background: var(--text);
   color: var(--bg);
@@ -992,6 +993,8 @@ footer {
   background: var(--surface);
   text-align: left;
   font-size: 14px;
+  color: inherit;
+  text-decoration: none; /* 카드는 채널 페이지 링크(04 ADR-38) */
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
@@ -1002,7 +1005,7 @@ footer {
   }
 }
 
-.channel[aria-pressed='true'] {
+.channel[aria-current='true'] {
   border-color: var(--accent-line);
   background: var(--accent-soft);
   font-weight: 600;
@@ -1064,6 +1067,12 @@ footer {
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* 저장된 권역이 처음 목록·탭과 다르면 app.js가 다시 그릴 때까지 숨긴다(index.html <head> 스크립트) */
+:root[data-list-wait] #regionTabs,
+:root[data-list-wait] #channelList {
+  visibility: hidden;
 }
 
 .loading,

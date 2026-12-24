@@ -6,6 +6,8 @@ const SITE_TITLE = document.title;
 // 공유하는 주소: 미리보기(workers.dev)·LAN 주소가 아닌 대표 주소(index.html의 canonical).
 const SHARE_URL = document.querySelector('link[rel="canonical"]').href;
 const STORAGE_KEYS = { region: 'radio.region', volume: 'radio.volume', theme: 'radio.theme', skin: 'radio.skin' };
+// 이 페이지(04 ADR-38): pageRegion 처음 목록의 권역, pageRegions 쓰는 권역('*' 또는 'busan …'), pageChannel 골라 둘 채널 id
+const PAGE = document.documentElement.dataset;
 
 // HTTPS로 연 페이지(Cloudflare 배포)에서는 브라우저가 http:// 스트림을 막는다(혼합 콘텐츠).
 // http://로 연 로컬 서버에서는 모든 채널이 들린다.
@@ -485,8 +487,8 @@ function updateControls() {
   renderBoraButton();
   renderPipButton();
 
-  for (const btn of els.channelList.querySelectorAll('.channel')) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.id === station?.id));
+  for (const card of els.channelList.querySelectorAll('.channel')) {
+    card.setAttribute('aria-current', String(card.dataset.id === station?.id));
   }
 
   if ('mediaSession' in navigator) {
@@ -494,15 +496,22 @@ function updateControls() {
   }
 }
 
+// Ctrl·⌘·Shift·Alt·가운데 누르기는 링크를 새 탭·새 창으로 여는 브라우저 동작이라 가로채지 않는다.
+const opensElsewhere = (event) => event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
+
 function renderTabs() {
   els.regionTabs.replaceChildren(
-    ...state.regions.map((region) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = region.name;
-      btn.setAttribute('aria-current', String(region.id === state.region));
-      btn.addEventListener('click', () => selectRegion(region.id));
-      return btn;
+    ...state.regions.map((region, i) => {
+      const tab = document.createElement('a'); // 권역 페이지 링크. 그냥 누르면 이동하지 않고 목록만 바꾼다.
+      tab.href = i ? `/region/${region.id}` : '/';
+      tab.textContent = region.name;
+      tab.setAttribute('aria-current', String(region.id === state.region));
+      tab.addEventListener('click', (event) => {
+        if (opensElsewhere(event)) return;
+        event.preventDefault();
+        selectRegion(region.id);
+      });
+      return tab;
     }),
   );
 }
@@ -528,10 +537,10 @@ function renderChannels() {
     const grid = document.createElement('div');
     grid.className = 'grid';
     for (const station of stations) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'channel';
-      btn.dataset.id = station.id;
+      const card = document.createElement('a'); // 채널 페이지 링크. 그냥 누르면 이동하지 않고 재생한다(bindEvents).
+      card.className = 'channel';
+      card.href = `/ch/${station.id}`;
+      card.dataset.id = station.id;
       const label = document.createElement('span');
       label.className = 'channel-label';
       const head = document.createElement('span');
@@ -553,11 +562,11 @@ function renderChannels() {
         });
         label.append(desc);
       }
-      btn.append(label);
+      card.append(label);
       const httpBlocked = HTTPS_PAGE && station.httpOnly;
       if (httpBlocked) {
-        btn.classList.add('is-http');
-        btn.title = '새 탭에서 재생됩니다';
+        card.classList.add('is-http');
+        card.title = '새 탭에서 재생됩니다';
       }
       // 배지는 이름 첫 줄 오른쪽. 새 탭으로 여는 채널은 아이콘, 보이는 라디오는 글자.
       if (httpBlocked || station.video || station.hasBora) {
@@ -573,13 +582,14 @@ function renderChannels() {
         }
         head.append(badge);
       }
-      grid.append(btn);
+      grid.append(card);
     }
 
     section.append(heading, grid);
     sections.push(section);
   }
   els.channelList.replaceChildren(...sections);
+  delete PAGE.listWait; // 탭도 renderTabs가 먼저 다시 그렸다
   updateControls();
 }
 
@@ -1285,10 +1295,12 @@ function bindEvents() {
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   els.channelList.addEventListener('click', async (event) => {
-    const btn = event.target.closest('.channel');
-    if (!btn) return;
-    const station = state.stations.find((s) => s.id === btn.dataset.id);
-    if (!station) return;
+    const card = event.target.closest('.channel');
+    if (!card) return;
+    if (opensElsewhere(event)) return;
+    const station = state.stations.find((s) => s.id === card.dataset.id);
+    if (!station) return; // 목록을 받기 전이면 링크대로 채널 페이지로 간다
+    event.preventDefault();
     if (station.id === state.station?.id && !state.bora && isActive()) return; // 이미 듣는 중
     if (!station.video) {
       tune(station);
@@ -1443,11 +1455,16 @@ async function init() {
     box.className = 'error-box';
     box.textContent = `채널 목록을 불러오지 못했습니다 (${err.message}). 잠시 후 다시 시도해 주세요.`;
     els.channelList.replaceChildren(box);
+    delete PAGE.listWait;
     return;
   }
 
+  // 권역: 저장된 권역이 이 페이지에서 쓰는 권역이면 그것, 아니면 처음 목록의 권역. 열 때는 저장하지 않는다.
+  const known = (id) => state.regions.some((r) => r.id === id);
+  const fits = (id) => known(id) && (!PAGE.pageRegions || PAGE.pageRegions === '*' || PAGE.pageRegions.split(' ').includes(id));
   const savedRegion = load(STORAGE_KEYS.region);
-  state.region = state.regions.some((r) => r.id === savedRegion) ? savedRegion : state.regions[0].id;
+  state.region = fits(savedRegion) ? savedRegion : known(PAGE.pageRegion) ? PAGE.pageRegion : state.regions[0].id;
+  state.station = state.stations.find((s) => s.id === PAGE.pageChannel) ?? null; // 채널 페이지: 골라만 두고 재생하지 않는다
   renderTabs();
   renderChannels();
 }

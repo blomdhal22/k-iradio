@@ -62,7 +62,8 @@ async function handleStatic(res, pathname) {
     return;
   }
   const relative = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
-  const filePath = path.resolve(PUBLIC_DIR, relative);
+  let filePath = path.resolve(PUBLIC_DIR, relative);
+  if (!path.extname(filePath)) filePath += '.html'; // /ch/{id} → ch/{id}.html (Cloudflare와 같게, 04 ADR-38)
   if (!filePath.startsWith(PUBLIC_DIR + path.sep)) {
     res.writeHead(403).end();
     return;

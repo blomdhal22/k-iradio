@@ -229,9 +229,11 @@ GET /{경로}
 | 요청 | 결과 |
 |---|---|
 | `/` | `public/index.html` |
+| `/ch/{id}`, `/region/{id}` | `public/ch/{id}.html`, `public/region/{id}.html`(`npm run build`가 만듦, 04 ADR-38). 확장자 없는 경로는 `.html`을 붙여 찾는다 |
+| `/sitemap.xml` | `npm run build`가 만든 200개 주소(첫 화면, 권역 8, 채널 191) |
 | `public/` 안의 파일 | 200, 확장자별 MIME(`.html`, `.js`, `.css`, `.svg`, `.png`, `.ico`, `.json`), `cache-control: no-cache` |
 | 없는 파일 | 404 `Not Found` |
 | `public/` 밖을 가리키는 경로(예: `/..%2fserver.js`) | 403 |
 | 잘못된 퍼센트 인코딩 | 400 |
 
-위 표는 Node 서버 기준이다. Cloudflare에서는 정적 파일을 Cloudflare가 직접 준다(Worker를 거치지 않음). MIME과 캐시 헤더(`ETag` 기반 재검증)는 Cloudflare가 정하고, 없는 파일은 Worker로 넘어와 404 `Not Found`가 된다.
+위 표는 Node 서버 기준이다. Cloudflare에서는 정적 파일을 Cloudflare가 직접 준다(Worker를 거치지 않음). MIME과 캐시 헤더(`ETag` 기반 재검증)는 Cloudflare가 정하고, 없는 파일은 Worker로 넘어와 404 `Not Found`가 된다. 확장자 없는 주소는 `.html` 파일을 주고, `.html`이나 끝 `/`를 붙인 주소는 붙이지 않은 주소로 넘긴다(307, `html_handling` 기본값).

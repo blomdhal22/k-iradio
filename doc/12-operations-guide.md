@@ -461,7 +461,9 @@ GitHub Actions 서버 ──Tailscale(임시 기기 tag:ci)──▶ 집 Synolog
 ### 10.3 운영
 | 할 일 | 방법 |
 |---|---|
-| 채널 수·방송사가 크게 바뀜 | `index.html`의 설명(`description`, `og:description`, JSON-LD)에 적힌 채널 수("191개")를 고친다. 채널·권역 페이지와 sitemap은 빌드가 채널 데이터로 다시 만든다 |
+| 채널 수·방송사가 크게 바뀜 | `index.html`의 설명(`description`, `og:description`, `og:image:alt`, JSON-LD)에 적힌 채널 수("191개")를 고친다. 채널·권역 페이지와 sitemap은 빌드가 채널 데이터로 다시 만든다. 링크 미리보기 그림과 README 사진은 아래처럼 다시 만든다 |
+| 링크 미리보기 그림·README 사진 다시 만들기 | `npm start`를 띄운 뒤 `node scripts/make-screenshots.js`(04 ADR-39). MBC FM4U를 소리 없이 재생해 찍고 `public/og-image.png`, `doc/images/screenshot-pc.png`·`screenshot-mobile.png`를 덮어쓴다. 그때 방송 중인 프로그램 이름이 찍히니 그림을 보고 커밋한다 |
+| 링크 미리보기 그림을 바꾼 뒤 | 카카오톡·페이스북은 그림을 캐시한다. 카카오 공유 디버거(https://developers.kakao.com/tool/debugger/sharing)에 주소를 넣고 캐시 초기화, 페이스북 공유 디버거(https://developers.facebook.com/tools/debug/)에서 다시 가져오기 |
 | 채널을 더하거나 빼거나 `index.html`을 고침 | `npm run build`를 돌리고 바뀐 `index.html`(첫 목록)·`sitemap.xml`을 함께 커밋한다 |
 | 채널 페이지 중복 판정 | 배포 2~3주 뒤 Search Console **페이지**에서 채널 페이지가 "중복"(Google이 다른 표준 페이지를 선택함 등)으로 많이 빠지면 채널 페이지에 소개 칸을 더한다(04 ADR-38 대안 가) |
 | 노출 확인 | Search Console의 **실적**(검색어별 노출·클릭), **페이지**(색인 여부) |

@@ -728,7 +728,7 @@ function playUrl(url, seq, useVideo, onFatal) {
   const isHls = url.includes('.m3u8');
 
   if (isHls && window.Hls?.isSupported()) {
-    const hls = new Hls({ lowLatencyMode: false });
+    const hls = new Hls({ lowLatencyMode: false, liveDurationInfinity: true });
     let recovered = false;
     state.hls = hls;
 

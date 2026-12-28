@@ -1359,7 +1359,10 @@ function clearSleep() {
 }
 
 // 정하지 않으면 브라우저가 작은 탭 아이콘을 늘려 검은 바탕에 보여 준다. 모서리는 OS가 깎으므로 네모 전체가 흰 그림을 쓴다.
-const MEDIA_ARTWORK = [192, 512].map((n) => ({ src: `/icons/maskable-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' }));
+// 아이폰·Windows·Mac은 홈 화면 아이콘과 같은 76%, 그 밖(안드로이드)은 가장자리가 잘릴 수 있어 64%.
+// 안드로이드 태블릿은 User-Agent가 Linux PC로 나올 수 있어 안드로이드인지로 가르지 않는다.
+const ARTWORK_NAME = IS_IOS || /Windows|Macintosh/.test(navigator.userAgent) ? 'artwork' : 'maskable';
+const MEDIA_ARTWORK = [192, 512].map((n) => ({ src: `/icons/${ARTWORK_NAME}-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' }));
 
 // OS 미디어 컨트롤(잠금 화면 등): 첫 줄은 늘 채널 이름, 둘째 줄은 `프로그램 / ♪ 곡` 중 있는 것(07 §6).
 // 곡은 둘째 줄을 프로그램 쪽으로 넘겨 두어도 받아 둔 3분 동안 보인다.

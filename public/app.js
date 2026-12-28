@@ -503,7 +503,7 @@ function updateControls() {
   els.toggleBtn.setAttribute('aria-label', active ? '정지' : '재생');
 
   els.now.classList.toggle('is-empty', !station);
-  els.nowTitle.textContent = station ? station.name : '채널을 선택해 주세요';
+  setTicker(els.nowTitle, station ? station.name : '채널을 선택해 주세요');
   renderNowPlaying(); // 채널이 바뀌면 둘째 줄(설명)도 바뀐다
   renderSleep();
   renderFreq();
@@ -889,6 +889,74 @@ function clearSongView() {
   songView = null;
 }
 
+// 흐르는 글자(04 ADR-41): 칸보다 길 때만 .is-ticking을 붙이고, 움직임은 style.css가 한다.
+// 같은 글자면 다시 만들지 않아 화면을 다시 그려도 처음부터 흐르지 않는다.
+// 스포티파이 화면을 녹화해 잰 값(04 ADR-41)
+const TICK_SPEED = 12; // px/초, 일정한 속도
+const TICK_DELAY = 1; // 글자가 바뀐 뒤 출발할 때까지(초). style.css의 animation-delay와 같다
+const TICK_END = 1; // 왼쪽 끝에서 멈추는 시간(초)
+
+function setTicker(el, text) {
+  if (el.querySelector(':scope > .tick')?.textContent !== text) {
+    const span = document.createElement('span');
+    span.className = 'tick';
+    span.textContent = text;
+    el.classList.remove('is-ticking');
+    el.replaceChildren(span);
+  }
+  fitTicker(el);
+}
+
+// 칸을 넘친 만큼만 왼쪽으로 갔다가 되돌아와 멈춘다. 되돌아올 때는 거꾸로 돌아(alternate) 멈춤이 이어지므로, 한 번 가는 시간에는 끝 멈춤을 절반만 넣는다.
+function fitTicker(el) {
+  const span = el.querySelector(':scope > .tick');
+  if (!span) return;
+  // scrollWidth·clientWidth는 정수로 반올림돼, 1px 안쪽으로 넘칠 때 끝 글자가 잘린 채 멈춘다. 소수점까지 잰다.
+  const over = span.getBoundingClientRect().width - el.getBoundingClientRect().width;
+  const long = over > 0.01;
+  if (long) {
+    const shift = Math.ceil(over);
+    const time = shift / TICK_SPEED + TICK_END / 2;
+    const stop = (100 - (TICK_END / 2 / time) * 100).toFixed(2);
+    el.style.setProperty('--tick-shift', `${-shift}px`);
+    el.style.setProperty('--tick-time', `${time.toFixed(2)}s`);
+    el.style.setProperty('--tick-ease', `linear(0 0%, 1 ${stop}% 100%)`);
+  }
+  el.classList.toggle('is-ticking', long);
+}
+
+// 다 흐르고 멈춘 줄을 다시 한 번 흘린다. 흐르는 중이면 그대로 둔다.
+function replayTicker(event) {
+  const line = event.currentTarget;
+  const el = line.querySelector(':scope > button') ?? line;
+  const run = el.getAnimations().find((a) => a.animationName === 'tick');
+  if (run?.playState !== 'finished') return;
+  run.play();
+  run.currentTime = TICK_DELAY * 1000;
+}
+
+function fitTickers() {
+  fitTicker(els.nowTitle);
+  fitTicker(els.nowProgram.querySelector('button') ?? els.nowProgram);
+}
+
+// 둘째 줄을 누르는 버튼으로 채운다. 같은 종류의 버튼이 있으면 그대로 쓴다.
+function setLineButton(kind, text, title, label) {
+  const line = els.nowProgram;
+  let button = line.querySelector(`button.${kind}`);
+  if (!button) {
+    button = document.createElement('button');
+    button.className = kind;
+    button.type = 'button';
+    line.classList.remove('is-ticking');
+    line.replaceChildren(button);
+  }
+  button.title = title;
+  button.setAttribute('aria-label', label);
+  line.title = '';
+  setTicker(button, text);
+}
+
 // 지금 곡 보기 아이콘(04 ADR-33). 누를 수 있으면 보통 색, 아니면 비활성. 곡 정보를 끈 서버면 숨긴다.
 function renderSongButton() {
   const { station } = state;
@@ -909,23 +977,17 @@ function renderNowPlaying() {
   renderSongButton();
   const { station, nowPlaying } = state;
   const line = els.nowProgram;
-  line.className = 'now-program';
   const held = Boolean(songView && songView.stationId === station?.id && isActive());
+  const checking = !(held && !songView.flipped) && songChecking !== null && songChecking === station?.id && isActive();
+  line.classList.toggle('is-checking', checking);
+  line.classList.remove('is-desc');
   if (held && !songView.flipped) {
-    const text = songView.text;
-    const button = document.createElement('button');
-    button.className = 'song-now';
-    button.type = 'button';
-    button.textContent = '♪ ' + text;
-    button.title = '♪ ' + text + String.fromCharCode(10) + '누르면 프로그램 이름';
-    button.setAttribute('aria-label', '지금 곡 ' + text + ', 누르면 프로그램 이름 보기');
-    line.replaceChildren(button);
-    line.title = '';
+    const { text } = songView;
+    setLineButton('song-now', `♪ ${text}`, `♪ ${text}\n누르면 프로그램 이름`, `지금 곡 ${text}, 누르면 프로그램 이름 보기`);
     return;
   }
-  if (songChecking && songChecking === station?.id && isActive()) {
-    line.classList.add('is-checking');
-    line.textContent = '♪ 확인 중…';
+  if (checking) {
+    setTicker(line, '♪ 확인 중…');
     line.title = '';
     return;
   }
@@ -936,17 +998,10 @@ function renderNowPlaying() {
   const time = program?.start && program?.end ? ` (${program.start}~${program.end})` : '';
   line.classList.toggle('is-desc', fallback);
   if (held) {
-    const button = document.createElement('button');
-    button.className = 'program-now';
-    button.type = 'button';
-    button.textContent = text;
-    button.title = text + time + String.fromCharCode(10) + '누르면 지금 곡';
-    button.setAttribute('aria-label', text + ', 누르면 지금 곡 보기');
-    line.replaceChildren(button);
-    line.title = '';
+    setLineButton('program-now', text, `${text}${time}\n누르면 지금 곡`, `${text}, 누르면 지금 곡 보기`);
     return;
   }
-  line.textContent = text;
+  setTicker(line, text);
   line.title = programText ? programText + time : '';
 }
 
@@ -1446,6 +1501,13 @@ function bindEvents() {
     if (event.target.closest('.song-now, .program-now')) flipSongLine();
   });
   new ResizeObserver(renderFreq).observe(els.nowMeta);
+  const tickers = new ResizeObserver(fitTickers);
+  tickers.observe(els.nowTitle);
+  tickers.observe(els.nowProgram);
+  // 마우스를 올리거나(터치는 닿는 순간) 누르면 그 줄만 다시 흘린다
+  for (const line of [els.nowTitle, els.nowProgram]) {
+    for (const type of ['pointerenter', 'pointerdown', 'focusin']) line.addEventListener(type, replayTicker);
+  }
 
   for (const media of [els.audio, els.video]) {
     media.addEventListener('playing', () => {

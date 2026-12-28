@@ -62,6 +62,7 @@
 | FR-30 | PC 브라우저(Document Picture-in-Picture가 있는 Chrome·Edge·Firefox, HTTPS나 localhost)에서 재생 영역을 다른 창 위에 뜨는 작은 창으로 띄운다. 버튼은 볼륨 슬라이더 오른쪽이고 채널을 골랐을 때 보인다. 작은 창에서도 재생·정지, 지금 곡 보기, 보이는 라디오 전환(영상 포함), 음소거·볼륨이 그대로 되고, 큰 창에서 채널을 고르면 작은 창에서 재생한다. 작은 창을 닫으면(창 막대의 탭으로 돌아가기·닫기, 큰 창의 "여기로 되돌리기") 재생 영역이 제자리로 돌아온다. 띄우고 되돌릴 때 소리·영상이 끊기지 않는다. 휴대폰·Safari에는 이 기능이 없어 버튼을 두지 않는다. (2026-12-23 추가) | 선택 |
 | FR-31 | 검색엔진이 채널·권역 이름으로 찾을 수 있게 채널마다 `/ch/{id}`, 수도권 밖 권역마다 `/region/{id}` 주소를 둔다. 열면 화면은 첫 화면과 같고, 그 권역 탭이 골라져 있으며, 채널 주소는 그 채널이 재생 영역에 골라진 채로 열린다(▶를 누르면 재생, 자동 재생은 하지 않음). 페이지마다 제목·설명·대표 주소가 다르고, 처음 받는 HTML에 그 권역의 탭과 채널 목록이 들어 있다. 권역 탭은 권역 주소로, 채널 카드는 채널 주소로 가는 링크이고, 그냥 누르면 지금처럼 이동 없이 목록을 바꾸거나 재생한다. sitemap에 모든 주소를 넣는다. (2026-12-24 추가) | 선택 |
 | FR-32 | 홈 화면·작업 표시줄에 앱처럼 설치할 수 있게 한다. 브라우저가 설치할 수 있다고 알리면(PC·Android의 Chrome·Edge 등) 더 보기(⋮) 메뉴에 "앱 설치" 줄이 나오고, 누르면 브라우저의 설치 창이 뜬다. 아이폰·아이패드에서는 "홈 화면에 추가" 줄을 누르면 방법을 안내한다. 이미 앱으로 열었거나 설치할 수 없는 브라우저에서는 줄이 없다. 오프라인 기능은 두지 않는다. (2026-12-28 추가) | 선택 |
+| FR-33 | 재생 영역의 채널명과 둘째 줄(곡·프로그램·설명)이 칸보다 길면 왼쪽으로 흘려 끝까지 보여 준 뒤 되돌아온다. 다 들어가면 흐르지 않는다. 기기에서 "움직임 줄이기"를 켰으면 흐르지 않고 끝만 흐리게 한다. (2026-12-28 추가) | 선택 |
 
 ## 2. 비기능 요구사항
 
@@ -117,6 +118,7 @@
 | FR-30 | 07 §1·§2·§4·§7·§8, 04 ADR-37 | `public/index.html` `#player`·`#pipBtn`·`#pipNote`·`#audio`(재생 영역 밖), `public/style.css` `.pip-btn`·`.pip-note`·`:root.is-pip`, `public/app.js` `openPip`·`closedPip`·`fitPip`·`pipHeight`·`syncPipRoot`·`pageHidden` | TC-UI-63, TC-MAN-12 |
 | FR-31 | 04 ADR-38, 05 §5, 07 §1·§2·§4·§8, 12 §10 | `scripts/build-pages.js`, `public/index.html` `data-page-*`·`build:` 표시, `server.js` `handleStatic`, `public/app.js` `PAGE`·`init`·`renderTabs`·`renderChannels`·`opensElsewhere`, `public/style.css` `data-list-wait`·`.regions a` | TC-API-45, TC-UI-64, TC-CF-15 |
 | FR-32 | 04 ADR-40, 07 §2·§4 | `public/manifest.webmanifest`, `public/icons/`, `public/index.html` `#installItem`·`#addHomeItem`, `public/app.js` `bindInstall`·`installApp`·`itemsOf`, `server.js` `MIME` | TC-API-47, TC-UI-65, TC-CF-17, TC-MAN-14 |
+| FR-33 | 04 ADR-41, 07 §2·§7·§8 | `public/app.js` `setTicker`·`fitTicker`·`setLineButton`, `public/style.css` `.is-ticking`·`@keyframes tick` | TC-UI-67, TC-MAN-15 |
 | NFR-01 | 04 §4 | `package.json` | TC-MAN-05 |
 | NFR-02 | 04 §7 | `server.js` `handleStatic`, `HOST` | TC-API-10, TC-API-11, TC-API-13 |
 | NFR-03 | 06 §7 | `src/cache.js`, `src/resolvers.js` `TIMEOUT_MS`·`cacheTtlMs`, `src/worker.js` `kvStore` | TC-API-05, TC-API-18, TC-API-20, TC-CF-04 |

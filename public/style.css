@@ -254,7 +254,6 @@ footer {
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* 둘째·셋째 줄은 비어 있어도 한 줄 자리를 둔다(재생 영역 높이 고정). */
@@ -265,6 +264,8 @@ footer {
   line-height: 1.5;
   white-space: nowrap;
   overflow: hidden;
+}
+.now-meta {
   text-overflow: ellipsis;
 }
 
@@ -293,7 +294,6 @@ footer {
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   cursor: pointer;
 }
 
@@ -305,6 +305,47 @@ footer {
   .song-now:hover,
   .program-now:hover {
     text-decoration: underline;
+  }
+}
+
+/* 흐르는 글자(04 ADR-41): 칸보다 긴 채널명·둘째 줄. 끝 글자가 보일 때까지 왼쪽으로 갔다가 되돌아와 멈춘다(한 번 왕복).
+   마우스를 올리거나 누르면 그 줄만 다시 흐른다(app.js replayTicker).
+   말줄임(…) 대신 글자가 더 있는 쪽 끝을 흐리게 한다. 흐린 폭은 가려진 만큼이고 많아야 12px이라, 끝에 닿으면 또렷해진다.
+   "움직임 줄이기"를 켠 기기는 흐르지 않고 오른쪽 끝만 흐리다. 거리·시간은 app.js fitTicker가 정한다.
+   transform으로 옮기지 않는다. 아이폰 Safari가 칸에 처음 보이던 만큼만 그려 옮겨서 끝 글자가 잘린다. */
+@property --tick-x {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+.is-ticking {
+  --fade-left: min(12px, -1 * var(--tick-x));
+  --fade-right: min(12px, var(--tick-x) - var(--tick-shift));
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent);
+}
+.is-ticking > .tick {
+  display: inline-block;
+  position: relative;
+  left: var(--tick-x);
+  text-decoration: inherit;
+}
+/* 포커스 테두리는 칸 바깥에 그려지므로 가리지 않는다 */
+.is-ticking:focus-visible {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-ticking {
+    animation: tick var(--tick-time) var(--tick-ease) 1s 2 alternate both;
+  }
+}
+@keyframes tick {
+  from {
+    --tick-x: 0px;
+  }
+  to {
+    --tick-x: var(--tick-shift);
   }
 }
 

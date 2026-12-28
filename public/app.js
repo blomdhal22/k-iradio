@@ -205,7 +205,12 @@ function bindInstall() {
 }
 
 // 받은 이벤트로는 설치 창을 한 번만 띄울 수 있다. 취소하면 브라우저가 다시 알릴 때 줄이 다시 나온다.
+// 삼성 인터넷이 만든 앱은 Play 프로텍트가 "안전하지 않은 앱"으로 막아서 Chrome으로 안내한다(04 ADR-40).
 function installApp() {
+  if (/SamsungBrowser/.test(navigator.userAgent)) {
+    showToast('Chrome에서 이 페이지를 열고 "앱 설치"를 누르세요', 6000);
+    return;
+  }
   const event = installPrompt;
   setInstallPrompt(null);
   event?.prompt().catch(() => {});

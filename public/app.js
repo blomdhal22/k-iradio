@@ -68,7 +68,9 @@ const state = {
   seq: 0, // 채널 전환 요청 번호. 늦게 도착한 응답을 버리는 데 쓴다.
   hls: null,
   media: null, // 지금 쓰는 <audio> 또는 <video>
-  phase: 'idle', // idle | loading | playing | stopped | error
+  phase: 'idle', // idle | loading | playing | interrupted | stopped | error
+  started: false, // 지금 스트림에 play()를 불렀는지
+  resumeOnReturn: false, // 화면으로 돌아오면 다시 재생할지(interrupted일 때만)
   onFatal: null, // 재생 중 복구할 수 없는 오류가 났을 때 부를 함수
   nowPlaying: null, // { stationId, program, song, bora } (/api/nowplaying)
   features: {}, // /api/stations의 features
@@ -436,12 +438,14 @@ const PHASE_TEXT = {
   idle: '',
   loading: '연결 중…',
   playing: '재생 중',
+  interrupted: '다른 소리 때문에 멈춤',
   stopped: '정지됨',
   error: '이 채널은 지금 재생할 수 없습니다',
 };
 
 function setPhase(phase, message) {
   state.phase = phase;
+  if (phase !== 'interrupted') state.resumeOnReturn = false;
   if (phase === 'idle' || phase === 'stopped' || phase === 'error') {
     stopNowPlaying();
     clearSleep(); // 수면 타이머는 재생 중에만 센다
@@ -648,6 +652,8 @@ function stopMedia() {
     state.hls = null;
   }
   state.media = null;
+  state.started = false;
+  progress.waiting = false;
   state.onFatal = null;
   for (const media of [els.audio, els.video]) {
     media.pause();
@@ -658,10 +664,14 @@ function stopMedia() {
 }
 
 function startPlayback(media, seq) {
+  state.started = true;
   const result = media.play();
   result?.catch((err) => {
     if (seq !== state.seq) return;
-    if (err.name === 'NotAllowedError') setPhase('stopped', '재생 버튼을 눌러 주세요');
+    if (err.name === 'NotAllowedError') {
+      if (document.hidden) interrupt('', true);
+      else setPhase('stopped', '재생 버튼을 눌러 주세요');
+    }
     // AbortError 등은 채널 전환 중 생기는 것이라 무시한다.
   });
 }
@@ -840,6 +850,11 @@ async function tune(station, bora = false, { retried = false, url: knownUrl } = 
 
   playUrl(url, seq, station.video || bora, () => {
     if (seq !== state.seq) return;
+    // 다른 앱의 소리를 끊지 않게, 밀려 있는 동안에는 다시 연결하지 않는다.
+    if (state.phase === 'interrupted') {
+      stopMedia();
+      return;
+    }
     // 토큰이 만료됐을 수 있으니 새 주소로 한 번만 다시 시도한다.
     if (!retried) {
       tune(station, bora, { retried: true });
@@ -1146,7 +1161,96 @@ function onVisibilityChange() {
       nowPlayingPoll();
     }
     if (state.sleepEnd) sleepTick(); // 숨긴 동안 타이머가 멈췄으면(휴대폰 잠금) 지금 시각으로 다시 잰다
+    if (state.resumeOnReturn) tune(state.station, state.bora);
+    else checkFrozen(FROZEN_RETURN_MS);
   }
+}
+
+// 앱이 부르지 않은 멈춤(다른 앱의 소리, 이어폰 빠짐, 영상 자체 버튼). 규칙은 07 §6
+function onMediaPause(media) {
+  if (media !== state.media || !state.started || !media.paused || media.ended || !isActive()) return;
+  const byUser = media === els.video && !pageHidden();
+  // 연결을 남겨 두면 아이폰 잠금 화면의 재생바가 소리 없이 계속 움직인다.
+  if (IS_IOS && !byUser) stopMedia();
+  interrupt(byUser && '일시정지됨', !byUser);
+}
+
+// 아이폰은 소리가 막혀도 playing을 알릴 때가 있어, 재생 위치가 움직이는지로 재생을 확인한다.
+const FROZEN_CHECK_MS = 1_000;
+const FROZEN_MS = 3_000; // 이만큼 그대로면 막힌 것으로 본다
+const FROZEN_RETURN_MS = 1_000; // 화면으로 돌아온 순간의 기준
+const PROGRESS_MIN = 0.2; // 초
+const progress = { waiting: false, time: 0, at: 0, retried: false };
+
+function onPlaying(media) {
+  if (media !== state.media) return;
+  Object.assign(progress, { waiting: true, time: media.currentTime, at: Date.now() });
+}
+
+function onProgress(media) {
+  if (media !== state.media || media.paused || Math.abs(media.currentTime - progress.time) < PROGRESS_MIN) return;
+  progress.time = media.currentTime;
+  progress.at = Date.now();
+  if (!progress.waiting) return;
+  progress.waiting = false;
+  progress.retried = false;
+  setPhase('playing');
+}
+
+// 막혔으면 화면이 보일 때 한 번만 다시 연결하고, 아니면 멈춘다. limit: ms
+function checkFrozen(limit = FROZEN_MS) {
+  const { media } = state;
+  if (!media || !state.started || media.paused || media.readyState < 3) {
+    progress.at = Date.now();
+    return;
+  }
+  onProgress(media);
+  if (Date.now() - progress.at < limit) return;
+  const hidden = pageHidden();
+  if (!hidden && !progress.retried) {
+    progress.retried = true;
+    tune(state.station, state.bora);
+    return;
+  }
+  progress.retried = false;
+  state.seq++;
+  stopMedia();
+  interrupt(!hidden && '재생 버튼을 눌러 주세요', hidden);
+}
+
+// resume: 화면으로 돌아오면 다시 재생할지
+function interrupt(message, resume) {
+  setPhase('interrupted', message || undefined);
+  state.resumeOnReturn = resume;
+}
+
+// 소리가 나고 있을 때 온 것만 사용자의 정지로 본다. 아이폰은 소리가 밀릴 때와 잠든 페이지가 깨어날 때도 pause를 보낸다.
+function onPauseAction() {
+  if (state.phase === 'playing') {
+    if (state.media?.paused) onMediaPause(state.media);
+    else pauseStream();
+  } else if (state.phase === 'loading' && pageHidden()) {
+    state.seq++;
+    stopMedia();
+    interrupt('', true);
+  }
+}
+
+// 정지하되 미디어의 src는 남긴다. 지우면 안드로이드에서 OS 미디어 컨트롤이 사라진다. 다음 재생 때 새로 연결한다.
+function pauseStream() {
+  const { media } = state;
+  if (IS_IOS || !media) {
+    stop();
+    return;
+  }
+  state.seq++;
+  state.hls?.stopLoad();
+  state.media = null;
+  state.started = false;
+  progress.waiting = false;
+  media.pause();
+  els.video.hidden = true;
+  setPhase('stopped');
 }
 
 function stop(message) {
@@ -1178,7 +1282,7 @@ const clockText = (time) => {
 
 // 메뉴 줄(쓸 수 있는지, 남은 시간), 고른 항목(✓), 상태 줄의 남은 시간 글자(보일지는 renderFreq가 정한다)
 function renderSleep() {
-  const usable = isActive();
+  const usable = isActive() || state.phase === 'interrupted';
   els.sleepItem.setAttribute('aria-disabled', String(!usable));
   els.sleepItem.title = usable ? '' : '재생 중에 쓸 수 있습니다';
   if (!usable && openParent === els.sleepItem) closeSubmenu(false);
@@ -1275,7 +1379,7 @@ function setupMediaSession() {
   if (!('mediaSession' in navigator)) return;
   const handlers = {
     play: () => state.station && !isActive() && tune(state.station, state.bora),
-    pause: () => stop(),
+    pause: onPauseAction,
     stop: () => stop(),
   };
   for (const [action, handler] of Object.entries(handlers)) {
@@ -1510,9 +1614,9 @@ function bindEvents() {
   }
 
   for (const media of [els.audio, els.video]) {
-    media.addEventListener('playing', () => {
-      if (media === state.media) setPhase('playing');
-    });
+    media.addEventListener('playing', () => onPlaying(media));
+    media.addEventListener('timeupdate', () => onProgress(media));
+    media.addEventListener('pause', () => onMediaPause(media));
     media.addEventListener('waiting', () => {
       if (media === state.media && state.phase === 'playing') {
         els.nowStatus.textContent = '버퍼링 중…';
@@ -1545,6 +1649,7 @@ async function init() {
 
   bindEvents();
   setupMediaSession();
+  setInterval(() => checkFrozen(), FROZEN_CHECK_MS);
 
   try {
     const res = await fetch('/api/stations');

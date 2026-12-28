@@ -955,7 +955,6 @@ function flipSongLine() {
   if (!songView) return;
   songView.flipped = !songView.flipped;
   renderNowPlaying();
-  updateMediaSession();
 }
 
 function showSongResult(result, fresh) {
@@ -1195,7 +1194,8 @@ function clearSleep() {
   renderFreq();
 }
 
-// OS 미디어 컨트롤(잠금 화면 등)에 곡 → 프로그램 → 채널 이름 순으로 보여 준다.
+// OS 미디어 컨트롤(잠금 화면 등): 첫 줄은 늘 채널 이름, 둘째 줄은 `프로그램 / ♪ 곡` 중 있는 것(07 §6).
+// 곡은 둘째 줄을 프로그램 쪽으로 넘겨 두어도 받아 둔 3분 동안 보인다.
 function updateMediaSession() {
   if (!('mediaSession' in navigator)) return;
   const { station } = state;
@@ -1203,11 +1203,11 @@ function updateMediaSession() {
     navigator.mediaSession.metadata = null;
     return;
   }
-  const song = songView && songView.stationId === station.id && !songView.flipped ? songView.text : null;
+  const song = songView?.stationId === station.id && `♪ ${songView.text}`;
   const program = state.nowPlaying?.program?.title;
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: song ?? program ?? station.name,
-    artist: song || program ? [station.name, song && program].filter(Boolean).join(' · ') : station.group,
+    title: station.name,
+    artist: [program, song].filter(Boolean).join(' / ') || station.group,
     album: '라디오',
   });
 }

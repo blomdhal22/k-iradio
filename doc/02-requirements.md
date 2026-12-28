@@ -26,7 +26,7 @@
 | FR-09 | 채널을 빠르게 연달아 바꿔도 마지막으로 고른 채널만 재생한다. | 필수 |
 | FR-10 | 재생에 실패하면 새 주소로 한 번 자동 재시도하고, 그래도 실패하면 오류를 표시한다. | 필수 |
 | FR-11 | (삭제, 2026-12-14 운영자 결정) 초기화하면 재생을 멈추고 아무 채널도 선택하지 않은 처음 상태로 돌아간다 — 멈춤은 정지 버튼과 같고 채널 선택을 지울 일이 없다. 멈춘 뒤에도 마지막 채널을 보여 준다(04 ADR-28). | - |
-| FR-12 | OS 미디어 컨트롤(키보드 미디어 키, 잠금 화면)에 채널명을 표시하고 재생·정지를 연동한다. | 선택 |
+| FR-12 | OS 미디어 컨트롤(키보드 미디어 키, 잠금 화면)에 채널명과 지금 프로그램·곡을 표시하고 재생·정지를 연동한다. | 선택 |
 
 ### 부가 기능
 
@@ -96,7 +96,7 @@
 | FR-09 | 04 §6, 07 §4 | `public/app.js` `state.seq` | TC-UI-09 |
 | FR-10 | 04 §6 | `public/app.js` `tune`의 재시도, `src/api.js` `streamUrl`의 `fresh` | TC-UI-17, TC-API-05, TC-API-19 |
 | FR-11 | - | (삭제) | TC-UI-20(삭제) |
-| FR-12 | 07 §6 | `public/app.js` `setupMediaSession` | TC-MAN-03 |
+| FR-12 | 07 §6 | `public/app.js` `setupMediaSession`·`updateMediaSession` | TC-UI-66, TC-MAN-03 |
 | FR-13 | 07 §2·§4, 04 ADR-28 | `public/app.js` `copyText` | TC-UI-14, TC-UI-50 |
 | FR-14 | - | (삭제) | TC-MAN-04(삭제) |
 | FR-15 | 06 §6, 07 §2·§4, 05 §3, 04 ADR-22 | `src/stations.js` `bora`, `src/resolvers.js` `resolveVideoSource`·`cbsBora`·`mbcBora`, `src/api.js` `boraOnAir`, `public/app.js` `boraBtn`·`renderBoraButton` | TC-UI-12, TC-UI-13, TC-UI-22, TC-UI-24, TC-UI-27, TC-UI-38, TC-UI-42, TC-UI-46, TC-API-06, TC-API-07, TC-API-14, TC-API-26, TC-API-29, TC-UI-50, TC-UI-55 |

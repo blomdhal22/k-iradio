@@ -1156,20 +1156,20 @@ function stop(message) {
 }
 
 // ---------------------------------------------------------------------------
-// 수면 타이머(⋮ › 수면 타이머): 고른 시간이 지나면 마지막 SLEEP_FADE_MS 동안 소리를 줄이고 정지한다.
+// 수면 타이머(⋮ › 수면 타이머): 마지막 1분(SLEEP_FADE_MS) 동안 남은 시간을 초로 세면서 소리를 줄이고 정지한다.
 // 재생 중(연결 중 포함)에만 켤 수 있고, 채널을 바꿔도 이어서 센다. 정지·오류면 꺼진다(setPhase). 저장하지 않는다.
-// 남은 시간은 ⋮ 메뉴 줄과 상태 줄에 분 단위(올림)로 보인다. 상태 줄에 다 안 들어가면 숨긴다(renderFreq).
+// 남은 시간은 ⋮ 메뉴 줄과 상태 줄에 분 단위(올림), 마지막 1분은 초 단위로 보인다. 상태 줄에 다 안 들어가면 숨긴다(renderFreq).
 // 숨긴 탭에서 타이머가 늦게 불려도 시각으로 다시 잰다.
-// 아이폰·아이패드는 페이지가 음량을 바꿀 수 없어(CAN_SET_VOLUME) 줄이지 않고 바로 정지한다.
+// 아이폰·아이패드는 페이지가 음량을 바꿀 수 없어(CAN_SET_VOLUME) 줄이지 않고, 초만 세다가 정지한다.
 // ---------------------------------------------------------------------------
 
-const SLEEP_FADE_MS = 30_000;
+const SLEEP_FADE_MS = 60_000;
 const SLEEP_FADE_STEP_MS = 250;
 const SLEEP_STOPPED_TEXT = '수면 타이머로 정지됨';
 let sleepTimer = null;
 
-// 남은 시간 글자: 분만 쓴다(올림). "28분", "90분". 세는 동안 단위가 바뀌지 않고 좁은 상태 줄에 들어간다.
-const sleepText = (ms) => `${Math.ceil(ms / 60_000)}분`;
+// 남은 시간 글자: 분만 쓰고(올림, "28분", "90분") 마지막 1분은 초로 센다("60초" → "1초"). 좁은 상태 줄에 들어간다.
+const sleepText = (ms) => (ms > SLEEP_FADE_MS ? `${Math.ceil(ms / 60_000)}분` : `${Math.ceil(ms / 1000)}초`);
 
 const clockText = (time) => {
   const d = new Date(time);
@@ -1208,7 +1208,7 @@ function setSleep(minutes, label) {
   sleepTick();
 }
 
-// 남은 시간을 다시 재서 화면·소리를 맞추고, 다음에 바뀔 때(분이 바뀜, 줄이기 시작·단계, 끝)를 잡는다.
+// 남은 시간을 다시 재서 화면·소리를 맞추고, 다음에 바뀔 때(분이 바뀜, 마지막 1분의 단계, 끝)를 잡는다.
 function sleepTick() {
   clearTimeout(sleepTimer);
   sleepTimer = null;
@@ -1221,8 +1221,8 @@ function sleepTick() {
     stop(SLEEP_STOPPED_TEXT); // setPhase가 clearSleep을 부른다
     return;
   }
-  const fadeMs = CAN_SET_VOLUME ? SLEEP_FADE_MS : 0;
-  const fade = left < fadeMs ? left / fadeMs : 1;
+  const ending = left <= SLEEP_FADE_MS;
+  const fade = ending && CAN_SET_VOLUME ? left / SLEEP_FADE_MS : 1;
   if (fade !== state.fade) {
     state.fade = fade;
     applyVolume();
@@ -1230,8 +1230,8 @@ function sleepTick() {
   const shown = els.sleepChipText.textContent;
   renderSleep();
   if (els.sleepChipText.textContent !== shown) renderFreq(); // 글자 폭이 바뀌면 주파수 문구를 다시 고른다
-  const nextMinute = ((left - 1) % 60_000) + 1;
-  const next = left <= fadeMs ? Math.min(SLEEP_FADE_STEP_MS, left) : Math.min(nextMinute, left - fadeMs);
+  const nextMinute = ((left - 1) % 60_000) + 1; // 마지막 분이 바뀔 때가 곧 줄이기 시작이다
+  const next = ending ? Math.min(SLEEP_FADE_STEP_MS, left) : nextMinute;
   sleepTimer = setTimeout(sleepTick, next);
 }
 

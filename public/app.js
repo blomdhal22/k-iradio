@@ -1194,6 +1194,9 @@ function clearSleep() {
   renderFreq();
 }
 
+// 정하지 않으면 브라우저가 작은 탭 아이콘을 늘려 검은 바탕에 보여 준다. 모서리는 OS가 깎으므로 네모 전체가 흰 그림을 쓴다.
+const MEDIA_ARTWORK = [192, 512].map((n) => ({ src: `/icons/maskable-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' }));
+
 // OS 미디어 컨트롤(잠금 화면 등): 첫 줄은 늘 채널 이름, 둘째 줄은 `프로그램 / ♪ 곡` 중 있는 것(07 §6).
 // 곡은 둘째 줄을 프로그램 쪽으로 넘겨 두어도 받아 둔 3분 동안 보인다.
 function updateMediaSession() {
@@ -1209,6 +1212,7 @@ function updateMediaSession() {
     title: station.name,
     artist: [program, song].filter(Boolean).join(' / ') || station.group,
     album: '라디오',
+    artwork: MEDIA_ARTWORK,
   });
 }
 

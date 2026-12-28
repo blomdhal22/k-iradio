@@ -117,7 +117,7 @@ k-iradio/
 │   ├── build-assets.js       # hls.js를 public/vendor/로 복사(npm run build, npm install 때 자동)
 │   ├── build-pages.js        # 채널·권역 페이지, sitemap, index.html의 첫 목록(npm run build, ADR-38)
 │   └── make-screenshots.js   # og-image.png와 README 화면 사진(손으로 실행, 로컬 서버·Chrome 필요, ADR-39)
-└── doc/                      # 이 문서들, templates/(보고 양식), images/(README 화면 사진)
+└── doc/                      # 이 문서들, templates/(보고 양식), images/(README 화면 사진), enhancements/(개선 사례 전후 비교)
 ```
 
 ## 3. 요청 흐름

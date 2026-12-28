@@ -54,6 +54,8 @@ const els = {
   sleepChip: document.getElementById('sleepChip'),
   sleepChipText: document.getElementById('sleepChipText'),
   shareItem: document.getElementById('shareItem'),
+  installItem: document.getElementById('installItem'),
+  addHomeItem: document.getElementById('addHomeItem'),
 };
 
 const state = {
@@ -175,8 +177,36 @@ function applySkin() {
   }
 }
 
+// 메뉴에 보이는 줄
 function itemsOf(menu) {
-  return [...menu.querySelectorAll('[role^="menuitem"]')];
+  return [...menu.querySelectorAll('[role^="menuitem"]')].filter((item) => !item.hidden);
+}
+
+// 앱 설치(04 ADR-40). 브라우저가 설치할 수 있다고 알리면(beforeinstallprompt) "앱 설치" 줄을 보인다.
+// 아이폰·아이패드는 그 이벤트가 없어 "홈 화면에 추가" 줄에서 방법을 안내한다. 다른 앱 속 브라우저는 뺀다.
+let installPrompt = null;
+function setInstallPrompt(event) {
+  installPrompt = event;
+  els.installItem.hidden = !event;
+}
+
+function bindInstall() {
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (installed) return;
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault(); // 브라우저가 스스로 띄우는 안내 대신 메뉴에서 연다
+    setInstallPrompt(event);
+  });
+  window.addEventListener('appinstalled', () => setInstallPrompt(null));
+  const ua = navigator.userAgent;
+  els.addHomeItem.hidden = !(IS_IOS && /Safari\//.test(ua) && !/KAKAOTALK|NAVER|DaumApps|Instagram|FBAN|FBAV/i.test(ua));
+}
+
+// 받은 이벤트로는 설치 창을 한 번만 띄울 수 있다. 취소하면 브라우저가 다시 알릴 때 줄이 다시 나온다.
+function installApp() {
+  const event = installPrompt;
+  setInstallPrompt(null);
+  event?.prompt().catch(() => {});
 }
 
 // 터치 기기는 OS 공유 창, 그 밖(PC)은 주소 복사. 공유 창을 그냥 닫으면(AbortError) 아무것도 하지 않는다.
@@ -334,6 +364,12 @@ function bindMoreMenu() {
     else if (item === els.shareItem) {
       closeMenu(true);
       sharePage();
+    } else if (item === els.installItem) {
+      closeMenu(true);
+      installApp();
+    } else if (item === els.addHomeItem) {
+      closeMenu(true);
+      showToast('공유 버튼 → "홈 화면에 추가"를 누르세요', 6000);
     }
   });
   els.themeMenu.addEventListener('click', (event) => {
@@ -1291,6 +1327,7 @@ function fitPip(video) {
 function bindEvents() {
   bindThemeButton();
   bindMoreMenu();
+  bindInstall();
 
   document.addEventListener('visibilitychange', onVisibilityChange);
 

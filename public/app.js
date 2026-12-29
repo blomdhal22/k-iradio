@@ -776,8 +776,18 @@ async function fetchKbsDirect({ kbs, index = 0 }) {
   return url;
 }
 
+// PC Edge 159는 MP3 생방송을 1분쯤 지나야 재생한다(11 ISS-17). AAC가 있는 채널은 Edge에서만 그 주소를 쓴다.
+const EDGE_AAC_URLS = /\bEdg\//.test(navigator.userAgent)
+  ? {
+      'afn-humphreys': 'https://playerservices.streamtheworld.com/api/livestream-redirect/AFNP_OSNAAC.aac',
+      'afn-kunsan': 'https://playerservices.streamtheworld.com/api/livestream-redirect/AFNP_KSNAAC.aac',
+    }
+  : {};
+
 // 서버에 스트림 주소를 묻는다. 영상이 나오지 않는 시간이면 offAir가 붙은 오류를 던진다.
 async function fetchStreamUrl(station, bora, fresh = false) {
+  if (EDGE_AAC_URLS[station.id]) return EDGE_AAC_URLS[station.id];
+
   const key = `${station.id}:${bora}`;
   if (directSources.has(key)) return fetchKbsDirect(directSources.get(key));
 

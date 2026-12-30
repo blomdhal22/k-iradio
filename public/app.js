@@ -158,6 +158,7 @@ function bindThemeButton() {
 const SKINS = ['blue', 'orange'];
 const DEFAULT_SKIN = 'blue';
 const SUBMENU_GAP = 4; // 위 메뉴와 하위 메뉴 사이(px)
+const SUBMENU_EDGE = 8; // 하위 메뉴와 화면 가장자리 사이(px)
 const SUBMENU_CLOSE_MS = 250; // 다른 줄에 마우스를 올린 뒤 하위 메뉴를 바꾸거나 닫기까지. 대각선으로 옮겨 갈 틈을 준다.
 const SUBMENUS = new Map([
   [els.themeItem, els.themeMenu],
@@ -246,13 +247,16 @@ function closeMenu(returnFocus) {
   if (returnFocus) els.moreBtn.focus();
 }
 
-// 하위 메뉴: 첫 줄이 › 줄과 같은 높이, 위 메뉴 왼쪽에 둔다. 왼쪽 자리가 모자라면(좁은 폰) 화면 안으로 당겨 겹친다.
+// 하위 메뉴: 첫 줄이 › 줄과 같은 높이, 위 메뉴 왼쪽에 둔다. 왼쪽(좁은 폰)이나 아래(가로로 든 폰)가 모자라면 화면 안으로 당긴다.
 function placeSubmenu(item, sub) {
   const inset = parseFloat(getComputedStyle(sub).paddingTop) + sub.clientTop;
-  sub.style.top = `${els.moreMenu.offsetTop + els.moreMenu.clientTop + item.offsetTop - inset}px`;
+  const top = els.moreMenu.offsetTop + els.moreMenu.clientTop + item.offsetTop - els.moreMenu.scrollTop - inset;
+  sub.style.top = `${top}px`;
+  const below = sub.getBoundingClientRect().bottom - (window.innerHeight - SUBMENU_EDGE);
+  if (below > 0) sub.style.top = `${top - below}px`;
   const right = els.moreMenu.offsetWidth + SUBMENU_GAP;
   sub.style.right = `${right}px`;
-  const overflow = 8 - sub.getBoundingClientRect().left;
+  const overflow = SUBMENU_EDGE - sub.getBoundingClientRect().left;
   if (overflow > 0) sub.style.right = `${right - overflow}px`;
 }
 
@@ -358,7 +362,7 @@ function bindMoreMenu() {
     sub.addEventListener('pointermove', (event) => {
       cancelSubmenuClose();
       const item = event.target.closest('[role^="menuitem"]');
-      if (item && item !== document.activeElement) item.focus();
+      if (item && item !== document.activeElement) item.focus({ preventScroll: true });
     });
   }
 
@@ -394,6 +398,9 @@ function bindMoreMenu() {
   });
   document.addEventListener('pointerdown', (event) => {
     if (!event.target.closest('.more')) closeMenu(false);
+  });
+  window.addEventListener('resize', () => {
+    if (openParent) placeSubmenu(openParent, SUBMENUS.get(openParent));
   });
   // 다른 탭에서 바꾸면 이 탭도 따라간다.
   window.addEventListener('storage', (event) => {

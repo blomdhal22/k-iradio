@@ -172,6 +172,7 @@ button {
 
 .topbar {
   top: 0;
+  z-index: 11; /* 펼친 메뉴가 재생 영역 위에 온다 */
   border-bottom: 1px solid var(--border);
 }
 
@@ -790,7 +791,10 @@ footer {
   top: calc(100% + 6px);
   right: 0;
   min-width: 168px;
+  max-height: calc(100dvh - 64px);
   padding: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
@@ -799,6 +803,7 @@ footer {
 
 .sub-menu {
   min-width: 136px;
+  max-height: calc(100dvh - 16px);
 }
 
 .menu-item {

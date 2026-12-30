@@ -85,6 +85,8 @@ k-iradio/
 ├── wrangler.jsonc            # Cloudflare Worker 설정: 정적 파일, 빌드 명령, KV·Rate Limiting 바인딩, 로그, 기능 스위치(vars)
 ├── server.js                 # Node 서버: 정적 파일 제공, /api/*는 src/api.js에 넘김
 ├── README.md                 # 소개, 실행·배포 방법, 출처
+├── AGENTS.md                 # AI 도구 공통 작업 안내
+├── CLAUDE.md                 # Claude용. AGENTS.md를 불러온다
 ├── LICENSE
 ├── .github/workflows/
 │   ├── stream-check.yml      # 매일 정기 점검 → 이슈 "스트림 점검 현황"(ADR-17)
@@ -117,7 +119,7 @@ k-iradio/
 │   ├── build-assets.js       # hls.js를 public/vendor/로 복사(npm run build, npm install 때 자동)
 │   ├── build-pages.js        # 채널·권역 페이지, sitemap, index.html의 첫 목록(npm run build, ADR-38)
 │   └── make-screenshots.js   # og-image.png와 README 화면 사진(손으로 실행, 로컬 서버·Chrome 필요, ADR-39)
-└── doc/                      # 이 문서들, templates/(보고 양식), images/(README 화면 사진), enhancements/(개선 사례 전후 비교)
+└── doc/                      # 이 문서들, templates/(보고 양식), images/(README 화면 사진), enhancements/(개선 사례 전후 비교), plans/(진행 중인 기능)
 ```
 
 ## 3. 요청 흐름

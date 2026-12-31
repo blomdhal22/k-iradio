@@ -2,7 +2,7 @@
 //   public/ch/{id}.html      채널 191개
 //   public/region/{id}.html  수도권 밖 권역 8개(수도권은 첫 화면)
 //   public/sitemap.xml
-//   public/index.html        build: 표시 사이(권역 탭·첫 목록)만 다시 쓴다
+//   public/index.html        build: 표시 사이(권역 탭·첫 목록·버전)만 다시 쓴다
 // npm run build가 부른다. 탭·카드·재생 영역 HTML은 public/app.js와 같아야 한다(HTTPS 배포 기준).
 
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -70,6 +70,13 @@ function replaceOnce(html, pattern, replacement, name) {
   const count = (html.match(new RegExp(pattern.source, 'g')) ?? []).length;
   if (count !== 1) throw new Error(`틀(public/index.html)에서 ${name}을(를) 한 번 찾아야 하는데 ${count}번 찾았습니다`);
   return html.replace(pattern, replacement);
+}
+
+// 정보 창의 버전 글자(doc/12 §8.6). CHANGELOG에 "## {버전} ({날짜})" 제목이 없으면 아직 배포하지 않은 버전이다.
+export function versionText(version, changelog) {
+  const line = changelog.split('\n').find((l) => l.startsWith(`## ${version} (`));
+  const date = line?.match(/\((\d{4}-\d{2}-\d{2})\)$/)?.[1];
+  return date ? `버전 ${version} (${date})` : '배포 전 버전';
 }
 
 function setBody(html, { pageRegion, pageRegions, channel, regions, stations }) {
@@ -150,8 +157,10 @@ const sitemapXml = (urls) =>
   '</urlset>\n';
 
 // template: public/index.html. stations: /api/stations의 채널 목록. regions: REGIONS(첫 권역이 첫 화면).
+// version: 정보 창에 쓸 글자(versionText).
 // 돌려줌: { index, pages: [{ path: 'ch/{id}.html' | 'region/{id}.html', html }], sitemap }
-export function buildPages(template, { stations, regions }) {
+export function buildPages(template, { stations, regions, version }) {
+  template = replaceOnce(template, /(<!-- build:version -->)[\s\S]*?(<!-- \/build:version -->)/, (_, a, b) => `${a}${esc(version)}${b}`, 'build:version');
   const ctx = { stations, regions };
   const index = setBody(template, { ...ctx, pageRegion: regions[0].id, pageRegions: '*' });
   const pages = [
@@ -169,10 +178,13 @@ export function buildPages(template, { stations, regions }) {
 async function main() {
   const { stationList } = await import('../src/api.js');
   const { REGIONS } = await import('../src/regions.js');
-  const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+  const rootDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const publicDir = path.join(rootDir, 'public');
+  const pkg = JSON.parse(await readFile(path.join(rootDir, 'package.json'), 'utf8'));
+  const version = versionText(pkg.version, await readFile(path.join(rootDir, 'CHANGELOG.md'), 'utf8'));
   const indexPath = path.join(publicDir, 'index.html');
   const template = await readFile(indexPath, 'utf8');
-  const { index, pages, sitemap } = buildPages(template, { stations: stationList, regions: REGIONS });
+  const { index, pages, sitemap } = buildPages(template, { stations: stationList, regions: REGIONS, version });
 
   if (index !== template) await writeFile(indexPath, index);
   for (const dir of ['ch', 'region']) {
@@ -181,7 +193,7 @@ async function main() {
   }
   for (const { path: file, html } of pages) await writeFile(path.join(publicDir, file), html);
   await writeFile(path.join(publicDir, 'sitemap.xml'), sitemap);
-  console.log(`페이지 ${pages.length}개, sitemap 주소 ${pages.length + 1}개${index === template ? '' : ', index.html 첫 목록 갱신'}`);
+  console.log(`페이지 ${pages.length}개, sitemap 주소 ${pages.length + 1}개${index === template ? '' : ', index.html 갱신'}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

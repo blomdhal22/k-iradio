@@ -53,9 +53,9 @@
 |---|---|---|
 | FR-21 | 도메인 없이 HTTPS 주소로 쓸 수 있게 Cloudflare Workers 무료 요금제에 배포한다. GitHub `main`에 push하면 자동으로 배포한다. 배포 전에 로컬에서 같은 Worker를 실행해 확인할 수 있다. 로컬 Node 실행 방법은 그대로 둔다. | 필수 |
 | FR-22 | HTTPS 페이지에서 재생할 수 없는 http:// 전용 채널은 새 탭 아이콘(↗)으로 표시하고, 누르면 새 탭에서 방송사 주소를 연다(브라우저 내장 플레이어). 안내는 짧게 하고 URL 복사를 대안으로 둔다. http:// 페이지(로컬)에서는 그대로 재생한다. | 필수 |
-| FR-23 | 좌우 슬라이드 스위치 하나로 라이트 모드와 다크 모드를 바꾼다. 손잡이는 라이트면 왼쪽(해), 다크면 오른쪽(달)이고, 반대쪽에 지금 모드 이름을 보인다(폰 폭은 글자 대신 바뀔 모드 아이콘). 누르면 반대쪽으로 바뀐다. 고른 적이 없으면 OS 설정을 따른다. 고른 값은 기억하고, 새로고침할 때 다른 테마가 잠깐 보이지 않게 한다. | 선택 |
+| FR-23 | 위 막대의 화면 모드 버튼(⋮ 왼쪽)을 누르면 나오는 메뉴에서 라이트 모드·다크 모드·시스템 설정 중에 고른다. 버튼 아이콘은 고른 항목(해·달·반원)이다. 고른 적이 없으면 시스템 설정이고, OS 설정을 따른다. 고른 값은 기억하고, 새로고침할 때 다른 모드가 잠깐 보이지 않게 한다. (2026-12-31 좌우 슬라이드 스위치에서 바꿈) | 선택 |
 | FR-24 | 매일 전체 채널을 자동으로 점검하고, 지난번과 달라진 것(새로 실패·복구)을 GitHub 이슈로 알린다. 고치는 일은 이슈 댓글로 AI(Claude)에 요청할 수 있고, 병합은 사람이 한다. | 선택 |
-| FR-26 | 위 막대 맨 오른쪽 더 보기(⋮) 메뉴의 "테마 ›" 하위 메뉴에서 테마(색 묶음)를 파랑(기본)·오렌지 중에 고른다. 하위 메뉴는 마우스를 올리거나 누르면(터치) 열린다. 테마는 화면 모드(FR-23)와 따로 정하고, 화면 모드 스위치는 메뉴 밖에 그대로 둔다. 파랑 테마는 Apple 회색 바탕과 파랑 강조색, 세그먼트 모양 권역 탭이고 투명 처리는 더하지 않는다. 오렌지 테마는 이전 기본 색(베이지 바탕과 코랄 강조색, 알약 탭)이다. 글자 대비는 WCAG 기준(작은 글자 4.5)을 지킨다. 고른 값은 기억하고, 새로고침할 때 다른 테마가 잠깐 보이지 않게 한다. 메뉴는 키보드(화살표·Esc)와 화면 낭독기로 쓸 수 있다. (2026-12-15 추가) | 선택 |
+| FR-26 | 위 막대 맨 오른쪽 더 보기(⋮) 메뉴의 "테마 ›" 하위 메뉴에서 테마(색 묶음)를 파랑(기본)·오렌지 중에 고른다. 하위 메뉴는 마우스를 올리거나 누르면(터치) 열린다. 테마는 화면 모드(FR-23)와 따로 정하고, 화면 모드 버튼은 메뉴 밖에 둔다. 파랑 테마는 Apple 회색 바탕과 파랑 강조색, 세그먼트 모양 권역 탭이고 투명 처리는 더하지 않는다. 오렌지 테마는 이전 기본 색(베이지 바탕과 코랄 강조색, 알약 탭)이다. 글자 대비는 WCAG 기준(작은 글자 4.5)을 지킨다. 고른 값은 기억하고, 새로고침할 때 다른 테마가 잠깐 보이지 않게 한다. 메뉴는 키보드(화살표·Esc)와 화면 낭독기로 쓸 수 있다. (2026-12-15 추가) | 선택 |
 | FR-27 | 더 보기(⋮) 메뉴의 "페이지 공유"로 사이트 대표 주소(`https://k-iradio.dhal.kr/`)를 알린다. 터치 기기는 OS 공유 창을 열고, 그 밖(PC)은 주소를 복사하고 알림을 띄운다. 공유 창을 그냥 닫으면 아무것도 하지 않고, 공유 창을 쓸 수 없거나 실패하면 복사한다. 채널별 주소는 없어 첫 화면을 공유한다(2026-12-24부터 채널·권역 페이지에서는 그 페이지 주소, FR-31). 스트림 URL 복사(FR-13)와는 다른 기능이다. (2026-12-15 추가) | 선택 |
 | FR-28 | 재생 영역 채널명 옆(URL 복사 다음)에 그 채널의 라디오 편성표를 새 탭으로 여는 링크(목록 아이콘)를 둔다. 편성표가 없으면 방송사 공식 페이지(지구본)를 열고, 둘 다 없으면 숨긴다. 툴팁은 열리는 페이지 이름(예: "MBC FM4U 편성표", "KBS부산 홈페이지"). 편성표 주소에는 날짜를 넣지 않는다. (2026-12-23 추가) | 선택 |
 | FR-29 | 더 보기(⋮) 메뉴의 "수면 타이머 ›" 하위 메뉴에서 5분·10분·15분·30분·1시간·1시간 30분·2시간 중에 고르면, 그 시간이 지난 뒤 재생을 멈춘다. 마지막 1분 동안 소리를 서서히 줄인다(페이지가 음량을 바꿀 수 없는 아이폰·아이패드는 줄이지 않고 정지). 켜져 있는 동안 남은 시간(분, 마지막 1분은 초)을 메뉴 줄과 재생 영역 상태 줄에 보인다. 재생 중(연결 중 포함)에만 켤 수 있고, 채널을 바꿔도 이어서 세며, 정지 버튼·오류로 멈추면 꺼진다. 저장하지 않는다. (2026-12-23 추가) | 선택 |
@@ -63,6 +63,7 @@
 | FR-31 | 검색엔진이 채널·권역 이름으로 찾을 수 있게 채널마다 `/ch/{id}`, 수도권 밖 권역마다 `/region/{id}` 주소를 둔다. 열면 화면은 첫 화면과 같고, 그 권역 탭이 골라져 있으며, 채널 주소는 그 채널이 재생 영역에 골라진 채로 열린다(▶를 누르면 재생, 자동 재생은 하지 않음). 페이지마다 제목·설명·대표 주소가 다르고, 처음 받는 HTML에 그 권역의 탭과 채널 목록이 들어 있다. 권역 탭은 권역 주소로, 채널 카드는 채널 주소로 가는 링크이고, 그냥 누르면 지금처럼 이동 없이 목록을 바꾸거나 재생한다. sitemap에 모든 주소를 넣는다. (2026-12-24 추가) | 선택 |
 | FR-32 | 홈 화면·작업 표시줄에 앱처럼 설치할 수 있게 한다. 브라우저가 설치할 수 있다고 알리면(PC·Android의 Chrome·Edge 등) 더 보기(⋮) 메뉴에 "앱 설치" 줄이 나오고, 누르면 브라우저의 설치 창이 뜬다. 아이폰·아이패드에서는 "홈 화면에 추가" 줄을 누르면 방법을 안내한다. 삼성 인터넷에서는 "앱 설치" 줄을 누르면 Chrome에서 설치하라고 안내한다. 이미 앱으로 열었거나 설치할 수 없는 브라우저에서는 줄이 없다. 오프라인 기능은 두지 않는다. (2026-12-28 추가) | 선택 |
 | FR-33 | 재생 영역의 채널명과 둘째 줄(곡·프로그램·설명)이 칸보다 길면 왼쪽으로 흘려 끝까지 보여 준 뒤 되돌아온다. 다 들어가면 흐르지 않는다. 기기에서 "움직임 줄이기"를 켰으면 흐르지 않고 끝만 흐리게 한다. (2026-12-28 추가) | 선택 |
+| FR-34 | 더 보기(⋮) 메뉴 맨 아래 "k-iradio 정보"를 누르면 작은 창에 버전과 배포 날짜, 버전 기록·프로젝트 홈페이지·문제 신고 링크(새 탭), 비공식 안내를 보인다. 창을 열어도 재생은 이어진다. (2026-12-31 추가) | 선택 |
 
 ## 2. 비기능 요구사항
 
@@ -108,7 +109,7 @@
 | FR-20 | 03 §2.11, 05 §3·§3.1, 06 §10·§10.1, 07 §2·§4·§6, 04 ADR-15·ADR-21·ADR-29·ADR-33 | `src/nowplaying.js`, `src/song.js`, `src/schedule.js`, `src/api.js` `handleNowPlaying`·`handleSong`, `public/app.js` `startNowPlaying`·`renderNowPlaying`·`checkSong` | TC-API-43, TC-UI-60, TC-CF-14, TC-API-15~17, TC-API-27·28·29·30, TC-API-33~37, TC-UI-40·41·42·43, TC-UI-25, TC-UI-26, TC-UI-28, TC-UI-29, TC-UI-37, TC-API-23, TC-API-25, TC-CF-10, TC-CF-13, TC-UI-51, TC-UI-56 |
 | FR-21 | 04 §1.1·ADR-09·ADR-10, 12 §8 | `wrangler.jsonc`, `src/worker.js`, `src/api.js`, `scripts/build-assets.js` | TC-CF-01~08 |
 | FR-22 | 04 ADR-11, 05 §1, 07 §2·§3·§4 | `src/api.js` `httpOnly`, `public/app.js` `HTTPS_PAGE`·`renderChannels`·`tune` | TC-UI-31~33, TC-UI-48, TC-CF-02 |
-| FR-23 | 07 §2·§4·§7, 04 ADR-16, 06 §8 | `public/index.html` `<head>` 스크립트·`#themeBtn`, `public/style.css` `data-theme`, `public/app.js` `applyTheme` | TC-UI-34 |
+| FR-23 | 07 §2·§4·§7, 04 ADR-16, 06 §8 | `public/index.html` `<head>` 스크립트·`#themeBtn`·`#modeMenu`, `public/style.css` `data-theme`·`.mode-btn`, `public/app.js` `applyTheme`·`bindModeMenu` | TC-UI-34, TC-UI-71 |
 | FR-24 | 04 ADR-17, 12 §3·§9 | `.github/workflows/stream-check.yml`·`claude.yml`, `scripts/check-streams.js` `--retry`·`--json`, `scripts/check-report.js` | TC-STR-03~07 |
 | FR-25 | 04 ADR-25·ADR-30, 05 §1, 06 §2, 07 §2·§7 | `src/freq.js` `AREA_REGION`, `src/stations.js` `withFreq`, `public/app.js` `renderFreq`·`freqTexts` | TC-API-31, TC-API-32, TC-UI-44, TC-UI-45, TC-UI-52 |
 | FR-26 | 07 §2·§4·§7·§8, 04 ADR-31·ADR-32, 06 §8 | `public/index.html` `<head>` 스크립트·`#moreBtn`·`#moreMenu`·`#themeItem`·`#themeMenu`, `public/style.css` `data-skin`·`--accent-line`·`--accent-ink`·`.more-menu`·`.sub-menu`, `public/app.js` `applySkin`·`bindMoreMenu`·`openSubmenu`·`placeSubmenu` | TC-UI-57, TC-UI-58 |
@@ -119,6 +120,7 @@
 | FR-31 | 04 ADR-38, 05 §5, 07 §1·§2·§4·§8, 12 §10 | `scripts/build-pages.js`, `public/index.html` `data-page-*`·`build:` 표시, `server.js` `handleStatic`, `public/app.js` `PAGE`·`init`·`renderTabs`·`renderChannels`·`opensElsewhere`, `public/style.css` `data-list-wait`·`.regions a` | TC-API-45, TC-UI-64, TC-CF-15 |
 | FR-32 | 04 ADR-40, 07 §2·§4 | `public/manifest.webmanifest`, `public/icons/`, `public/index.html` `#installItem`·`#addHomeItem`, `public/app.js` `bindInstall`·`installApp`·`itemsOf`, `server.js` `MIME` | TC-API-47, TC-UI-65, TC-CF-17, TC-MAN-14 |
 | FR-33 | 04 ADR-41, 07 §2·§7·§8 | `public/app.js` `setTicker`·`fitTicker`·`setLineButton`, `public/style.css` `.is-ticking`·`@keyframes tick` | TC-UI-67, TC-MAN-15 |
+| FR-34 | 04 ADR-42, 07 §2·§4, 12 §8.6 | `public/index.html` `#aboutItem`·`#aboutDialog`, `public/style.css` `.about`, `public/app.js` `bindAbout`, `scripts/build-pages.js` `versionText` | TC-API-48, TC-UI-72 |
 | NFR-01 | 04 §4 | `package.json` | TC-MAN-05 |
 | NFR-02 | 04 §7 | `server.js` `handleStatic`, `HOST` | TC-API-10, TC-API-11, TC-API-13 |
 | NFR-03 | 06 §7 | `src/cache.js`, `src/resolvers.js` `TIMEOUT_MS`·`cacheTtlMs`, `src/worker.js` `kvStore` | TC-API-05, TC-API-18, TC-API-20, TC-CF-04 |

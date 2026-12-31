@@ -249,14 +249,21 @@ for i in $(seq 13); do curl -s -o /dev/null "$APP/api/stream/kbs-2fm?bora=1&fres
 |---|---|
 | 평소 작업 | `k-iradio-next`에 커밋한다. `main`에는 직접 커밋하지 않는다. 사용자에게 보이는 변경은 `CHANGELOG.md` 맨 위 "다음 릴리즈" 항목에 적는다 |
 | 확인 | `k-iradio-next`를 push하면 미리보기 주소에 RC가 올라간다(아래) |
-| 릴리즈 | "다음 릴리즈"를 그날 날짜로 바꿔 커밋하고 `main`에 합쳐 push한다(아래 명령). CHANGELOG의 날짜는 `main`에 push한 날이다 |
+| 릴리즈 | 버전을 정해 `package.json`과 CHANGELOG 제목에 적고 커밋한 뒤 `main`에 합쳐 push한다(아래 명령). CHANGELOG의 날짜는 `main`에 push한 날이다 |
 | 급한 수정 | 채널 주소가 바뀐 것처럼 기다릴 수 없는 것은 `main`에 바로 넣는다. 점검 이슈의 `@claude` 수정 브랜치도 `main`에서 나온다. 넣은 뒤 `main`을 `k-iradio-next`에 합친다 |
 
+**버전 규칙**(2026-12-31 운영자 결정, 04 ADR-42): `연.월.순번`. 순번은 그 달의 몇 번째 배포인지이고 1부터 시작해 달이 바뀌면 다시 1이다. 월 앞에 0을 붙이지 않는다(`27.1.1`, `package.json`이 앞자리 0을 허용하지 않는다). 급한 수정도 배포이므로 순번을 올린다. 2026-12-28까지의 배포는 번호 없이 날짜로 둔다.
+
 ```bash
-# 릴리즈
+# 릴리즈 (예: 27.1.1)
+npm version 27.1.1 --no-git-tag-version   # package.json, package-lock.json
+# CHANGELOG.md의 "## 다음 배포"를 "## 27.1.1 (2027-01-05)"로 바꾼다(버전과 push하는 날짜)
+npm run build                             # 정보 창에 버전을 넣는다. "배포 전 버전"이면 두 번호가 다른 것
+git commit -am "27.1.1 릴리즈"
+git tag v27.1.1
 git switch main
 git merge --ff-only k-iradio-next   # main에 급한 수정이 있어 실패하면 --ff-only 없이 merge
-git push origin main
+git push origin main v27.1.1
 git switch k-iradio-next
 
 # 급한 수정 뒤 next 맞추기

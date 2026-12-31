@@ -17,10 +17,6 @@
   --danger: #d70015;
   --radius: 12px;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 16px rgb(0 0 0 / 0.06);
-  --switch-track: #e5e5ea;
-  --switch-knob: #ffffff;
-  --switch-inset: inset 1px 2px 4px rgb(0 0 0 / 0.14), inset -1px -1px 2px rgb(255 255 255 / 0.9);
-  --switch-raise: 0 1px 2px rgb(0 0 0 / 0.12), 1px 3px 6px rgb(0 0 0 / 0.14);
   color-scheme: light;
 }
 
@@ -43,10 +39,6 @@
     --accent-soft: #354356;
     --danger: #ff8a80;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.3);
-    --switch-track: #2c2c2e;
-    --switch-knob: #636366;
-    --switch-inset: inset 1px 2px 4px rgb(0 0 0 / 0.6), inset -1px -1px 2px rgb(255 255 255 / 0.05);
-    --switch-raise: 0 1px 2px rgb(0 0 0 / 0.5), 1px 3px 6px rgb(0 0 0 / 0.4);
     color-scheme: dark;
   }
 }
@@ -66,10 +58,6 @@
   --accent-soft: #354356;
   --danger: #ff8a80;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.3);
-  --switch-track: #2c2c2e;
-  --switch-knob: #636366;
-  --switch-inset: inset 1px 2px 4px rgb(0 0 0 / 0.6), inset -1px -1px 2px rgb(255 255 255 / 0.05);
-  --switch-raise: 0 1px 2px rgb(0 0 0 / 0.5), 1px 3px 6px rgb(0 0 0 / 0.4);
   color-scheme: dark;
 }
 
@@ -88,8 +76,6 @@
   --accent-text: #ffffff;
   --accent-soft: #fde9e4;
   --danger: #c62f2f;
-  --switch-track: #ebe9e3;
-  --switch-knob: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -106,8 +92,6 @@
     --accent-text: #1a0c08;
     --accent-soft: #3a211b;
     --danger: #ff6b6b;
-    --switch-track: #121211;
-    --switch-knob: #3b3a36;
   }
 }
 
@@ -124,8 +108,6 @@
   --accent-text: #1a0c08;
   --accent-soft: #3a211b;
   --danger: #ff6b6b;
-  --switch-track: #121211;
-  --switch-knob: #3b3a36;
 }
 
 * {
@@ -169,6 +151,7 @@ button {
   }
 
   .more-btn[aria-expanded='true'],
+  .mode-btn[aria-expanded='true'],
   .menu-item[aria-expanded='true']:not(:focus),
   .more-menu .menu-item[aria-disabled='true']:focus {
     background: var(--surface-2) !important;
@@ -644,141 +627,72 @@ footer {
   display: none;
 }
 
-/* ---------- 화면 테마 전환(위 막대 오른쪽 끝) ----------
-   좌우 슬라이드 스위치: 오목한 홈 안에서 둥근 손잡이가 움직인다. 라이트면 왼쪽(해), 다크면 오른쪽(달).
-   손잡이 반대쪽에 지금 모드 이름을, 폰 폭에서는 바뀔 모드 아이콘을 흐리게 둔다.
-   손잡이 위치·보일 것은 팔레트와 같은 조건(OS 설정 + data-theme)으로 정하므로 첫 화면부터 맞게 나온다. */
-.theme-btn {
-  --sw-w: 110px;
-  --sw-h: 36px;
+/* ---------- 화면 모드 메뉴(위 막대, ⋮ 왼쪽) ----------
+   버튼 아이콘은 고른 항목을 data-theme으로 정하므로 첫 화면부터 맞게 나온다. 메뉴 모양은 더 보기 메뉴와 같다. */
+.mode {
   flex: none;
   position: relative;
   margin-left: auto;
-  width: var(--sw-w);
-  height: var(--sw-h);
-  padding: 0;
+}
+
+.mode-btn {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 6px 0 8px;
   border: none;
   border-radius: 999px;
-  background: var(--switch-track);
-  box-shadow: var(--switch-inset);
+  background: none;
   color: var(--muted);
 }
 
 @media (hover: hover) {
-  .theme-btn:hover {
+  .mode-btn:hover {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
     color: var(--text);
   }
 }
 
-/* 손잡이 반대쪽 자리: 라이트면 오른쪽, 다크면 왼쪽 */
-.theme-side {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: opacity 0.2s;
+.mode-btn[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
 }
 
-.theme-side-light {
-  left: calc(var(--sw-h) - 3px);
-  right: 3px;
-}
-
-.theme-side-dark {
-  left: 3px;
-  right: calc(var(--sw-h) - 3px);
-  opacity: 0;
-}
-
-.theme-text {
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.theme-hint {
+.mode-btn .menu-icon {
   display: none;
+  width: 20px;
+  height: 20px;
+}
+
+:root:not([data-theme]) .mode-btn .mode-auto,
+:root[data-theme='light'] .mode-btn .mode-sun,
+:root[data-theme='dark'] .mode-btn .mode-moon {
+  display: block;
+}
+
+.mode-auto .half {
+  fill: currentColor;
+  stroke: none;
+}
+
+.mode-chevron {
   width: 14px;
   height: 14px;
-}
-
-/* 손잡이: 홈 높이에서 위아래 3px씩 뺀 원. 다크면 (폭 - 높이)만큼 오른쪽. */
-.theme-knob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: calc(var(--sw-h) - 6px);
-  height: calc(var(--sw-h) - 6px);
-  border-radius: 50%;
-  background: var(--switch-knob);
-  box-shadow: var(--switch-raise);
-  transition: transform 0.25s ease;
-}
-
-.theme-knob svg {
-  position: absolute;
-  inset: 0;
-  width: 60%;
-  height: 60%;
-  margin: auto;
-  transition: opacity 0.2s;
-}
-
-.knob-sun {
-  color: var(--accent-ink);
-}
-
-.knob-moon {
-  color: var(--text);
-  opacity: 0;
-}
-
-.theme-btn svg {
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
+  opacity: 0.7;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .theme-knob {
-    transform: translateX(calc(var(--sw-w) - var(--sw-h)));
-  }
-
-  :root:not([data-theme='light']) .theme-side-light,
-  :root:not([data-theme='light']) .knob-sun {
-    opacity: 0;
-  }
-
-  :root:not([data-theme='light']) .theme-side-dark,
-  :root:not([data-theme='light']) .knob-moon {
-    opacity: 1;
-  }
+.mode-menu {
+  min-width: 148px;
 }
 
-:root[data-theme='dark'] .theme-knob {
-  transform: translateX(calc(var(--sw-w) - var(--sw-h)));
-}
-
-:root[data-theme='dark'] .theme-side-light,
-:root[data-theme='dark'] .knob-sun {
-  opacity: 0;
-}
-
-:root[data-theme='dark'] .theme-side-dark,
-:root[data-theme='dark'] .knob-moon {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .theme-knob,
-  .theme-knob svg,
-  .theme-side {
-    transition: none;
-  }
+.mode-menu .menu-check {
+  margin-left: auto;
 }
 
 /* ---------- 더 보기 메뉴(위 막대 맨 오른쪽, doc/07 §2) ----------
@@ -1182,6 +1096,142 @@ footer p {
   margin: 0 0 6px;
 }
 
+/* ---------- k-iradio 정보 창(04 ADR-42) ---------- */
+.about {
+  width: min(320px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: center;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.28);
+}
+
+.about:not([open]) {
+  display: none;
+}
+
+.about::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+/* 창 모서리(16px)와 나란하도록 둥글기 8px. 눌리는 범위는 ::before로 44px. */
+.about-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.about-close::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+
+.about-close svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.about-icon {
+  display: block;
+  margin: 28px auto 12px;
+  border-radius: 23%;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.about h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.about-version {
+  margin: 4px 0 20px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.about-links {
+  margin: 0 16px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.about-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px 0 14px;
+  color: var(--text);
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.about-links a + a {
+  border-top: 1px solid var(--border);
+}
+
+.about-links a:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .about-links a:hover {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+}
+
+.about-links svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.about-note {
+  margin: 16px 16px 20px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* 휴대폰 가로: 링크 세 줄이 스크롤 없이 보이게 줄인다 */
+@media (max-height: 400px) {
+  .about-icon {
+    width: 36px;
+    height: 36px;
+    margin: 12px auto 4px;
+  }
+
+  .about h2 {
+    font-size: 17px;
+  }
+
+  .about-version {
+    margin: 0 0 10px;
+  }
+}
+
 /* ---------- 알림 ---------- */
 /* 재생 영역 바로 위에 뜬다 */
 .toast {
@@ -1305,7 +1355,7 @@ footer p {
   }
 }
 
-/* 폰 폭: 권역 탭 자리를 지키려고 테마 스위치는 글자 없이, 채널명·프로그램·주파수 자리를 지키려고 볼륨은 음소거 버튼만 둔다(음량은 기기 버튼). */
+/* 폰 폭: 채널명·프로그램·주파수 자리를 지키려고 볼륨은 음소거 버튼만 둔다(음량은 기기 버튼). */
 @media (max-width: 480px) {
   .volume input {
     display: none;
@@ -1315,22 +1365,12 @@ footer p {
     display: none;
   }
 
-  /* 테마 스위치는 글자 대신 바뀔 모드 아이콘(이름은 aria-label이 그대로 알린다). */
-  .theme-btn {
-    --sw-w: 58px;
-    --sw-h: 32px;
+  .mode-btn {
+    height: 32px;
   }
 
   .more-btn {
     width: 32px;
     height: 32px;
-  }
-
-  .theme-text {
-    display: none;
-  }
-
-  .theme-hint {
-    display: block;
   }
 }

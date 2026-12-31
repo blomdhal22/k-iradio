@@ -44,6 +44,7 @@ const els = {
   pipBackBtn: document.getElementById('pipBackBtn'),
   httpNote: document.getElementById('httpNote'),
   themeBtn: document.getElementById('themeBtn'),
+  modeMenu: document.getElementById('modeMenu'),
   moreBtn: document.getElementById('moreBtn'),
   moreMenu: document.getElementById('moreMenu'),
   themeItem: document.getElementById('themeItem'),
@@ -56,6 +57,9 @@ const els = {
   shareItem: document.getElementById('shareItem'),
   installItem: document.getElementById('installItem'),
   addHomeItem: document.getElementById('addHomeItem'),
+  aboutItem: document.getElementById('aboutItem'),
+  aboutDialog: document.getElementById('aboutDialog'),
+  aboutClose: document.getElementById('aboutClose'),
 };
 
 const state = {
@@ -102,44 +106,82 @@ function save(key, value) {
 }
 
 // ---------------------------------------------------------------------------
-// 화면 테마: 라이트 모드 / 다크 모드. 버튼은 좌우 슬라이드 스위치(라이트면 손잡이 왼쪽, 다크면 오른쪽)이고, 누르면 반대 모드로 바뀐다.
-// 고른 적이 없으면 OS 설정(prefers-color-scheme)을 따르고, 누르면 그 모드를 저장한다.
-// <html data-theme="light|dark">가 있으면 CSS가 그 색으로 고정한다. 손잡이 위치·모드 이름도 CSS가 정한다.
-// 접근 이름은 지금 모드와 할 일("라이트 모드, 다크 모드로 전환"), 툴팁은 할 일을 알린다.
+// 화면 모드 메뉴: 라이트 모드 / 다크 모드 / 시스템 설정(기본, 04 ADR-16).
+// 라이트·다크는 <html data-theme>로 고정하고, 시스템 설정은 속성을 지워 CSS가 OS 설정을 따르게 한다.
 // 저장된 값은 첫 화면 깜빡임을 막으려고 index.html <head>의 짧은 스크립트가 먼저 적용한다.
 // ---------------------------------------------------------------------------
 
-const THEME_NAMES = { light: '라이트 모드', dark: '다크 모드' };
-const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+const MODE_NAMES = { light: '라이트 모드', dark: '다크 모드', auto: '시스템 설정' };
 
-// 저장된 모드. 고른 적이 없거나 예전 값('system')이면 null.
-function savedTheme() {
-  const theme = load(STORAGE_KEYS.theme);
-  return theme === 'light' || theme === 'dark' ? theme : null;
-}
-
-// 지금 화면에 보이는 모드
-function shownTheme() {
-  return savedTheme() ?? (darkQuery.matches ? 'dark' : 'light');
+// 저장된 모드. 고른 적이 없거나 모르는 값(예전 'system')이면 'auto'.
+function savedMode() {
+  const mode = load(STORAGE_KEYS.theme);
+  return mode === 'light' || mode === 'dark' ? mode : 'auto';
 }
 
 function applyTheme() {
-  const saved = savedTheme();
-  if (saved) document.documentElement.dataset.theme = saved;
-  else delete document.documentElement.dataset.theme;
-  const shown = shownTheme();
-  const next = THEME_NAMES[shown === 'dark' ? 'light' : 'dark'];
-  els.themeBtn.setAttribute('aria-label', `${THEME_NAMES[shown]}, ${next}로 전환`);
-  els.themeBtn.title = `누르면 ${next}로 바뀝니다`;
+  const mode = savedMode();
+  if (mode === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = mode;
+  const label = `화면 모드: ${MODE_NAMES[mode]}`;
+  els.themeBtn.setAttribute('aria-label', label);
+  els.themeBtn.title = label;
+  for (const item of itemsOf(els.modeMenu)) item.setAttribute('aria-checked', String(item.dataset.mode === mode));
 }
 
-function bindThemeButton() {
-  els.themeBtn.addEventListener('click', () => {
-    save(STORAGE_KEYS.theme, shownTheme() === 'dark' ? 'light' : 'dark');
+// 메뉴를 열고 고른 항목에 포커스를 둔다.
+function openModeMenu() {
+  els.modeMenu.hidden = false;
+  els.themeBtn.setAttribute('aria-expanded', 'true');
+  itemsOf(els.modeMenu).find((item) => item.getAttribute('aria-checked') === 'true').focus();
+}
+
+// returnFocus: 닫은 뒤 버튼으로 포커스를 돌릴지
+function closeModeMenu(returnFocus) {
+  if (els.modeMenu.hidden) return;
+  els.modeMenu.hidden = true;
+  els.themeBtn.setAttribute('aria-expanded', 'false');
+  if (returnFocus) els.themeBtn.focus();
+}
+
+function onModeKeydown(event) {
+  const items = itemsOf(els.modeMenu);
+  const index = items.indexOf(document.activeElement);
+  switch (event.key) {
+    case 'ArrowDown': items[(index + 1) % items.length].focus(); break;
+    case 'ArrowUp': items.at(index - 1).focus(); break;
+    case 'Home': items[0].focus(); break;
+    case 'End': items.at(-1).focus(); break;
+    case 'Escape': closeModeMenu(true); break;
+    // Tab: 버튼으로 돌린 뒤 브라우저 기본 동작이 그다음(또는 이전) 요소로 옮긴다.
+    case 'Tab': closeModeMenu(true); return;
+    default: return;
+  }
+  event.preventDefault();
+}
+
+function bindModeMenu() {
+  els.themeBtn.addEventListener('click', () => (els.modeMenu.hidden ? openModeMenu() : closeModeMenu(true)));
+  els.themeBtn.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    openModeMenu();
+  });
+  els.modeMenu.addEventListener('keydown', onModeKeydown);
+  els.modeMenu.addEventListener('pointermove', (event) => {
+    const item = event.target.closest('[data-mode]');
+    if (item && item !== document.activeElement) item.focus();
+  });
+  els.modeMenu.addEventListener('click', (event) => {
+    const item = event.target.closest('[data-mode]');
+    if (!item) return;
+    closeModeMenu(true);
+    save(STORAGE_KEYS.theme, item.dataset.mode);
     applyTheme();
   });
-  // 고른 적이 없을 때 OS 설정이 바뀌면 화면(CSS)과 함께 버튼 안내도 바꾼다.
-  darkQuery.addEventListener('change', applyTheme);
+  document.addEventListener('pointerdown', (event) => {
+    if (!event.target.closest('.mode')) closeModeMenu(false);
+  });
   // 다른 탭에서 바꾸면 이 탭도 따라간다.
   window.addEventListener('storage', (event) => {
     if (event.key === STORAGE_KEYS.theme) applyTheme();
@@ -147,8 +189,8 @@ function bindThemeButton() {
 }
 
 // ---------------------------------------------------------------------------
-// 더 보기(⋮) 메뉴(위 막대 맨 오른쪽): [테마 ›] [수면 타이머 ›] [페이지 공유]. › 줄은 하위 메뉴를 왼쪽에 펼친다.
-// 테마(색 묶음)는 화면 모드(라이트 / 다크, 위)와 따로 정한다. 화면 모드는 바로 누를 수 있게 메뉴 밖 스위치로 둔다.
+// 더 보기(⋮) 메뉴(위 막대 맨 오른쪽): [수면 타이머 ›] [테마 ›] [페이지 공유] [앱 설치] [k-iradio 정보]. › 줄은 하위 메뉴를 왼쪽에 펼친다.
+// 테마(색 묶음)는 화면 모드(라이트 / 다크, 위)와 따로 정한다. 화면 모드는 메뉴 밖 버튼으로 둔다.
 // CSS의 기본 팔레트가 파랑이고, 다른 테마면 <html data-skin="orange">처럼 이름을 넣는다. 기본이면 속성을 지운다.
 // 저장된 값은 첫 화면 깜빡임을 막으려고 index.html <head>의 짧은 스크립트가 먼저 적용한다.
 // 키보드는 WAI-ARIA 메뉴 버튼 방식: ↑↓·Home·End로 옮기고, › 줄에서 Enter·Space·←·→로 하위 메뉴를 열고,
@@ -215,6 +257,15 @@ function installApp() {
   const event = installPrompt;
   setInstallPrompt(null);
   event?.prompt().catch(() => {});
+}
+
+// k-iradio 정보 창(04 ADR-42). ×·바깥 누르기로 닫고, Esc는 브라우저가 닫는다. <dialog>를 모르면(iOS 15.3 이하) 줄을 숨긴다.
+function bindAbout() {
+  els.aboutItem.hidden = !els.aboutDialog.showModal;
+  els.aboutClose.addEventListener('click', () => els.aboutDialog.close());
+  els.aboutDialog.addEventListener('click', (event) => {
+    if (event.target === els.aboutDialog) els.aboutDialog.close();
+  });
 }
 
 // 터치 기기는 OS 공유 창, 그 밖(PC)은 주소 복사. 공유 창을 그냥 닫으면(AbortError) 아무것도 하지 않는다.
@@ -381,6 +432,9 @@ function bindMoreMenu() {
     } else if (item === els.addHomeItem) {
       closeMenu(true);
       showToast('공유 버튼 → "홈 화면에 추가"를 누르세요', 6000);
+    } else if (item === els.aboutItem) {
+      closeMenu(true);
+      els.aboutDialog.showModal();
     }
   });
   els.themeMenu.addEventListener('click', (event) => {
@@ -1513,9 +1567,10 @@ function fitPip(video) {
 // ---------------------------------------------------------------------------
 
 function bindEvents() {
-  bindThemeButton();
+  bindModeMenu();
   bindMoreMenu();
   bindInstall();
+  bindAbout();
 
   document.addEventListener('visibilitychange', onVisibilityChange);
 

@@ -60,13 +60,16 @@
     <header class="topbar">
       <div class="topbar-inner">
         <nav id="regionTabs" class="regions" aria-label="권역 선택"><!-- build:tabs --><a href="/" aria-current="true">수도권</a><a href="/region/busan" aria-current="false">부산·울산·경남</a><a href="/region/daegu" aria-current="false">대구·경북</a><a href="/region/gwangju" aria-current="false">광주·전남</a><a href="/region/jeonbuk" aria-current="false">전북</a><a href="/region/daejeon" aria-current="false">대전·세종·충남</a><a href="/region/chungbuk" aria-current="false">충북</a><a href="/region/gangwon" aria-current="false">강원</a><a href="/region/jeju" aria-current="false">제주</a><!-- /build:tabs --></nav>
-        <!-- 화면 테마 전환: 좌우 슬라이드 스위치. 손잡이는 라이트면 왼쪽(해), 다크면 오른쪽(달)이고, 반대쪽에 지금 모드 이름(폰 폭은 바뀔 모드 아이콘)을 둔다. 어느 쪽을 보일지는 CSS가 정한다. -->
-        <button id="themeBtn" class="theme-btn" type="button" aria-label="라이트 모드, 다크 모드로 전환" title="누르면 다크 모드로 바뀝니다">
-          <span class="theme-side theme-side-light"><span class="theme-text">라이트 모드</span><svg class="theme-hint" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" /></svg></span>
-          <span class="theme-side theme-side-dark"><span class="theme-text">다크 모드</span><svg class="theme-hint" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg></span>
-          <span class="theme-knob"><svg class="knob-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg><svg class="knob-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" /></svg></span>
-        </button>
-        <!-- 더 보기(⋮) 메뉴: 수면 타이머 ›(하위 메뉴 끄기·시간), 테마 ›(하위 메뉴 파랑·오렌지), 페이지 공유, 앱 설치(또는 홈 화면에 추가). 화면 모드는 바로 누를 수 있게 메뉴 밖 스위치로 둔다.
+        <!-- 화면 모드 메뉴: 버튼 아이콘은 고른 항목(해·달·반원)이고 CSS가 정한다. -->
+        <div class="mode">
+          <button id="themeBtn" class="mode-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="modeMenu"><svg class="menu-icon mode-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg><svg class="menu-icon mode-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" /></svg><svg class="menu-icon mode-auto" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path class="half" d="M12 3.5a8.5 8.5 0 0 1 0 17z" /></svg><svg class="mode-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4" /></svg></button>
+          <div id="modeMenu" class="more-menu mode-menu" role="menu" aria-label="화면 모드" hidden>
+            <button class="menu-item" type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-mode="light"><svg class="menu-icon mode-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>라이트 모드<svg class="menu-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></button>
+            <button class="menu-item" type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-mode="dark"><svg class="menu-icon mode-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" /></svg>다크 모드<svg class="menu-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></button>
+            <button class="menu-item" type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-mode="auto"><svg class="menu-icon mode-auto" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path class="half" d="M12 3.5a8.5 8.5 0 0 1 0 17z" /></svg>시스템 설정<svg class="menu-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></button>
+          </div>
+        </div>
+        <!-- 더 보기(⋮) 메뉴: 수면 타이머 ›(하위 메뉴 끄기·시간), 테마 ›(하위 메뉴 파랑·오렌지), 페이지 공유, 앱 설치(또는 홈 화면에 추가), k-iradio 정보. 화면 모드는 메뉴 밖 버튼으로 둔다.
              하위 메뉴는 ARIA상 메뉴 안에 둘 수 없어 형제로 두고 aria-controls로 잇는다. 자리는 app.js가 정한다. -->
         <div class="more">
           <button id="moreBtn" class="icon-btn more-btn" type="button" aria-label="더 보기" title="더 보기" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu">
@@ -81,6 +84,8 @@
             <!-- 앱 설치: 둘 중 되는 것만 app.js가 보인다(04 ADR-40) -->
             <button id="installItem" class="menu-item" type="button" role="menuitem" tabindex="-1" hidden><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v10M8 9.5l4 4 4-4" /><path d="M4.5 14.5v3a2.5 2.5 0 0 0 2.5 2.5h10a2.5 2.5 0 0 0 2.5-2.5v-3" /></svg>앱 설치</button>
             <button id="addHomeItem" class="menu-item" type="button" role="menuitem" tabindex="-1" hidden><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="3.5" /><path d="M12 8.5v7M8.5 12h7" /></svg>홈 화면에 추가</button>
+            <div class="menu-sep" role="separator"></div>
+            <button id="aboutItem" class="menu-item" type="button" role="menuitem" tabindex="-1" aria-haspopup="dialog"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 11.5v4.5" /><circle class="dot" cx="12" cy="8" r="1.3" /></svg>k-iradio 정보</button>
           </div>
           <div id="themeMenu" class="more-menu sub-menu" role="menu" aria-labelledby="themeItem" hidden>
             <button class="menu-item" type="button" role="menuitemradio" aria-checked="true" tabindex="-1" data-value="blue"><svg class="menu-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg><span class="swatch swatch-blue" aria-hidden="true"></span>파랑</button>
@@ -191,6 +196,20 @@
         <button id="pipBackBtn" class="pip-back" type="button">여기로 되돌리기</button>
       </div>
     </section>
+
+    <!-- k-iradio 정보 창(04 ADR-42). 버전은 빌드가 써 넣는다. -->
+    <dialog id="aboutDialog" class="about" aria-labelledby="aboutTitle">
+      <button id="aboutClose" class="icon-btn about-close" type="button" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg></button>
+      <img class="about-icon" src="/icons/icon-192.png" width="64" height="64" alt="" />
+      <h2 id="aboutTitle">k-iradio</h2>
+      <p class="about-version"><!-- build:version -->배포 전 버전<!-- /build:version --></p>
+      <div class="about-links">
+        <a href="https://github.com/blomdhal22/k-iradio/blob/main/CHANGELOG.md" target="_blank" rel="noopener">버전 기록<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L16.5 7.5M9.5 7.5h7v7" /></svg></a>
+        <a href="https://github.com/blomdhal22/k-iradio" target="_blank" rel="noopener">프로젝트 홈페이지<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L16.5 7.5M9.5 7.5h7v7" /></svg></a>
+        <a href="https://github.com/blomdhal22/k-iradio/issues" target="_blank" rel="noopener">문제 신고·제안<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L16.5 7.5M9.5 7.5h7v7" /></svg></a>
+      </div>
+      <p class="about-note">방송사와 관계없는 비공식 페이지입니다.</p>
+    </dialog>
 
     <!-- 소리 요소는 재생 영역 밖에 둔다. 재생 영역을 작은 창으로 옮겨도 따라가지 않아 소리가 끊기지 않는다. -->
     <audio id="audio" preload="none"></audio>

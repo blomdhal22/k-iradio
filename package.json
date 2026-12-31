@@ -1,6 +1,6 @@
 {
   "name": "k-iradio",
-  "version": "1.0.0",
+  "version": "26.12.1",
   "description": "국내 라디오 방송을 한 페이지에서 듣는 웹 라디오",
   "private": true,
   "type": "module",

@@ -1,7 +1,7 @@
 // README 화면 사진과 링크 미리보기 그림(og:image)을 만든다(doc/04 ADR-39).
 // 쓰는 법: npm start를 띄운 뒤 node scripts/make-screenshots.js [서버 주소, 기본 http://127.0.0.1:3000]
 // 헤드리스 Chrome(환경 변수 CHROME, 기본 google-chrome)이 채널을 실제로 재생한 화면을 소리 없이 찍는다.
-// 빌드에 넣지 않는다: 화면이 크게 바뀌거나 채널 수가 바뀔 때 손으로 돌려 커밋한다.
+// 끝나면 npm run build로 og:image 주소를 맞춘다. 빌드에 넣지 않는다: 화면이 크게 바뀌거나 채널 수가 바뀔 때 손으로 돌려 커밋한다.
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -103,7 +103,8 @@ function ogHtml(pc, phone) {
   .brand { display: flex; align-items: center; gap: 14px; font-size: 46px; font-weight: 700; color: #0071e3; }
   .brand svg { width: 52px; height: 52px; }
   h1 { margin: 6px 0 0; font-size: 70px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
-  p { margin: 8px 0 0; font-size: 31px; line-height: 1.4; color: #3a3a3c; }
+  p { display: flex; align-items: center; gap: 16px; margin: 12px 0 0; font-size: 31px; line-height: 1.4; color: #3a3a3c; }
+  .pill { padding: 5px 22px 7px; border-radius: 999px; background: #0071e3; color: #fff; font-size: 29px; line-height: 1.3; font-weight: 700; }
   .window { position: absolute; left: 302px; top: 270px; width: 515px; border-radius: 12px; overflow: hidden; background: #fff;
     border: 1px solid #c7c7cc; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.18); }
   .bar { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; background: #e5e5ea; }
@@ -115,7 +116,7 @@ function ogHtml(pc, phone) {
   <div class="text">
     <div class="brand">${ICON}<span>k-iradio.dhal.kr</span></div>
     <h1>한국 인터넷 라디오</h1>
-    <p>전국 ${stationList.length}개 채널 · 설치 없이 바로 듣기</p>
+    <p>전국 ${stationList.length}개 채널<span class="pill">설치 없이 바로 듣기</span></p>
   </div>
   <div class="window"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="url">k-iradio.dhal.kr</span></div><img src="${src(pc)}" alt=""></div>
   <img class="phone" src="${src(phone)}" alt="">

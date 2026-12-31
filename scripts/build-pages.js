@@ -2,9 +2,10 @@
 //   public/ch/{id}.html      채널 191개
 //   public/region/{id}.html  수도권 밖 권역 8개(수도권은 첫 화면)
 //   public/sitemap.xml
-//   public/index.html        build: 표시 사이(권역 탭·첫 목록·버전)만 다시 쓴다
+//   public/index.html        build: 표시 사이(권역 탭·첫 목록·버전)와 og:image 주소만 다시 쓴다
 // npm run build가 부른다. 탭·카드·재생 영역 HTML은 public/app.js와 같아야 한다(HTTPS 배포 기준).
 
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -78,6 +79,9 @@ export function versionText(version, changelog) {
   const date = line?.match(/\((\d{4}-\d{2}-\d{2})\)$/)?.[1];
   return date ? `버전 ${version} (${date})` : '배포 전 버전';
 }
+
+// 링크 미리보기 그림 주소. 그림이 바뀌면 주소도 바뀌어 카카오톡 등이 저장해 둔 옛 그림을 쓰지 않는다(doc/04 ADR-39).
+export const ogImageUrl = (png) => `${SITE}/og-image.png?v=${createHash('sha256').update(png).digest('hex').slice(0, 8)}`;
 
 function setBody(html, { pageRegion, pageRegions, channel, regions, stations }) {
   const attrs = `lang="ko" data-page-region="${pageRegion}" data-page-regions="${pageRegions}"${channel ? ` data-page-channel="${channel.id}"` : ''}`;
@@ -157,10 +161,11 @@ const sitemapXml = (urls) =>
   '</urlset>\n';
 
 // template: public/index.html. stations: /api/stations의 채널 목록. regions: REGIONS(첫 권역이 첫 화면).
-// version: 정보 창에 쓸 글자(versionText).
+// version: 정보 창에 쓸 글자(versionText). ogImage: 미리보기 그림 주소(ogImageUrl).
 // 돌려줌: { index, pages: [{ path: 'ch/{id}.html' | 'region/{id}.html', html }], sitemap }
-export function buildPages(template, { stations, regions, version }) {
+export function buildPages(template, { stations, regions, version, ogImage }) {
   template = replaceOnce(template, /(<!-- build:version -->)[\s\S]*?(<!-- \/build:version -->)/, (_, a, b) => `${a}${esc(version)}${b}`, 'build:version');
+  template = replaceOnce(template, /<meta property="og:image" content="[^"]*" \/>/, () => `<meta property="og:image" content="${esc(ogImage)}" />`, 'og:image');
   const ctx = { stations, regions };
   const index = setBody(template, { ...ctx, pageRegion: regions[0].id, pageRegions: '*' });
   const pages = [
@@ -182,9 +187,10 @@ async function main() {
   const publicDir = path.join(rootDir, 'public');
   const pkg = JSON.parse(await readFile(path.join(rootDir, 'package.json'), 'utf8'));
   const version = versionText(pkg.version, await readFile(path.join(rootDir, 'CHANGELOG.md'), 'utf8'));
+  const ogImage = ogImageUrl(await readFile(path.join(publicDir, 'og-image.png')));
   const indexPath = path.join(publicDir, 'index.html');
   const template = await readFile(indexPath, 'utf8');
-  const { index, pages, sitemap } = buildPages(template, { stations: stationList, regions: REGIONS, version });
+  const { index, pages, sitemap } = buildPages(template, { stations: stationList, regions: REGIONS, version, ogImage });
 
   if (index !== template) await writeFile(indexPath, index);
   for (const dir of ['ch', 'region']) {

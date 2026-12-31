@@ -92,31 +92,30 @@ async function capture(cdp, { width, height, dpr, theme, skin }) {
 
 const ICON = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="3.5" fill="currentColor"/><path d="M10.7 10.7a7.5 7.5 0 0 0 0 10.6M21.3 10.7a7.5 7.5 0 0 1 0 10.6M6.63 6.63a13.25 13.25 0 0 0 0 18.74M25.37 6.63a13.25 13.25 0 0 1 0 18.74" fill="none" stroke="currentColor" stroke-width="3.25" stroke-linecap="round"/></svg>';
 
-// 1200×630: 왼쪽 글자, 오른쪽 PC 브라우저 창과 그 앞의 휴대폰 화면
+// 1200×630: 위 가운데에 글자, 아래에 PC 브라우저 창과 휴대폰 화면.
+// 정사각형으로 잘려도 남게 모두 가운데 630px 안에 둔다(04 ADR-39).
 function ogHtml(pc, phone) {
   const src = (png) => `data:image/png;base64,${png.toString('base64')}`;
   return `<!doctype html><html lang="ko"><meta charset="utf-8"><style>
   body { margin: 0; width: 1200px; height: 630px; overflow: hidden; position: relative; background: #f2f2f7; color: #1d1d1f;
     font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif; }
-  .text { position: absolute; left: 80px; top: 0; bottom: 0; width: 540px; display: flex; flex-direction: column; justify-content: center; }
-  .brand { display: flex; align-items: center; gap: 16px; font-size: 44px; font-weight: 700; color: #0071e3; }
-  .brand svg { width: 56px; height: 56px; }
-  h1 { margin: 20px 0 0; font-size: 64px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
-  p { margin: 24px 0 0; font-size: 32px; line-height: 1.4; color: #3a3a3c; }
-  .pill { align-self: flex-start; margin-top: 36px; padding: 12px 24px; border-radius: 999px; background: #0071e3; color: #fff; font-size: 28px; font-weight: 600; }
-  .window { position: absolute; left: 610px; top: 88px; width: 520px; border-radius: 12px; overflow: hidden; background: #fff;
+  .text { position: absolute; left: 0; right: 0; top: 36px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .brand { display: flex; align-items: center; gap: 14px; font-size: 46px; font-weight: 700; color: #0071e3; }
+  .brand svg { width: 52px; height: 52px; }
+  h1 { margin: 6px 0 0; font-size: 70px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
+  p { margin: 8px 0 0; font-size: 31px; line-height: 1.4; color: #3a3a3c; }
+  .window { position: absolute; left: 302px; top: 270px; width: 515px; border-radius: 12px; overflow: hidden; background: #fff;
     border: 1px solid #c7c7cc; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.18); }
-  .bar { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; background: #e5e5ea; }
+  .bar { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; background: #e5e5ea; }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: #c7c7cc; }
-  .url { flex: 1; margin-left: 10px; padding-left: 10px; border-radius: 6px; background: #fff; font-size: 13px; line-height: 20px; color: #636366; }
+  .url { flex: 1; margin-left: 10px; padding-left: 10px; border-radius: 6px; background: #fff; font-size: 12px; line-height: 17px; color: #636366; }
   .window img { display: block; width: 100%; }
-  .phone { position: absolute; left: 950px; top: 172px; height: 420px; border: 7px solid #1d1d1f; border-radius: 30px; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.28); }
+  .phone { position: absolute; left: 731px; top: 282px; height: 290px; border: 5px solid #1d1d1f; border-radius: 22px; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.28); }
   </style>
   <div class="text">
-    <div class="brand">${ICON}<span>k-iradio</span></div>
+    <div class="brand">${ICON}<span>k-iradio.dhal.kr</span></div>
     <h1>한국 인터넷 라디오</h1>
-    <p>KBS·MBC·SBS·EBS와 지역 방송까지<br>전국 ${stationList.length}개 채널</p>
-    <div class="pill">설치·로그인 없이 브라우저에서 바로</div>
+    <p>전국 ${stationList.length}개 채널 · 설치 없이 바로 듣기</p>
   </div>
   <div class="window"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="url">k-iradio.dhal.kr</span></div><img src="${src(pc)}" alt=""></div>
   <img class="phone" src="${src(phone)}" alt="">
@@ -148,7 +147,10 @@ try {
   const mobile = await capture(cdp, { width: 390, height: 844, dpr: 2, theme: 'dark', skin: 'orange' });
   await write(OUT.pc, pc);
   await write(OUT.mobile, mobile);
-  await write(OUT.og, await render(cdp, ogHtml(pc, mobile)));
+  // 미리보기 그림에는 재생 영역까지 다 보이게 낮은 화면을 쓴다
+  const ogPc = await capture(cdp, { width: 1100, height: 590, dpr: 1, theme: 'light', skin: 'blue' });
+  const ogPhone = await capture(cdp, { width: 390, height: 720, dpr: 2, theme: 'dark', skin: 'orange' });
+  await write(OUT.og, await render(cdp, ogHtml(ogPc, ogPhone)));
 } finally {
   await close();
 }

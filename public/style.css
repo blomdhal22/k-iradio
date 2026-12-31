@@ -160,6 +160,26 @@ button {
   white-space: nowrap;
 }
 
+/* color-mix()를 모르는 브라우저(iOS 16.1 이하): 투명해지지 않게 불투명한 색을 쓴다.
+   var()가 든 선언은 앞줄에 대체 값을 적어도 쓰이지 않아 @supports로 나눈다. */
+@supports not (color: color-mix(in srgb, red 50%, transparent)) {
+  .topbar,
+  .player {
+    background: var(--surface) !important;
+  }
+
+  .more-btn[aria-expanded='true'],
+  .menu-item[aria-expanded='true']:not(:focus),
+  .more-menu .menu-item[aria-disabled='true']:focus {
+    background: var(--surface-2) !important;
+  }
+
+  .menu-item[aria-disabled='true'],
+  .more-menu .menu-item[aria-disabled='true']:focus {
+    color: var(--muted) !important;
+  }
+}
+
 /* ---------- 위 막대와 재생 영역 ---------- */
 /* 위 막대(권역 탭·테마)와 아래 재생 영역은 스크롤해도 화면에 붙어 있다. */
 .topbar,
